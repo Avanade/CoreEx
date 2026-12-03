@@ -13,7 +13,7 @@ namespace CoreEx.Database.Operations;
 /// <param name="options">The optional <see cref="OperationStoreOptions"/>.</param>
 /// <param name="schema">The default schema name.</param>
 /// <param name="tableName">The default table name.</param>
-public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase database, ILogger logger, IHostSettings settings, OperationStoreOptions? options, string schema, string tableName) : OperationStoreBase(logger, settings, options) where TDatabase : class, IDatabase
+public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase database, ILogger logger, IHostSettings settings, OperationStoreOptions? options, string schema, string tableName) : OperationStoreBase(logger, settings, options), IDatabaseBound where TDatabase : class, IDatabase
 {
     /// <summary>
     /// Gets the expected number of state columns, in order, returned by every state-returning statement.
@@ -29,6 +29,9 @@ public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase da
     /// Gets the ambient <typeparamref name="TDatabase"/>.
     /// </summary>
     public TDatabase Database { get; } = database.ThrowIfNull();
+
+    /// <inheritdoc/>
+    IDatabase IDatabaseBound.Database => Database;
 
     /// <summary>
     /// Gets or sets the schema name.

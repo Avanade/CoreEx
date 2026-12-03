@@ -532,6 +532,19 @@ public abstract class OperationStoreTestsBase
     }
 
     [Test]
+    public async Task Cancel_Running_Prevents_Success_But_Allows_Cancelled_Completion()
+    {
+        var store = CreateStore(SuiteOptions());
+        var claim = await CreateAndClaimAsync(store);
+        var other = CreateConcurrentStore(store);
+
+        (await other.RequestCancelAsync(claim.OperationId)).ThrowIfNull().Status.Should().Be(OperationStatus.Running);
+        (await store.CompleteAsync(claim, OperationCompletion.Succeeded("/must-not-commit"))).Should().BeNull();
+        (await store.GetByIdAsync(claim.OperationId)).ThrowIfNull().Status.Should().Be(OperationStatus.Running);
+        (await store.CompleteAsync(claim, OperationCompletion.Cancelled())).ThrowIfNull().Status.Should().Be(OperationStatus.Cancelled);
+    }
+
+    [Test]
     public async Task Cancel_Finished_Or_Unknown_Is_Unchanged()
     {
         var store = CreateStore(SuiteOptions());

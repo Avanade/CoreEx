@@ -55,6 +55,19 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public void Redeliver_UsesRetryDispositionWithoutInProcessRetryType()
+    {
+        var inner = new InvalidOperationException("Temporary failure.");
+
+        var result = SubscriberBehaviorResult.Redeliver("Retry through the broker.", inner);
+
+        var exception = result.Error.Should().BeOfType<EventSubscriberRedeliveryException>().Which;
+        exception.ErrorHandling.Should().Be(ErrorHandling.Retry);
+        exception.InnerException.Should().BeSameAs(inner);
+        result.Error.Should().NotBeOfType<EventSubscriberRetryException>();
+    }
+
+    [Test]
     public async Task SubscriberFailure_IsClassifiedBeforeBehaviorsObserveIt()
     {
         Result? observed = null;
@@ -203,6 +216,30 @@ public class SubscriberBehaviorTests
         args.IsNative.Should().BeTrue();
         args.Event.Should().BeNull();
         args.Owner.Should().BeSameAs(subscriber);
+    }
+
+    [Test]
+    public async Task TrackedMetadata_DoesNotChangeGenericBehaviorPipeline()
+    {
+        var calls = 0;
+        var subscriber = new TestSubscriber((_, _, _) => { calls++; return Result.SuccessTask; });
+        var @event = new EventData { OperationId = Guid.NewGuid().ToString("D"), OperationName = "submit" };
+
+        (await subscriber.InvokeReceiveAsync(@event, new EventSubscriberArgs())).IsSuccess.Should().BeTrue();
+        subscriber.Behaviors.Add(new LoggingBehavior("ordinary", []));
+        (await subscriber.InvokeReceiveAsync(@event, new EventSubscriberArgs())).IsSuccess.Should().BeTrue();
+        calls.Should().Be(2);
+    }
+
+    [Test]
+    public void OperationResultLocation_RequiresAnActiveClaim()
+    {
+        var args = new EventSubscriberArgs();
+        Action setLink = () => args.SetOperationResultLocation("/result");
+        Action setProgress = () => _ = args.SetOperationProgressAsync("working");
+
+        setLink.Should().Throw<InvalidOperationException>();
+        setProgress.Should().Throw<InvalidOperationException>();
     }
 
     [Test]

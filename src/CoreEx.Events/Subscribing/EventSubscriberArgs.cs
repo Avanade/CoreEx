@@ -6,10 +6,15 @@ namespace CoreEx.Events.Subscribing;
 /// <remarks>Where additional properties are required then leverage the <see cref="Properties"/> dictionary.</remarks>
 public sealed class EventSubscriberArgs
 {
+    private EventSubscriberBase? _owner;
+    private Func<string?, CancellationToken, Task>? _operationProgress;
+    private string? _operationResultLocation;
+
     /// <summary>
     /// Gets or sets the owning <see cref="EventSubscriberBase"/>.
     /// </summary>
-    public EventSubscriberBase? Owner { get; set => field = field is null ? value : throw new InvalidOperationException($"The {nameof(Owner)} is immutable."); }
+    /// <remarks>The public setter is immutable.</remarks>
+    public EventSubscriberBase? Owner { get => _owner; set => _owner = _owner is null ? value : throw new InvalidOperationException($"The {nameof(Owner)} is immutable."); }
 
     /// <summary>
     /// Gets the properties <see cref="IDictionary{TKey, TValue}"/>.
@@ -67,6 +72,56 @@ public sealed class EventSubscriberArgs
     /// <remarks>Where the <see cref="SubscribedManager"/> is not being used then this will always be <see langword="null"/>. Where the <see cref="UsesSubscribedManager"/> is <see langword="true"/>, this will
     /// be the matched <see cref="SubscribedBase"/> instance; and in this case where <see langword="null"/> this indicates that no matching subscriber was found.</remarks>
     public SubscribedBase? Subscriber { get; internal set; }
+
+    /// <summary>
+    /// Sets the application-owned result link for the current tracked operation.
+    /// </summary>
+    /// <param name="resultLocation">The optional result link.</param>
+    /// <remarks>The link is persisted only when the current operation completes successfully; it is discarded on failure, cancellation and retry.</remarks>
+    /// <exception cref="InvalidOperationException">There is no active claimed operation.</exception>
+    public void SetOperationResultLocation(string? resultLocation)
+    {
+        if (_operationProgress is null)
+            throw new InvalidOperationException("A result location can only be set while a tracked operation is active.");
+
+        _operationResultLocation = OperationCompletion.Succeeded(resultLocation).ResultLocation;
+    }
+
+    /// <summary>
+    /// Updates the user-safe progress text for the current tracked operation.
+    /// </summary>
+    /// <param name="progress">The optional user-safe progress text; <see langword="null"/> leaves it unchanged.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The asynchronous operation.</returns>
+    /// <exception cref="InvalidOperationException">There is no active claimed operation.</exception>
+    public Task SetOperationProgressAsync(string? progress, CancellationToken cancellationToken = default)
+        => (_operationProgress ?? throw new InvalidOperationException("Progress can only be set while a tracked operation is active."))(progress, cancellationToken);
+
+    /// <summary>
+    /// Gets the result link captured for the active attempt.
+    /// </summary>
+    internal string? OperationResultLocation => _operationResultLocation;
+
+    /// <summary>
+    /// Starts an active claimed operation and clears any prior attempt's result link.
+    /// </summary>
+    internal void BeginOperation(Func<string?, CancellationToken, Task> progress)
+    {
+        if (_operationProgress is not null)
+            throw new InvalidOperationException("An operation is already active for this delivery.");
+
+        _operationResultLocation = null;
+        _operationProgress = progress.ThrowIfNull();
+    }
+
+    /// <summary>
+    /// Ends the current operation attempt and discards its result link.
+    /// </summary>
+    internal void EndOperation()
+    {
+        _operationProgress = null;
+        _operationResultLocation = null;
+    }
 
     /// <summary>
     /// Gets or sets the behavior instances resolved for the delivery.

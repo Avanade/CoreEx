@@ -1,0 +1,17 @@
+global using CoreEx;
+global using CoreEx.AspNetCore.Http;
+global using CoreEx.AspNetCore.Publishing;
+global using CoreEx.Azure.Messaging.ServiceBus;
+global using CoreEx.Data;
+global using CoreEx.Database;
+global using CoreEx.Database.Operations;
+global using CoreEx.Database.Postgres;
+global using CoreEx.Events;
+global using CoreEx.Events.Subscribing;
+global using CoreEx.Events.Subscribing.Exceptions;
+global using CoreEx.Operations;
+global using CoreEx.Results;
+global using CoreEx.Security;
+global using System.Collections.Concurrent;
+global using System.Data;
+global using HttpResults = Microsoft.AspNetCore.Http.Results;

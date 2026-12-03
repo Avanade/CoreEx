@@ -107,6 +107,7 @@ public abstract partial class WebApi<TResult>
         var services = GetServiceProvider(request);
         var operationOptions = services.GetRequiredService<IOptions<OperationsOptions>>().Value;
         operationOptions.Validate();
+
         var definition = operationOptions.Resolve(publishOptions.PublishedType, trackingOptions.OperationName);
         var executionContext = ExecutionContext;
         EnsureOperationMessage(message, services.GetRequiredService<IHostSettings>().DomainName, executionContext.TenantId);
@@ -231,6 +232,9 @@ public abstract partial class WebApi<TResult>
 
         if (eventData.MessageType != CoreEx.Events.MessageType.Command)
             throw new InvalidOperationException($"A tracked operation must be initiated by a '{nameof(CoreEx.Events.MessageType.Command)}' message; '{eventData.MessageType}' is only supported for untracked publishing.");
+
+        if (eventData.DataRepresentation != MessageRepresentation.CloudEvent)
+            throw new InvalidOperationException("A tracked operation command must use the CloudEvent representation.");
 
         if (eventData.DomainName is not null && !string.Equals(eventData.DomainName, domainName, StringComparison.Ordinal))
             throw new InvalidOperationException($"A tracked operation command must be addressed to the owning domain '{domainName}'; it targets '{eventData.DomainName}'.");

@@ -13,7 +13,7 @@ namespace CoreEx.Operations;
 /// <item><see cref="ClaimAsync"/>, <see cref="RenewAsync"/> and <see cref="ReleaseAsync"/> must execute in short independent scopes, never inside a long-running business transaction.</item>
 /// <item>Claim expiry, completion fencing and purge eligibility are evaluated using database time.</item>
 /// </list>
-/// A <see langword="null"/>/<see langword="false"/> result from a fenced command means the fence was lost; the caller must abort (roll back) its unit of work rather than treat it as success.</remarks>
+/// A <see langword="null"/>/<see langword="false"/> result from a fenced command means the fence was lost or a cancellation prevents success; the caller must abort (roll back) its unit of work rather than treat it as success.</remarks>
 public interface IOperationStore
 {
     /// <summary>
@@ -88,12 +88,12 @@ public interface IOperationStore
     Task<bool> ReleaseAsync(OperationClaim claim, string? errorCode = null, string? errorMessage = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Atomically finishes the operation where the <paramref name="claim"/> is still held and unexpired.
+    /// Atomically finishes the operation where the <paramref name="claim"/> is still held and unexpired; success also requires that cancellation has not been requested.
     /// </summary>
     /// <param name="claim">The held <see cref="OperationClaim"/>.</param>
     /// <param name="completion">The <see cref="OperationCompletion"/>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/>.</param>
-    /// <returns>The finished <see cref="OperationState"/>; otherwise, <see langword="null"/> where the fence was lost and the unit of work must be rolled back.</returns>
+    /// <returns>The finished <see cref="OperationState"/>; otherwise, <see langword="null"/> where the fence was lost or cancellation prevents success and the unit of work must be rolled back.</returns>
     Task<OperationState?> CompleteAsync(OperationClaim claim, OperationCompletion completion, CancellationToken cancellationToken = default);
 
     /// <summary>

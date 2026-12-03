@@ -117,12 +117,14 @@ public sealed class DuplicateGuardBehavior(IMyStore store) : ISubscriberBehavior
 ```
 
 - **Ordering:** the first added behavior is outermost. `next` may be invoked at most once; the subscriber's result is already classified by its `ErrorHandler` when a behavior observes it.
-- **Short-circuit:** return `SubscriberBehaviorResult.Skip` (complete, default silent), `Retry` or `DeadLetter` without calling `next`.
+- **Short-circuit:** return `SubscriberBehaviorResult.Skip` (complete, default silent), `Retry` (allow in-process retry where configured), `Redeliver` (defer retry to the transport), or `DeadLetter` without calling `next`.
 - **Attempts:** `AttemptCount` starts at zero and increments before each in-process retry using the same per-delivery args, whether or not behaviors are configured and even when preprocessing fails. `ResultingException` and `ResultingErrorHandling` are cleared at the start of each attempt, so a successful retry does not expose a prior attempt's failure. Nested receives do not increment the count. Use fresh args for each broker delivery; the count is not the broker's delivery count.
 - **Failures:** a behavior exception, a second `next` call or an unresolvable `Add<T>()` registration is classified as `ErrorHandling.None` regardless of the subscriber's policies. When behaviors are configured, unclassified subscriber failures surface as `EventSubscriberUnhandledException`; without behaviors, failure classification is unchanged.
 - **Disposition:** the transport calls `NotifyDispositionAsync` once per delivery after settlement is actually applied — not per retry — invoking `OnDispositionAsync` in reverse order for behaviors that participated. `SubscriberDisposition` reports `Settlement` (`Completed`, `Abandoned`, `DeadLettered`, `NotSettled` or `SettlementFailed`), `AttemptedSettlement`, `Classification`, `Error`, `SettlementError`, `IsLockLost`, `IsCancelled` and `ReceiverPaused`. Callback failures are logged and never change settlement. Callbacks are best-effort: a process crash between settlement and notification skips them.
 
 Behaviors are not a durable tracking or exactly-once mechanism; store-backed deduplication or tracking must tolerate redelivery and its own store failures.
+
+Tracked relational commands use `DatabaseOperationSubscriberBehavior` first in this collection so it can own the outer transaction. The generic behavior pipeline does not detect tracked metadata or enforce registration or ordering; if the behavior is omitted or bypassed, a handler can commit business effects while the operation remains unfinished until its deadline or recovery. The relational behavior returns `EventSubscriberRedeliveryException` for retryable tracked outcomes, so Service Bus abandons the current message for broker redelivery instead of rerunning tracked work through `MessageResiliency`. Each broker delivery receives fresh arguments, behavior instances and handler/database scope. See [tracked relational subscribers](../CoreEx.Database/README.md#tracked-relational-subscribers).
 
 ## Key types
 

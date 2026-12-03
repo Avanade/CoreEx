@@ -605,6 +605,21 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
     }
 
     [Test]
+    public async Task TrackedPublishing_RejectsNativeCommandBeforeCreatingState()
+    {
+        ConfigureTrackedPublishing();
+        var key = CoreEx.Entities.CompositeKey.Create("native-command");
+        var request = Test.CreateHttpRequest(HttpMethod.Post);
+        var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.CreateWithEventFactory<Api.Entities.Person>((_, _) =>
+                Task.FromResult(Result.Ok(CoreEx.Events.EventData.CreateCommandWith("Test", new Api.Entities.Person { Id = "123" }, "submit").AsNative())))
+            .WithOperationOptions(new() { Key = key })
+            .WithPublisher(_ => throw new InvalidOperationException("A rejected native command must not resolve the publisher."));
+
+        Test.Type<TWebApi>().Run(w => w.PublishAsync(request, options)).AssertException<InvalidOperationException>();
+        (await Test.Services.GetRequiredService<IOperationStore>().GetByKeyAsync("person-submit", key)).Should().BeNull();
+    }
+
+    [Test]
     public void Callback_UntrackedPublishing_AllowsEventToAnyDomain()
     {
         ConfigurePublisher();

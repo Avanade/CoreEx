@@ -154,7 +154,7 @@ public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logge
         lock (_lock)
         {
             var now = _timeProvider.GetUtcNow();
-            if (!TryGetHeld(claim, now, out var state))
+            if (!TryGetHeld(claim, now, out var state) || (completion.Status == OperationStatus.Succeeded && state.CancelRequestedOn is not null))
                 return Task.FromResult<OperationState?>(null);
 
             return Task.FromResult<OperationState?>(Save(state with

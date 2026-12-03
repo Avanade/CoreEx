@@ -17,6 +17,7 @@ All exceptions in this namespace implement `IEventSubscriberException`, which ex
 | **[`EventSubscriberCatastrophicException`](./EventSubscriberCatastrophicException.cs)** | Raised when `ErrorHandling.Catastrophic` is resolved; signals a fatal, non-retryable condition that the host should escalate. |
 | **[`EventSubscriberDeadLetterException`](./EventSubscriberDeadLetterException.cs)** | Raised when `ErrorHandling.DeadLetter` is resolved; instructs the host to forward the message to the dead-letter destination. |
 | **[`EventSubscriberRetryException`](./EventSubscriberRetryException.cs)** | Raised when `ErrorHandling.Retry` is resolved; instructs the host to re-enqueue or abandon the message for retry. |
+| **[`EventSubscriberRedeliveryException`](./EventSubscriberRedeliveryException.cs)** | Requests retry through transport redelivery without triggering a transport's in-process retry pipeline. |
 | **[`EventSubscriberHandledException`](./EventSubscriberHandledException.cs)** | Raised for `CompleteAs*` outcomes where logging has occurred; signals the host to complete the message without further escalation. |
 | **[`EventSubscriberReceiveException`](./EventSubscriberReceiveException.cs)** | Wraps an error that occurred during the raw receive/deserialization phase before handler dispatch. |
 

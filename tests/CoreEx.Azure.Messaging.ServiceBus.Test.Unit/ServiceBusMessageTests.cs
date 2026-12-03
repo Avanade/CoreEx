@@ -95,6 +95,32 @@ public class ServiceBusMessageTests
         ce2.Type.Should().Be(ce.Type);
     }
 
+    [Test]
+    public void CloudEventToServiceBusMessage_Binary_ExcludeAttributes_PreservesEnvelope()
+    {
+        var ed = new EventData { Id = "event", Title = "test.command.submit", Source = new Uri("urn:test"), TenantId = "tenant", UserId = "producer" };
+        ed.Attributes["example"] = "value";
+        var message = new EventFormatter().ConvertToCloudEvent(ed).ToServiceBusMessage(ContentMode.Binary, includeAttributes: false);
+
+        var restored = new EventFormatter().ConvertFromCloudEvent(ConvertToReceivedMessage(message).ToCloudEvent());
+
+        message.ApplicationProperties["ce_authid"].Should().Be("producer");
+        message.ApplicationProperties["ce_example"].Should().Be("value");
+        restored.TenantId.Should().Be("tenant");
+        restored.UserId.Should().Be("producer");
+        restored.Attributes["example"].Should().Be("value");
+    }
+
+    [Test]
+    public void CloudEventToServiceBusMessage_Structured_ExcludeAttributes_OmitsAllOptionalAttributes()
+    {
+        var ed = new EventData { Id = "event", Title = "test.command.submit", Source = new Uri("urn:test"), OperationId = Guid.NewGuid().ToString("D"), OperationName = "submit" };
+        ed.Attributes["example"] = "value";
+        var message = new EventFormatter().ConvertToCloudEvent(ed).ToServiceBusMessage(ContentMode.Structured, includeAttributes: false);
+
+        message.ApplicationProperties.Should().NotContainKeys("ce_operationid", "ce_operationname", "ce_example");
+    }
+
     public class Product : IIdentifier<int>
     {
         public int Id { get; set; }

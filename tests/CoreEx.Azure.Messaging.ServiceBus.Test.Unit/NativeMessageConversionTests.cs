@@ -29,7 +29,7 @@ public class NativeMessageConversionTests
     }
 
     [Test]
-    public void BinaryExcludedAttributes_PreservesCorrelation_ButNotOptionalCausation()
+    public void BinaryExcludedAttributes_PreservesCorrelationAndCausation()
     {
         var envelope = new CloudNative.CloudEvents.CloudEvent([CloudNative.CloudEvents.CloudEventAttribute.CreateExtension(NativeMessageEnvelopeCodec.NativeAttributeName, CloudNative.CloudEvents.CloudEventAttributeType.String)]) { Id = "id", Type = "type", Source = new Uri("urn:test") };
         envelope.SetExtensionAttribute("correlationid", "workflow");
@@ -38,7 +38,7 @@ public class NativeMessageConversionTests
         message.CorrelationId.Should().Be("workflow");
         var restored = ServiceBusMessageTests.ConvertToReceivedMessage(message).ToCloudEvent();
         restored["correlationid"].Should().Be("workflow");
-        restored["causationid"].Should().BeNull();
+        restored["causationid"].Should().Be("cause");
     }
 
     [Test]

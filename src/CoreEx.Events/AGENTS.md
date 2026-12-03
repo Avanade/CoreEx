@@ -75,6 +75,8 @@ See [CoreEx.Azure.Messaging.ServiceBus](../CoreEx.Azure.Messaging.ServiceBus/REA
 
 Cross-cutting per-delivery logic belongs in `EventSubscriberBase.Behaviors` (`ISubscriberBehavior`), configured in the owning subscriber's constructor — not in each `SubscribedBase` handler. Behaviors wrap every attempt (including `MessageResiliency` retries) for direct, matched dispatched and native messages; `OnDispositionAsync` runs once after the transport applies settlement. A behavior throwing is classified `ErrorHandling.None`; callback failures never change settlement. See [subscriber behaviors](./README.md#subscriber-behaviors).
 
+Tracked relational CloudEvents require `DatabaseOperationSubscriberBehavior` first, but the generic behavior pipeline does not enforce that registration or ordering. If it is omitted or bypassed, business effects may commit without operation completion. Retryable tracked outcomes use `EventSubscriberRedeliveryException`, so Service Bus retries them through broker redelivery rather than its in-process message retry pipeline; each delivery gets fresh args, behaviors and handler/database scopes. A behavior's own writes are not automatically enlisted. See [tracked relational subscribers](../CoreEx.Database/README.md#tracked-relational-subscribers).
+
 ## DestinationProvider
 
 An `IDestinationProvider` derives the topic/queue name for each published message. Register exactly one; the built-ins cover the common cases:

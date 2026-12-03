@@ -83,6 +83,8 @@ Service Bus session mapping is a separate boundary. Coordinate destination polic
 
 Transaction participation is managed in C# using explicit `DbTransaction` via `IDatabase.UseTransaction` or `IUnitOfWork.TransactionAsync`; SQL resources do not begin, commit or roll back transactions. Mutations without an existing transaction create one in the base, while mutations with an existing transaction join it. Independent operations use a separate connection and transaction without the business transaction. Do not introduce `System.Transactions` or `TransactionScope`; ambient enlistment management and distributed transactions are not supported.
 
+For tracked relational CloudEvents, register `DatabaseOperationSubscriberBehavior` first on the existing subscriber; the generic behavior pipeline does not enforce registration or ordering. If the behavior is omitted or bypassed, business effects may commit without operation completion. Its outer unit of work, operation store and any used outbox must expose the same scoped `IDatabase`; custom decorators forward `IDatabaseBound`. Fenced success commits with enlisted business writes and outbox events, while progress and failure status remain independent. Other connections, behavior/preprocessing writes and external effects are not covered. See [tracked subscribers](./README.md#tracked-relational-subscribers).
+
 ## Do Not
 
 - Do not write raw `DbCommand` or `SqlCommand` code — use `DatabaseCommand`.

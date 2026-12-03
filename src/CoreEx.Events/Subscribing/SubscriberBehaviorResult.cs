@@ -25,6 +25,14 @@ public static class SubscriberBehaviorResult
     public static Result Retry(string reason) => new EventSubscriberReceiveException(reason, ErrorHandling.Retry);
 
     /// <summary>
+    /// Requests retry through transport redelivery rather than an in-process retry.
+    /// </summary>
+    /// <param name="reason">The reason.</param>
+    /// <param name="innerException">The optional underlying failure.</param>
+    /// <returns>The <see cref="Result"/>.</returns>
+    public static Result Redeliver(string reason, Exception? innerException = null) => new EventSubscriberRedeliveryException(reason, innerException);
+
+    /// <summary>
     /// Requests that the message be dead-lettered.
     /// </summary>
     /// <param name="reason">The broker-facing dead-letter reason.</param>

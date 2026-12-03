@@ -219,6 +219,38 @@ public class ServiceBusReceiverBehaviorTests
         behavior.Dispositions.Should().BeEmpty();
     }
 
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public async Task TrackedRedelivery_UsesOneDeliveryScopeWhilePreprocessingRetryStaysInProcess(bool retryBeforeBehavior, bool includeAttributes)
+    {
+        var recorder = new TrackedAttemptRecorder { RetryBeforeBehavior = retryBeforeBehavior };
+        using var services = new ServiceCollection()
+            .AddExecutionContext()
+            .AddSingleton(recorder)
+            .AddScoped<AttemptDependency>()
+            .AddScoped<TrackedRetrySubscriber>()
+            .BuildServiceProvider();
+        var @event = new EventData { Id = "event-id", Title = "test.entity.retry", Source = new Uri("urn:test"), TenantId = "tenant-a", OperationId = Guid.NewGuid().ToString("D"), OperationName = "submit" };
+        var message = new EventFormatter().ConvertToCloudEvent(@event).ToServiceBusMessage(includeAttributes: includeAttributes);
+        var actions = new RecordingActions(ServiceBusMessageTests.ConvertToReceivedMessage(message));
+        var options = CreateOptions(o => o.ExecutionContextConfigure = context => context.TenantId = "tenant-a");
+        var receiver = new TestReceiver<TrackedRetrySubscriber>(CreateClient(), options, services);
+
+        var result = await receiver.ProcessAsync(actions);
+
+        result.IsSuccess.Should().BeTrue();
+        recorder.Subscribers.Should().ContainSingle();
+        recorder.Dependencies.Should().ContainSingle();
+        recorder.Attempts.Should().Equal(retryBeforeBehavior ? new[] { 1 } : new[] { 0 });
+        recorder.Args.Should().ContainSingle();
+        recorder.Tenants.Should().OnlyContain(x => x == "tenant-a");
+        recorder.DispositionCount.Should().Be(1);
+        recorder.OwnerAtDisposition.Should().BeSameAs(recorder.Subscribers[0]);
+        recorder.LastDependencyDisposedAtDisposition.Should().BeFalse();
+        recorder.Dependencies.Should().OnlyContain(x => x.Disposed);
+        actions.Settlements.Should().Equal(retryBeforeBehavior ? "complete" : "abandon");
+    }
+
     private static (TestReceiver<NativeSubscriber> Receiver, RecordingBehavior Behavior, RecordingActions Actions) Create(Func<ServiceBusReceivedMessage, CancellationToken, Task<Result>> receive, Action<ServiceBusReceiverOptions>? configure = null)
     {
         var behavior = new RecordingBehavior();
@@ -322,6 +354,66 @@ public class ServiceBusReceiverBehaviorTests
         {
             HandlerAttempts.Add(args.AttemptCount);
             return args.AttemptCount == 1 ? Task.FromResult<Result>(new EventSubscriberRetryException("Handler retry.")) : Result.SuccessTask;
+        }
+    }
+
+    private sealed class AttemptDependency : IDisposable
+    {
+        public bool Disposed { get; private set; }
+
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class TrackedAttemptRecorder : ISubscriberBehavior
+    {
+        public bool RetryBeforeBehavior { get; init; }
+        public List<TrackedRetrySubscriber> Subscribers { get; } = [];
+        public List<AttemptDependency> Dependencies { get; } = [];
+        public List<EventSubscriberArgs> Args { get; } = [];
+        public List<int> Attempts { get; } = [];
+        public List<string?> Tenants { get; } = [];
+        public int DispositionCount { get; private set; }
+        public EventSubscriberBase? OwnerAtDisposition { get; private set; }
+        public bool LastDependencyDisposedAtDisposition { get; private set; }
+
+        public Task<Result> InvokeAsync(EventSubscriberArgs args, SubscriberBehaviorDelegate next, CancellationToken cancellationToken)
+        {
+            Args.Add(args);
+            Attempts.Add(args.AttemptCount);
+            Tenants.Add(CoreEx.ExecutionContext.Current.TenantId);
+            return next(cancellationToken);
+        }
+
+        public Task OnDispositionAsync(EventSubscriberArgs args, SubscriberDisposition disposition, CancellationToken cancellationToken)
+        {
+            DispositionCount++;
+            OwnerAtDisposition = args.Owner;
+            LastDependencyDisposedAtDisposition = Dependencies[^1].Disposed;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class TrackedRetrySubscriber : ServiceBusSubscriberBase
+    {
+        private readonly AttemptDependency _dependency;
+        private readonly TrackedAttemptRecorder _recorder;
+
+        public TrackedRetrySubscriber(AttemptDependency dependency, TrackedAttemptRecorder recorder) : base(new EventFormatter(), NullLogger<ServiceBusSubscriberBase>.Instance)
+        {
+            _dependency = dependency;
+            _recorder = recorder;
+            recorder.Subscribers.Add(this);
+            recorder.Dependencies.Add(dependency);
+            Behaviors.Add(recorder);
+        }
+
+        protected override Task<Result> OnBeforeReceiveAsync(ServiceBusReceivedMessage message, EventSubscriberArgs args, CancellationToken cancellationToken = default)
+            => _recorder.RetryBeforeBehavior && args.AttemptCount == 0 ? Task.FromResult<Result>(new EventSubscriberRetryException("Preprocessing retry.")) : Result.SuccessTask;
+
+        protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken)
+        {
+            _dependency.Disposed.Should().BeFalse();
+            return !_recorder.RetryBeforeBehavior && args.AttemptCount == 0 ? Task.FromResult<Result>(new EventSubscriberRedeliveryException("Tracked operation retry.")) : Result.SuccessTask;
         }
     }
 
