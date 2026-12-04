@@ -1,6 +1,6 @@
 # CoreEx.Redis — AI Usage Guide
 
-Provides Redis implementations of CoreEx's synchronization lease, idempotency-store and work-state (`IWorkProvider`) contracts. The package references CoreEx and StackExchange.Redis; HTTP integration belongs to `CoreEx.AspNetCore`.
+Provides Redis implementations of CoreEx's synchronization-lease and idempotency-store contracts. The package references CoreEx and StackExchange.Redis; HTTP integration belongs to `CoreEx.AspNetCore`.
 
 ## Registration
 
@@ -48,15 +48,12 @@ HTTP idempotency uses the operation name `http-idempotency` and a caller-scoped 
 
 ## Work state
 
-`services.AddRedisWorkProvider(options => ...)` registers a singleton `RedisWorkProvider` as `IWorkProvider` (plus a scoped `WorkOrchestrator`) over the host-owned multiplexer. Every work operation must carry the same operation name and `CompositeKey` from creation through the worker lease, and the worker host must establish the same ambient tenant as the creator. Create is insert-if-absent and state transitions are ETag compare-and-set; `WorkTransitionResult.Outcome` explicitly distinguishes lease-held/lost, expired, already-finished, and applied transitions. `WorkSnapshot` includes Redis server time by default. Configure `RedisWorkProviderOptions.TimeProvider` only for deterministic tests or when production hosts share a controlled clock. Result payloads are not stored; use domain persistence and `WorkState.ResourceLocation`.
-
-Redis formats the domain, tenant, operation and instance as visible percent-escaped key segments under purpose-specific prefixes. Redis rejects malformed Unicode in identity values and custom prefixes to prevent replacement-character collisions. Avoid secrets and sensitive personal data in key components. HTTP intentionally hashes the caller and HTTP key into its instance identifier.
+Redis formats the domain, tenant, operation and instance as visible percent-escaped key segments under purpose-specific lease and idempotency prefixes. Redis rejects malformed Unicode in identity values to prevent replacement-character collisions. Avoid secrets and sensitive personal data in key components. HTTP intentionally hashes the caller and HTTP key into its instance identifier.
 
 ## Do Not
 
 - Do not use in-memory coordination as a Redis outage fallback or across replicas.
-- Do not store work state in `IHybridCache` or another evictable cache; use an `IWorkProvider` with atomic create and compare-and-set.
-- Do not use `ICacheKeyProvider` for coordination, idempotency or work keys; pass the same operation name and `CompositeKey` through the entire workflow under the same ambient tenant.
+- Do not use `ICacheKeyProvider` for coordination or idempotency keys; pass the same operation name and `CompositeKey` through the entire workflow under the same ambient tenant.
 - Do not assume different key layouts share claims.
 - Do not treat Redis leases or retained outcomes as fencing or exactly-once business execution; failover, eviction, deletion and expiry can lose coordination data.
 - Do not bypass an indeterminate outcome with a new key or infer that an error proves no side effects occurred.

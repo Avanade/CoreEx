@@ -27,30 +27,4 @@ public static class CoreExRedisExtensions
         return services;
     }
 
-    /// <summary>
-    /// Adds the singleton <see cref="CoreEx.Redis.RedisWorkProvider"/> as the <see cref="CoreEx.Hosting.Work.IWorkProvider"/> over the host-owned connection, and a scoped <see cref="CoreEx.Hosting.Work.WorkOrchestrator"/>.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configure">The optional Redis work-provider configuration.</param>
-    /// <returns>The service collection.</returns>
-    public static IServiceCollection AddRedisWorkProvider(this IServiceCollection services, Action<CoreEx.Redis.RedisWorkProviderOptions>? configure = null)
-    {
-        services.ThrowIfNull();
-        var options = new CoreEx.Redis.RedisWorkProviderOptions();
-        configure?.Invoke(options);
-        options.Validate();
-
-        services.TryAddSingleton<CoreEx.Hosting.Work.IWorkProvider>(sp => new CoreEx.Redis.RedisWorkProvider(sp.GetRequiredService<IConnectionMultiplexer>(), options));
-        services.TryAddScoped(sp =>
-        {
-            var workOptions = new CoreEx.Hosting.Work.WorkOrchestratorOptions();
-            workOptions.Validate();
-            if (options.OperationTimeout > TimeSpan.FromTicks(workOptions.LeaseDuration.Ticks / 3))
-                throw new InvalidOperationException("The Redis operation timeout multiplied by three must not exceed the work lease duration.");
-
-            return new CoreEx.Hosting.Work.WorkOrchestrator(sp.GetRequiredService<CoreEx.Hosting.Work.IWorkProvider>(), sp.GetRequiredService<IHostSettings>(), workOptions);
-        });
-
-        return services;
-    }
 }

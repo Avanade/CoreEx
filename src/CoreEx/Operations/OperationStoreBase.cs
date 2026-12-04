@@ -9,6 +9,8 @@ namespace CoreEx.Operations;
 /// <param name="options">The optional <see cref="OperationStoreOptions"/>.</param>
 public abstract class OperationStoreBase(ILogger logger, IHostSettings settings, OperationStoreOptions? options = null) : IOperationStore
 {
+    private readonly OperationStoreInvoker _invoker = OperationStoreInvoker.Default;
+
     /// <summary>
     /// Gets the <see cref="OperationStoreOptions"/>.
     /// </summary>
@@ -25,11 +27,12 @@ public abstract class OperationStoreBase(ILogger logger, IHostSettings settings,
     protected IHostSettings Settings { get; } = settings.ThrowIfNull();
 
     /// <inheritdoc/>
-    public Task<OperationState?> GetByIdAsync(Guid operationId, CancellationToken cancellationToken = default) => OnGetByIdAsync(RequiredId(operationId), cancellationToken);
+    public Task<OperationState?> GetByIdAsync(Guid operationId, CancellationToken cancellationToken = default)
+        => _invoker.InvokeAsync(this, (_, ct) => OnGetByIdAsync(RequiredId(operationId), ct), cancellationToken);
 
     /// <inheritdoc/>
     public Task<OperationState?> GetByKeyAsync(string operationName, CompositeKey key, CancellationToken cancellationToken = default)
-        => OnGetByKeyAsync(DomainName, TenantId, operationName.ThrowIfNullOrWhiteSpace(), key.ToCanonicalString().ThrowIfNullOrWhiteSpace(nameof(key)), cancellationToken);
+        => _invoker.InvokeAsync(this, (_, ct) => OnGetByKeyAsync(DomainName, TenantId, operationName.ThrowIfNullOrWhiteSpace(), key.ToCanonicalString().ThrowIfNullOrWhiteSpace(nameof(key)), ct), cancellationToken);
 
     /// <inheritdoc/>
     public Task<OperationCreateResult> CreateAsync(string operationName, CompositeKey key, string? initiatedBy = null, string? data = null, CancellationToken cancellationToken = default)
@@ -38,10 +41,13 @@ public abstract class OperationStoreBase(ILogger logger, IHostSettings settings,
     /// <inheritdoc/>
     public Task<OperationCreateResult> CreateAsync(string operationName, CompositeKey key, string? initiatedBy, string? data, OperationCreateOptions options, CancellationToken cancellationToken = default)
     {
-        options.ThrowIfNull();
-        var inactivity = RoundDuration(options.InactivityTimeout ?? Options.InactivityTimeout, nameof(options.InactivityTimeout));
-        var retention = RoundDuration(options.TerminalRetention ?? Options.TerminalRetention, nameof(options.TerminalRetention));
-        return OnCreateAsync(DomainName, TenantId, operationName.ThrowIfNullOrWhiteSpace(), key.ToCanonicalString().ThrowIfNullOrWhiteSpace(nameof(key)), Bounded(initiatedBy, OperationLimits.MaxInitiatedByLength), data, inactivity, retention, cancellationToken);
+        return _invoker.InvokeAsync(this, (_, ct) =>
+        {
+            options.ThrowIfNull();
+            var inactivity = RoundDuration(options.InactivityTimeout ?? Options.InactivityTimeout, nameof(options.InactivityTimeout));
+            var retention = RoundDuration(options.TerminalRetention ?? Options.TerminalRetention, nameof(options.TerminalRetention));
+            return OnCreateAsync(DomainName, TenantId, operationName.ThrowIfNullOrWhiteSpace(), key.ToCanonicalString().ThrowIfNullOrWhiteSpace(nameof(key)), Bounded(initiatedBy, OperationLimits.MaxInitiatedByLength), data, inactivity, retention, ct);
+        }, cancellationToken);
     }
 
     /// <summary>
@@ -57,32 +63,38 @@ public abstract class OperationStoreBase(ILogger logger, IHostSettings settings,
 
     /// <inheritdoc/>
     public Task<OperationClaimResult> ClaimAsync(Guid operationId, string owner, TimeSpan duration, CancellationToken cancellationToken = default)
-        => OnClaimAsync(RequiredId(operationId), Bounded(owner.ThrowIfNullOrWhiteSpace(), OperationLimits.MaxClaimOwnerLength, nameof(owner))!, Positive(duration), cancellationToken);
+        => _invoker.InvokeAsync(this, (_, ct) => OnClaimAsync(RequiredId(operationId), Bounded(owner.ThrowIfNullOrWhiteSpace(), OperationLimits.MaxClaimOwnerLength, nameof(owner))!, Positive(duration), ct), cancellationToken);
 
     /// <inheritdoc/>
     public Task<OperationClaim?> RenewAsync(OperationClaim claim, TimeSpan duration, string? progress = null, CancellationToken cancellationToken = default)
-        => OnRenewAsync(claim.ThrowIfNull(), Positive(duration), Bounded(progress, OperationLimits.MaxProgressLength), cancellationToken);
+        => _invoker.InvokeAsync(this, (_, ct) => OnRenewAsync(claim.ThrowIfNull(), Positive(duration), Bounded(progress, OperationLimits.MaxProgressLength), ct), cancellationToken);
 
     /// <inheritdoc/>
     public Task<bool> ReleaseAsync(OperationClaim claim, string? errorCode = null, string? errorMessage = null, CancellationToken cancellationToken = default)
     {
-        if (errorMessage is not null && errorCode is null)
-            throw new ArgumentException("An error message requires an error code.", nameof(errorMessage));
+        return _invoker.InvokeAsync(this, (_, ct) =>
+        {
+            if (errorMessage is not null && errorCode is null)
+                throw new ArgumentException("An error message requires an error code.", nameof(errorMessage));
 
-        if (errorCode is not null && string.IsNullOrWhiteSpace(errorCode))
-            throw new ArgumentException("The error code must not be empty or whitespace.", nameof(errorCode));
+            if (errorCode is not null && string.IsNullOrWhiteSpace(errorCode))
+                throw new ArgumentException("The error code must not be empty or whitespace.", nameof(errorCode));
 
-        return OnReleaseAsync(claim.ThrowIfNull(), Bounded(errorCode, OperationLimits.MaxErrorCodeLength), Bounded(errorMessage, OperationLimits.MaxErrorMessageLength), cancellationToken);
+            return OnReleaseAsync(claim.ThrowIfNull(), Bounded(errorCode, OperationLimits.MaxErrorCodeLength), Bounded(errorMessage, OperationLimits.MaxErrorMessageLength), ct);
+        }, cancellationToken);
     }
 
     /// <inheritdoc/>
-    public Task<OperationState?> CompleteAsync(OperationClaim claim, OperationCompletion completion, CancellationToken cancellationToken = default) => OnCompleteAsync(claim.ThrowIfNull(), completion.ThrowIfNull(), cancellationToken);
+    public Task<OperationState?> CompleteAsync(OperationClaim claim, OperationCompletion completion, CancellationToken cancellationToken = default)
+        => _invoker.InvokeAsync(this, (_, ct) => OnCompleteAsync(claim.ThrowIfNull(), completion.ThrowIfNull(), ct), cancellationToken);
 
     /// <inheritdoc/>
-    public Task<OperationState?> RequestCancelAsync(Guid operationId, CancellationToken cancellationToken = default) => OnRequestCancelAsync(RequiredId(operationId), cancellationToken);
+    public Task<OperationState?> RequestCancelAsync(Guid operationId, CancellationToken cancellationToken = default)
+        => _invoker.InvokeAsync(this, (_, ct) => OnRequestCancelAsync(RequiredId(operationId), ct), cancellationToken);
 
     /// <inheritdoc/>
-    public Task<OperationCleanupResult> CleanupAsync(int maxCount, CancellationToken cancellationToken = default) => OnCleanupAsync(maxCount.ThrowIfLessThanOrEqualToZero("The count must be greater than zero."), cancellationToken);
+    public Task<OperationCleanupResult> CleanupAsync(int maxCount, CancellationToken cancellationToken = default)
+        => _invoker.InvokeAsync(this, (_, ct) => OnCleanupAsync(maxCount.ThrowIfLessThanOrEqualToZero("The count must be greater than zero."), ct), cancellationToken);
 
     /// <summary>
     /// Gets the operation by its validated <paramref name="operationId"/>.

@@ -34,7 +34,7 @@
 
 - **[`CoreEx`](../README.md)** - `ExecutionContext` and `HostSettings` (via `IHostSettings`) supply the tenant ID and domain name used for key namespacing.
 - **[`CoreEx.Caching.FusionCache`](../../CoreEx.Caching.FusionCache/README.md)** - Production hybrid cache implementation wrapping ZiggyCreatures FusionCache; backs the `IHybridCache` contract with L1+L2 support.
-- **[`CoreEx.Hosting`](../Hosting/README.md)** - Work state and synchronization are deliberately not cache-backed; see `IWorkProvider` and `ISynchronizer` providers.
+- **[`CoreEx.Hosting`](../Hosting/README.md)** - Synchronized hosted services use `ISynchronizer`; coordination leases are separate from ordinary caching.
 - **[`CoreEx.RefData`](../RefData/README.md)** - `ReferenceDataOrchestrator` and `IReferenceDataCache` use `IHybridCache` to cache loaded reference data collections.
 
 ## Additional Resources
