@@ -9,6 +9,7 @@ public sealed class EventSubscriberArgs
     private EventSubscriberBase? _owner;
     private Func<string?, CancellationToken, Task>? _operationProgress;
     private string? _operationResultLocation;
+    private string? _operationResultData;
 
     /// <summary>
     /// Gets or sets the owning <see cref="EventSubscriberBase"/>.
@@ -77,14 +78,35 @@ public sealed class EventSubscriberArgs
     /// Sets the application-owned result link for the current tracked operation.
     /// </summary>
     /// <param name="resultLocation">The optional result link.</param>
-    /// <remarks>The link is persisted only when the current operation completes successfully; it is discarded on failure, cancellation and retry.</remarks>
+    /// <remarks>The link is persisted only when the current operation completes successfully; it is discarded on failure, cancellation and retry. It cannot be combined with inline result data.</remarks>
     /// <exception cref="InvalidOperationException">There is no active claimed operation.</exception>
     public void SetOperationResultLocation(string? resultLocation)
     {
         if (_operationProgress is null)
             throw new InvalidOperationException("A result location can only be set while a tracked operation is active.");
 
+        if (resultLocation is not null && _operationResultData is not null)
+            throw new InvalidOperationException("A result location and inline result data cannot both be set.");
+
         _operationResultLocation = OperationCompletion.Succeeded(resultLocation).ResultLocation;
+    }
+
+    /// <summary>
+    /// Sets the bounded JSON result returned by the generic result endpoint for the current tracked operation.
+    /// </summary>
+    /// <typeparam name="T">The result value type.</typeparam>
+    /// <param name="value">The result value, serialized using the current CoreEx JSON options.</param>
+    /// <remarks>The result is persisted only when the current operation completes successfully; it is discarded on failure, cancellation and retry. It cannot be combined with an application-owned result link.</remarks>
+    /// <exception cref="InvalidOperationException">There is no active claimed operation, or a result location has already been set.</exception>
+    /// <exception cref="ArgumentException">The serialized JSON is invalid or exceeds <see cref="OperationLimits.MaxResultDataLength"/> characters.</exception>
+    public void SetOperationResultData<T>(T? value)
+    {
+        if (_operationProgress is null)
+            throw new InvalidOperationException("Result data can only be set while a tracked operation is active.");
+        if (_operationResultLocation is not null)
+            throw new InvalidOperationException("A result location and inline result data cannot both be set.");
+
+        _operationResultData = OperationCompletion.Succeeded(resultData: JsonSerializer.Serialize(value, JsonDefaults.SerializerOptions)).ResultData;
     }
 
     /// <summary>
@@ -103,6 +125,11 @@ public sealed class EventSubscriberArgs
     internal string? OperationResultLocation => _operationResultLocation;
 
     /// <summary>
+    /// Gets the JSON result data captured for the active attempt.
+    /// </summary>
+    internal string? OperationResultData => _operationResultData;
+
+    /// <summary>
     /// Starts an active claimed operation and clears any prior attempt's result link.
     /// </summary>
     internal void BeginOperation(Func<string?, CancellationToken, Task> progress)
@@ -111,6 +138,7 @@ public sealed class EventSubscriberArgs
             throw new InvalidOperationException("An operation is already active for this delivery.");
 
         _operationResultLocation = null;
+        _operationResultData = null;
         _operationProgress = progress.ThrowIfNull();
     }
 
@@ -121,6 +149,7 @@ public sealed class EventSubscriberArgs
     {
         _operationProgress = null;
         _operationResultLocation = null;
+        _operationResultData = null;
     }
 
     /// <summary>

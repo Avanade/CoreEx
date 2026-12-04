@@ -106,7 +106,7 @@ public abstract class OperationStoreTestsBase
         var store = CreateStore(SuiteOptions());
         var key = NewKey();
 
-        var created = await store.CreateAsync(OperationName, key, "user-1", "{\"a\":1}");
+        var created = await store.CreateAsync(OperationName, key, "user-1");
 
         created.Created.Should().BeTrue();
         var state = created.State;
@@ -117,7 +117,7 @@ public abstract class OperationStoreTestsBase
         state.OperationId.Should().NotBeEmpty();
         state.Status.Should().Be(OperationStatus.Accepted);
         state.InitiatedBy.Should().Be("user-1");
-        state.Data.Should().Be("{\"a\":1}");
+        state.ResultData.Should().BeNull();
         state.Attempt.Should().Be(0);
         state.ClaimOwner.Should().BeNull();
         state.StartedOn.Should().BeNull();
@@ -139,7 +139,7 @@ public abstract class OperationStoreTestsBase
         var key = NewKey();
         var first = await store.CreateAsync(OperationName, key, "user-1");
 
-        var second = await store.CreateAsync(OperationName, key, "user-2", "{}");
+        var second = await store.CreateAsync(OperationName, key, "user-2");
 
         second.Created.Should().BeFalse();
         second.State.Should().Be(first.State);
@@ -154,7 +154,7 @@ public abstract class OperationStoreTestsBase
         var inactivity = TimeSpan.FromSeconds(8);
         var retention = TimeSpan.FromSeconds(9);
         var options = new OperationCreateOptions { InactivityTimeout = inactivity, TerminalRetention = retention };
-        var created = await store.CreateAsync(OperationName, key, "owner", null, options);
+        var created = await store.CreateAsync(OperationName, key, "owner", options);
         created.State.InactivityTimeout.Should().Be(inactivity);
         created.State.TerminalRetention.Should().Be(retention);
         (created.State.AbandonAfter - created.State.CreatedOn).Should().Be(inactivity);
@@ -162,7 +162,7 @@ public abstract class OperationStoreTestsBase
         defaults.InactivityTimeout = TimeSpan.FromHours(2);
         defaults.TerminalRetention = TimeSpan.FromHours(3);
         var other = CreateConcurrentStore(store);
-        var duplicate = await other.CreateAsync(OperationName, key, "owner", null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromSeconds(1), TerminalRetention = TimeSpan.FromSeconds(1) });
+        var duplicate = await other.CreateAsync(OperationName, key, "owner", new OperationCreateOptions { InactivityTimeout = TimeSpan.FromSeconds(1), TerminalRetention = TimeSpan.FromSeconds(1) });
         duplicate.Created.Should().BeFalse();
         duplicate.State.InactivityTimeout.Should().Be(inactivity);
         duplicate.State.TerminalRetention.Should().Be(retention);
@@ -180,7 +180,7 @@ public abstract class OperationStoreTestsBase
         var complete = (await other.CompleteAsync(claim, OperationCompletion.Succeeded())).ThrowIfNull();
         (complete.PurgeAfter - complete.CompletedOn).Should().Be(retention);
 
-        var cancelled = await store.CreateAsync(OperationName, NewKey(), "owner", null, options);
+        var cancelled = await store.CreateAsync(OperationName, NewKey(), "owner", options);
         var cancelResult = (await other.RequestCancelAsync(cancelled.State.OperationId)).ThrowIfNull();
         (cancelResult.PurgeAfter - cancelResult.CompletedOn).Should().Be(retention);
     }
@@ -189,8 +189,8 @@ public abstract class OperationStoreTestsBase
     public async Task LifetimeOverrides_CleanupUsesEachOperationsRetention()
     {
         var store = CreateStore(SuiteOptions());
-        var first = await store.CreateAsync(OperationName, NewKey(), null, null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromMilliseconds(100), TerminalRetention = TimeSpan.FromSeconds(8) });
-        var second = await store.CreateAsync(OperationName, NewKey(), null, null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromMilliseconds(100), TerminalRetention = TimeSpan.FromSeconds(9) });
+        var first = await store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromMilliseconds(100), TerminalRetention = TimeSpan.FromSeconds(8) });
+        var second = await store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromMilliseconds(100), TerminalRetention = TimeSpan.FromSeconds(9) });
         await AdvanceAsync(TimeSpan.FromMilliseconds(300));
         var other = CreateConcurrentStore(store);
         await CleanupAllAsync(other);
@@ -206,14 +206,14 @@ public abstract class OperationStoreTestsBase
     public async Task LifetimeOverrides_ValidateAndRoundUpToMilliseconds()
     {
         var store = CreateStore(SuiteOptions());
-        await FluentActions.Awaiting(() => store.CreateAsync(OperationName, NewKey(), null, null, new OperationCreateOptions { InactivityTimeout = TimeSpan.Zero }))
+        await FluentActions.Awaiting(() => store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { InactivityTimeout = TimeSpan.Zero }))
             .Should().ThrowAsync<ArgumentOutOfRangeException>().WithParameterName("InactivityTimeout");
-        await FluentActions.Awaiting(() => store.CreateAsync(OperationName, NewKey(), null, null, new OperationCreateOptions { TerminalRetention = TimeSpan.MaxValue }))
+        await FluentActions.Awaiting(() => store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { TerminalRetention = TimeSpan.MaxValue }))
             .Should().ThrowAsync<ArgumentOutOfRangeException>().WithParameterName("TerminalRetention");
-        var created = await store.CreateAsync(OperationName, NewKey(), null, null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromTicks(1), TerminalRetention = TimeSpan.FromTicks(10001) });
+        var created = await store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromTicks(1), TerminalRetention = TimeSpan.FromTicks(10001) });
         created.State.InactivityTimeout.Should().Be(TimeSpan.FromMilliseconds(1));
         created.State.TerminalRetention.Should().Be(TimeSpan.FromMilliseconds(2));
-        var partial = await store.CreateAsync(OperationName, NewKey(), null, null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromSeconds(4) });
+        var partial = await store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromSeconds(4) });
         partial.State.InactivityTimeout.Should().Be(TimeSpan.FromSeconds(4));
         partial.State.TerminalRetention.Should().Be(SuiteOptions().TerminalRetention);
     }
@@ -408,6 +408,20 @@ public abstract class OperationStoreTestsBase
 
         (await store.CompleteAsync(claim, OperationCompletion.Failed("late"))).Should().BeNull();
         (await store.ClaimAsync(claim.OperationId, "worker-b", ClaimDuration)).Should().Be(new OperationClaimResult(OperationClaimOutcome.Finished, completed, null));
+    }
+
+    [Test]
+    public async Task Complete_Succeeded_PersistsInlineJsonResult()
+    {
+        var store = CreateStore(SuiteOptions());
+        var claim = await CreateAndClaimAsync(store);
+
+        var completed = (await store.CompleteAsync(claim, OperationCompletion.Succeeded(resultData: """{"answer":42}"""))).ThrowIfNull();
+
+        completed.Status.Should().Be(OperationStatus.Succeeded);
+        completed.ResultData.Should().Be("""{"answer":42}""");
+        completed.ResultLocation.Should().BeNull();
+        (await store.GetByIdAsync(claim.OperationId)).Should().Be(completed);
     }
 
     [Test]

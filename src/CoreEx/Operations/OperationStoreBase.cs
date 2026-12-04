@@ -35,18 +35,18 @@ public abstract class OperationStoreBase(ILogger logger, IHostSettings settings,
         => _invoker.InvokeAsync(this, (_, ct) => OnGetByKeyAsync(DomainName, TenantId, operationName.ThrowIfNullOrWhiteSpace(), key.ToCanonicalString().ThrowIfNullOrWhiteSpace(nameof(key)), ct), cancellationToken);
 
     /// <inheritdoc/>
-    public Task<OperationCreateResult> CreateAsync(string operationName, CompositeKey key, string? initiatedBy = null, string? data = null, CancellationToken cancellationToken = default)
-        => CreateAsync(operationName, key, initiatedBy, data, new OperationCreateOptions(), cancellationToken);
+    public Task<OperationCreateResult> CreateAsync(string operationName, CompositeKey key, string? initiatedBy = null, CancellationToken cancellationToken = default)
+        => CreateAsync(operationName, key, initiatedBy, new OperationCreateOptions(), cancellationToken);
 
     /// <inheritdoc/>
-    public Task<OperationCreateResult> CreateAsync(string operationName, CompositeKey key, string? initiatedBy, string? data, OperationCreateOptions options, CancellationToken cancellationToken = default)
+    public Task<OperationCreateResult> CreateAsync(string operationName, CompositeKey key, string? initiatedBy, OperationCreateOptions options, CancellationToken cancellationToken = default)
     {
         return _invoker.InvokeAsync(this, (_, ct) =>
         {
             options.ThrowIfNull();
             var inactivity = RoundDuration(options.InactivityTimeout ?? Options.InactivityTimeout, nameof(options.InactivityTimeout));
             var retention = RoundDuration(options.TerminalRetention ?? Options.TerminalRetention, nameof(options.TerminalRetention));
-            return OnCreateAsync(DomainName, TenantId, operationName.ThrowIfNullOrWhiteSpace(), key.ToCanonicalString().ThrowIfNullOrWhiteSpace(nameof(key)), Bounded(initiatedBy, OperationLimits.MaxInitiatedByLength), data, inactivity, retention, ct);
+            return OnCreateAsync(DomainName, TenantId, operationName.ThrowIfNullOrWhiteSpace(), key.ToCanonicalString().ThrowIfNullOrWhiteSpace(nameof(key)), Bounded(initiatedBy, OperationLimits.MaxInitiatedByLength), inactivity, retention, ct);
         }, cancellationToken);
     }
 
@@ -116,19 +116,18 @@ public abstract class OperationStoreBase(ILogger logger, IHostSettings settings,
     protected abstract Task<OperationState?> OnGetByKeyAsync(string domainName, string? tenantId, string operationName, string instanceId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Performs the validated <see cref="CreateAsync(string, CompositeKey, string?, string?, OperationCreateOptions, CancellationToken)"/>.
+    /// Performs the validated <see cref="CreateAsync(string, CompositeKey, string?, OperationCreateOptions, CancellationToken)"/>.
     /// </summary>
     /// <param name="domainName">The domain name.</param>
     /// <param name="tenantId">The tenant identifier; <see langword="null"/> where not tenant-scoped.</param>
     /// <param name="operationName">The operation name.</param>
     /// <param name="instanceId">The canonical instance identifier; compared ordinally, including case and trailing spaces.</param>
     /// <param name="initiatedBy">The initiator identifier.</param>
-    /// <param name="data">The opaque JSON extension data.</param>
     /// <param name="inactivityTimeout">The effective inactivity timeout.</param>
     /// <param name="terminalRetention">The effective terminal retention.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/>.</param>
     /// <returns>The <see cref="OperationCreateResult"/>.</returns>
-    protected abstract Task<OperationCreateResult> OnCreateAsync(string domainName, string? tenantId, string operationName, string instanceId, string? initiatedBy, string? data, TimeSpan inactivityTimeout, TimeSpan terminalRetention, CancellationToken cancellationToken);
+    protected abstract Task<OperationCreateResult> OnCreateAsync(string domainName, string? tenantId, string operationName, string instanceId, string? initiatedBy, TimeSpan inactivityTimeout, TimeSpan terminalRetention, CancellationToken cancellationToken);
 
     /// <summary>
     /// Performs the validated <see cref="ClaimAsync"/>.

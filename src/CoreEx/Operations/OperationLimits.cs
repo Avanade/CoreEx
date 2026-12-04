@@ -34,4 +34,9 @@ public static class OperationLimits
     /// Gets the maximum result location length.
     /// </summary>
     public const int MaxResultLocationLength = 2000;
+
+    /// <summary>
+    /// Gets the maximum serialized result data length.
+    /// </summary>
+    public const int MaxResultDataLength = 32768;
 }

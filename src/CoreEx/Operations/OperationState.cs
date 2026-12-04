@@ -3,7 +3,7 @@ namespace CoreEx.Operations;
 /// <summary>
 /// Represents an immutable snapshot of a persisted tracked operation.
 /// </summary>
-/// <remarks>All timestamps are observed by the store (database time for relational stores), not <see cref="Runtime.UtcNow"/>. Result payloads are never stored; <see cref="ResultLocation"/> links to an application-owned resource.</remarks>
+/// <remarks>All timestamps are observed by the store (database time for relational stores), not <see cref="Runtime.UtcNow"/>. Successful operations may store bounded JSON result data or link to an application-owned resource, but not both.</remarks>
 public sealed record OperationState
 {
     /// <summary>
@@ -93,9 +93,9 @@ public sealed record OperationState
     public string? ResultLocation { get; init; }
 
     /// <summary>
-    /// Gets the opaque application-defined JSON extension data; never queried by the store.
+    /// Gets the successful operation's JSON result data, returned by the generic result endpoint.
     /// </summary>
-    public string? Data { get; init; }
+    public string? ResultData { get; init; }
 
     /// <summary>
     /// Gets the store time at which the operation was accepted.

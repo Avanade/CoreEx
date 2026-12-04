@@ -70,7 +70,7 @@ public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase da
     /// <summary>
     /// Gets the unquoted column names, in the required <see cref="StateColumnCount"/> state order.
     /// </summary>
-    /// <remarks>The order is: operation identifier, domain name, tenant identifier, operation name, instance identifier, status, initiator identifier, attempt, claim owner, claim expiry, cancellation requested, progress, error code, error message, result location, data, created, updated, started, completed, abandon after, purge after, inactivity milliseconds, retention milliseconds and ETag.</remarks>
+    /// <remarks>The order is: operation identifier, domain name, tenant identifier, operation name, instance identifier, status, initiator identifier, attempt, claim owner, claim expiry, cancellation requested, progress, error code, error message, result location, result data, created, updated, started, completed, abandon after, purge after, inactivity milliseconds, retention milliseconds and ETag.</remarks>
     protected abstract IReadOnlyList<string> StateColumnNames { get; }
 
     /// <summary>
@@ -110,7 +110,7 @@ public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase da
     }
 
     /// <inheritdoc/>
-    protected override Task<OperationCreateResult> OnCreateAsync(string domainName, string? tenantId, string operationName, string instanceId, string? initiatedBy, string? data, TimeSpan inactivityTimeout, TimeSpan terminalRetention, CancellationToken cancellationToken)
+    protected override Task<OperationCreateResult> OnCreateAsync(string domainName, string? tenantId, string operationName, string instanceId, string? initiatedBy, TimeSpan inactivityTimeout, TimeSpan terminalRetention, CancellationToken cancellationToken)
         => ExecuteInTransactionAsync(Database, async () =>
         {
             var hash = ComputeKeyHash(domainName, tenantId, operationName, instanceId);
@@ -124,7 +124,6 @@ public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase da
                 p.AddParameter("OperationName", operationName, DbType.String);
                 p.AddParameter("InstanceId", instanceId, DbType.String);
                 p.AddParameter("InitiatedBy", initiatedBy, DbType.String);
-                p.AddParameter("Data", data, DbType.String);
                 p.AddParameter("InactivityMs", ToMilliseconds(inactivityTimeout), DbType.Int64);
                 p.AddParameter("RetentionMs", ToMilliseconds(terminalRetention), DbType.Int64);
             }, true, cancellationToken).ConfigureAwait(false);
@@ -197,6 +196,7 @@ public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase da
                 AddHeldParameters(p, claim);
                 p.AddParameter("Status", (short)completion.Status, DbType.Int16);
                 p.AddParameter("ResultLocation", completion.ResultLocation, DbType.String);
+                p.AddParameter("ResultData", completion.ResultData, DbType.String);
                 p.AddParameter("ErrorCode", completion.ErrorCode, DbType.String);
                 p.AddParameter("ErrorMessage", completion.ErrorMessage, DbType.String);
             }, false, cancellationToken).ConfigureAwait(false);
@@ -382,7 +382,7 @@ public abstract partial class DatabaseOperationStoreBase<TDatabase>(TDatabase da
         ErrorCode = r.GetValue<string?>(12),
         ErrorMessage = r.GetValue<string?>(13),
         ResultLocation = r.GetValue<string?>(14),
-        Data = r.GetValue<string?>(15),
+        ResultData = r.GetValue<string?>(15),
         CreatedOn = GetUtc(r, 16) ?? throw new InvalidOperationException("The operation created timestamp must not be null."),
         UpdatedOn = GetUtc(r, 17) ?? throw new InvalidOperationException("The operation updated timestamp must not be null."),
         StartedOn = GetUtc(r, 18),

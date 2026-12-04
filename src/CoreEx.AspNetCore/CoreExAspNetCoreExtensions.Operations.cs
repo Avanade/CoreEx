@@ -33,7 +33,9 @@ public static partial class CoreExAspNetCoreExtensions
             .WithName("CoreExOperationResult")
             .WithMetadata(new OperationsEndpointMetadata(OperationsEndpointKind.Result))
             .Produces(StatusCodes.Status204NoContent)
-            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status200OK, contentType: "application/json")
+            .Produces(StatusCodes.Status304NotModified)
+            .Produces(StatusCodes.Status303SeeOther)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
@@ -67,16 +69,13 @@ public static partial class CoreExAspNetCoreExtensions
             if (!loaded.State.IsFinished)
                 SetRetryAfter(response, GetRetryAfter(loaded));
 
-            if (loaded.State.Status == CoreEx.Operations.OperationStatus.Succeeded && loaded.State.ResultLocation is not null)
-                response.Headers.Location = webApi.GetLocationUri(request, new Uri(loaded.State.ResultLocation, UriKind.RelativeOrAbsolute)).ToString();
-
-            return ToStatus(webApi, request, loaded.State, loaded.Definition);
+            return ToStatus(webApi, request, loaded.State, loaded.Options, loaded.Definition);
         }, cancellationToken: cancellationToken);
 
     /// <summary>
     /// Returns the application-owned result of a successful operation.
     /// </summary>
-    /// <remarks>A <see langword="null"/> result (including where the result is addressed by its resource location) results in a <c>204</c>. Missing or unauthorized operations and operations that have not succeeded are returned as failed results.</remarks>
+    /// <remarks>Returns stored JSON when present, redirects to an application-owned result resource, or returns <c>204</c> when no result was supplied. Missing or unauthorized operations and operations that have not succeeded are returned as failed results.</remarks>
     private static Task<IResult> GetResultAsync(HttpRequest request, CoreEx.AspNetCore.Http.WebApi webApi, string id, CancellationToken cancellationToken)
         => webApi.GetWithResultAsync<object?>(request, async (_, ct) =>
         {
@@ -86,12 +85,20 @@ public static partial class CoreExAspNetCoreExtensions
 
             SetPrivateCache(request.HttpContext.Response);
             if (loaded.State.Status != CoreEx.Operations.OperationStatus.Succeeded)
-                return Result.ConflictError("The operation has not succeeded.");
+                return Result.ConflictError("The operation has not succeeded.", e => e.WithErrorCode("operation-not-succeeded"));
 
-            if (loaded.State.ResultLocation is not null || loaded.Definition.ReadResultAsync is null)
+            if (loaded.State.ResultLocation is not null)
+            {
+                var location = GetResultLocation(loaded, webApi, request);
+                request.HttpContext.Response.Headers.Location = location.ToString();
+                return Result.Ok(AspHttp.Results.StatusCode(StatusCodes.Status303SeeOther));
+            }
+
+            if (loaded.State.ResultData is null)
                 return Result<object?>.Ok(null);
 
-            return Result.Ok(await loaded.Definition.ReadResultAsync(webApi.ExecutionContext, loaded.State, ct).ConfigureAwait(false));
+            using var resultData = JsonDocument.Parse(loaded.State.ResultData);
+            return resultData.RootElement.Clone();
         }, alternateStatusCode: HttpStatusCode.NoContent, cancellationToken: cancellationToken);
 
     /// <summary>
@@ -114,7 +121,7 @@ public static partial class CoreExAspNetCoreExtensions
             }
 
             if (loaded.State.IsFinished)
-                return Result.ConflictError("The operation is already terminal.");
+                return Result.ConflictError("The operation is already terminal.", e => e.WithErrorCode("operation-already-terminal"));
 
             OperationState? state;
             try
@@ -134,9 +141,9 @@ public static partial class CoreExAspNetCoreExtensions
                 return Result.NotFoundError();
 
             if (state.IsFinished && state.Status != CoreEx.Operations.OperationStatus.Cancelled)
-                return Result.ConflictError("The operation finished before cancellation could be requested.");
+                return Result.ConflictError("The operation finished before cancellation could be requested.", e => e.WithErrorCode("operation-finished-before-cancellation"));
 
-            var status = ToStatus(webApi, request, state, loaded.Definition);
+            var status = ToStatus(webApi, request, state, loaded.Options, loaded.Definition);
             var operationUri = webApi.GetLocationUri(request, GetOperationPath(loaded.Options, status.Id)).ToString();
             response.Headers.Location = operationUri;
             response.Headers["Operation-Location"] = operationUri;
@@ -187,10 +194,18 @@ public static partial class CoreExAspNetCoreExtensions
     /// <param name="webApi">The configured WebApi instance used to resolve resource links.</param>
     /// <param name="request">The originating <see cref="HttpRequest"/> used to resolve resource links.</param>
     /// <param name="state">The internal work state.</param>
+    /// <param name="options">The operations resource configuration.</param>
     /// <param name="definition">The operation type configuration.</param>
     /// <returns>The public status representation.</returns>
-    internal static OperationStatus ToStatus(WebApiBase webApi, HttpRequest request, OperationState state, OperationTypeDefinition definition)
+    internal static OperationStatus ToStatus(WebApiBase webApi, HttpRequest request, OperationState state, OperationsOptions options, OperationTypeDefinition definition)
     {
+        var resultLocation = state.Status == CoreEx.Operations.OperationStatus.Succeeded && (state.ResultLocation is not null || state.ResultData is not null)
+            ? GetResultLocation(state, options, webApi, request)
+            : null;
+
+        if (resultLocation is not null)
+            request.HttpContext.Response.Headers.Location = resultLocation.ToString();
+
         return new OperationStatus
         {
             Id = state.OperationId.ToString("D"),
@@ -211,9 +226,23 @@ public static partial class CoreExAspNetCoreExtensions
             CancelRequested = state.CancelRequestedOn is not null,
             Message = state.Progress,
             Error = definition.MapError?.Invoke(state) ?? MapError(state),
-            ResultLocation = state.ResultLocation is null ? null : webApi.GetLocationUri(request, new Uri(state.ResultLocation, UriKind.RelativeOrAbsolute)).ToString()
+            ResultLocation = resultLocation?.ToString()
         };
     }
+
+    /// <summary>
+    /// Resolves the external resource or inline-result endpoint for a successful operation.
+    /// </summary>
+    private static Uri GetResultLocation(LoadedOperation loaded, WebApiBase webApi, HttpRequest request)
+        => GetResultLocation(loaded.State, loaded.Options, webApi, request);
+
+    /// <summary>
+    /// Resolves the external resource or inline-result endpoint for a successful operation.
+    /// </summary>
+    private static Uri GetResultLocation(OperationState state, OperationsOptions options, WebApiBase webApi, HttpRequest request)
+        => webApi.GetLocationUri(request, state.ResultLocation is not null
+            ? new Uri(state.ResultLocation, UriKind.RelativeOrAbsolute)
+            : GetOperationPath(options, state.OperationId.ToString("D"), "/result"));
 
     /// <summary>
     /// Supplies safe public errors without exposing persisted diagnostic text.

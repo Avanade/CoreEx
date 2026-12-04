@@ -152,7 +152,7 @@ public sealed class DatabaseOperationSubscriberBehavior : ISubscriberBehavior
                     if (unitOfWork.Outbox is { } outbox && (outbox.Count > 0 || outbox.HasBeenPublished) && (outbox is not IDatabaseBound outboxBinding || !ReferenceEquals(outboxBinding.Database, database)))
                         return new EventSubscriberDeadLetterException("The tracked operation outbox is not bound to the business database.");
 
-                    var completed = await store.CompleteAsync(claim, OperationCompletion.Succeeded(args.OperationResultLocation), ct).ConfigureAwait(false);
+                    var completed = await store.CompleteAsync(claim, OperationCompletion.Succeeded(args.OperationResultLocation, args.OperationResultData), ct).ConfigureAwait(false);
                     if (completed is null)
                     {
                         completionRefused = true;

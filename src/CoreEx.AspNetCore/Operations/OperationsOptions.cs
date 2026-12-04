@@ -26,7 +26,7 @@ public sealed class OperationsOptions
 
         var options = new OperationTypeOptions<TMessage>();
         configure?.Invoke(options);
-        _types.Add(operationName, new OperationTypeDefinition(operationName, typeof(TMessage), options.CancellationEnabled, options.AuthorizeAsync, options.ReadResultAsync, options.MapError, options.RetryAfter));
+        _types.Add(operationName, new OperationTypeDefinition(operationName, typeof(TMessage), options.CancellationEnabled, options.AuthorizeAsync, options.MapError, options.RetryAfter));
     }
 
     /// <summary>

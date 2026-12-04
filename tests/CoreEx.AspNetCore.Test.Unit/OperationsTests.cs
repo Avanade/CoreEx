@@ -49,7 +49,8 @@ public class OperationsTests
         completed.Response.Headers.Location.ThrowIfNull().ToString().Should().Be(expectedLocation);
         using var status = JsonDocument.Parse(completed.GetContent()!);
         status.RootElement.GetProperty("resultLocation").GetString().Should().Be(expectedLocation);
-        test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(HttpStatusCode.NoContent);
+        var redirected = test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(HttpStatusCode.SeeOther);
+        redirected.Response.Headers.Location.ThrowIfNull().ToString().Should().Be(expectedLocation);
 
         var completedEtag = completed.Response.Headers.ETag.ThrowIfNull().ToString();
         var oldLocation = Location(store);
@@ -68,15 +69,15 @@ public class OperationsTests
     public void Status_ProjectsLifecycleWithoutPrivateState(CoreEx.Operations.OperationStatus lifecycle, string expected)
     {
         var store = new OperationSnapshotStore();
-        store.State = store.State with { Status = lifecycle, ErrorCode = "private-code", ErrorMessage = "private-diagnostics" };
+        store.State = store.State with { Status = lifecycle, ErrorCode = "private-code", ErrorMessage = "private-diagnostics", ResultData = """{"private":"result"}""" };
         using var test = CreateTester(store);
         var response = test.Http().Run(HttpMethod.Get, Location(store)).Assert(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(response.GetContent()!);
         json.RootElement.GetProperty("status").GetString().Should().Be(expected);
-        foreach (var name in new[] { "instanceId", "data", "initiatedBy", "inactivityTimeout", "terminalRetention", "attempt", "claimOwner", "claimExpiresOn", "etag" })
+        foreach (var name in new[] { "instanceId", "data", "resultData", "initiatedBy", "inactivityTimeout", "terminalRetention", "attempt", "claimOwner", "claimExpiresOn", "etag" })
             json.RootElement.TryGetProperty(name, out _).Should().BeFalse();
 
-        response.GetContent().Should().NotContain("private-diagnostics").And.NotContain("private-code");
+        response.GetContent().Should().NotContain("private-diagnostics").And.NotContain("private-code").And.NotContain("private");
         response.Response.Headers.CacheControl.ThrowIfNull().ToString().Should().Be("no-store, private");
         (response.Response.Headers.RetryAfter is null).Should().Be(store.State.IsFinished);
     }
@@ -126,20 +127,50 @@ public class OperationsTests
     }
 
     [Test]
-    public void Result_RequiresSuccessAndUsesApplicationReader()
+    public void Result_ReturnsStoredJsonOrNoContentWhenMissing()
     {
         var store = new OperationSnapshotStore();
         using var test = CreateTester(store);
-        test.ConfigureServices(services => services.Configure<CoreEx.AspNetCore.Operations.OperationsOptions>(options =>
-            options.AddOperation<ResultMessage>("result-operation", o => o.ReadResultAsync = (_, state, _) => Task.FromResult<object?>(new { state.OperationId, Value = 42 }))));
-        test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(HttpStatusCode.Conflict);
+        var conflict = test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(HttpStatusCode.Conflict);
+        using var problem = JsonDocument.Parse(conflict.GetContent().ThrowIfNull());
+        problem.RootElement.GetProperty("errorType").GetString().Should().Be("conflict");
+        problem.RootElement.GetProperty("errorCode").GetString().Should().Be("operation-not-succeeded");
         store.State = store.State with { Status = CoreEx.Operations.OperationStatus.Succeeded };
         test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(HttpStatusCode.NoContent);
-        store.State = store.State with { OperationName = "result-operation" };
+        store.State = store.State with { ResultData = """{"value":42}""" };
         var response = test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(response.GetContent()!);
         json.RootElement.GetProperty("value").GetInt32().Should().Be(42);
+        response.Response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
         response.Response.Headers.CacheControl.ThrowIfNull().ToString().Should().Be("no-store, private");
+
+        var etag = response.Response.Headers.ETag.ThrowIfNull().ToString();
+        etag.Should().NotBe("\"constant-xmin\"");
+        test.Http().Run(HttpMethod.Get, $"{Location(store)}/result", r => r.Headers.TryAddWithoutValidation("If-None-Match", etag)).Assert(HttpStatusCode.NotModified);
+
+        store.State = store.State with { ResultData = "null" };
+        var jsonNull = test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(HttpStatusCode.OK);
+        jsonNull.GetContent().Should().Be("null");
+        jsonNull.Response.Headers.ETag.Should().NotBeNull();
+    }
+
+    [Test]
+    public void Status_LinksInlineJsonResult()
+    {
+        var store = new OperationSnapshotStore
+        {
+            State = new OperationSnapshotStore().State with
+            {
+                Status = CoreEx.Operations.OperationStatus.Succeeded,
+                ResultData = """{"answer":42}"""
+            }
+        };
+        using var test = CreateTester(store);
+
+        var statusResponse = test.Http().Run(HttpMethod.Get, Location(store)).Assert(HttpStatusCode.OK);
+        statusResponse.Response.Headers.Location.ThrowIfNull().ToString().Should().Be($"{Location(store)}/result");
+        using var status = JsonDocument.Parse(statusResponse.GetContent()!);
+        status.RootElement.GetProperty("resultLocation").GetString().Should().Be($"{Location(store)}/result");
     }
 
     [TestCase(CoreEx.Operations.OperationStatus.Accepted)]
@@ -177,7 +208,9 @@ public class OperationsTests
     {
         var store = new OperationSnapshotStore { OnCancel = state => state with { Status = finished } };
         using var test = CreateTester(store);
-        test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.Conflict);
+        var conflict = test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.Conflict);
+        using var problem = JsonDocument.Parse(conflict.GetContent().ThrowIfNull());
+        problem.RootElement.GetProperty("errorCode").GetString().Should().Be("operation-finished-before-cancellation");
     }
 
     [Test]
@@ -188,7 +221,9 @@ public class OperationsTests
         test.ConfigureServices(services => services.Configure<CoreEx.AspNetCore.Operations.OperationsOptions>(options =>
             options.AddOperation<ResultMessage>("no-cancel", o => o.CancellationEnabled = false)));
         store.State = store.State with { Status = CoreEx.Operations.OperationStatus.Cancelled };
-        test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.Conflict);
+        var conflict = test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.Conflict);
+        using var problem = JsonDocument.Parse(conflict.GetContent().ThrowIfNull());
+        problem.RootElement.GetProperty("errorCode").GetString().Should().Be("operation-already-terminal");
         store.State = store.State with { Status = CoreEx.Operations.OperationStatus.Accepted, OperationName = "no-cancel" };
         var rejected = test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.MethodNotAllowed);
         rejected.Response.Content.Headers.Allow.Should().Contain("GET");

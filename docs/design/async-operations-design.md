@@ -40,7 +40,7 @@ Conclusion: independent provider. A DB-backed `IWorkProvider` remains possible a
 | `WebApiPublishOptions<TRequest[,TMessage]>` | `CoreEx.AspNetCore` | Optional `IValidator<TRequest>`, optional request-to-message mapper, optional `WebApiPublishOperationOptions`. |
 | `WebApi.PublishAsync(...)` (MVC + Minimal) | `CoreEx.AspNetCore` | Validate and publish; publish-only by default, optionally create a tracked operation. |
 | `MapCoreExOperations(...)` | `CoreEx.AspNetCore` | Domain host's generic status/result/cancel endpoints; relevant only to tracked mode. |
-| `OperationsOptions` / `OperationTypeOptions<TMessage>` | `CoreEx.AspNetCore` (API host) | Route prefix, key scope, tenant accessor, per-type authorization, result/error projection, cancellation and retry-after policy. |
+| `OperationsOptions` / `OperationTypeOptions<TMessage>` | `CoreEx.AspNetCore` (API host) | Route prefix, per-type authorization, safe error projection, cancellation and retry-after policy. |
 | `WebApiPublishOperationOptions` | `CoreEx.AspNetCore` (publish endpoint) | Start timeout and operation expiry. Worker-specific options remain deferred. |
 | `ISubscriberBehavior` + pipeline on `EventSubscriberBase` | `CoreEx.Events` | **Generic** around-processing extension point (not operations-specific). §5. |
 | `OperationSubscriberBehavior` + `IOperationContext` | `CoreEx.Events` | First consumer of the behavior pipeline: worker-side lifecycle. |
@@ -104,20 +104,21 @@ When an endpoint has `[PublishTracking]` or `.WithPublishTracking()`, validation
 - `ETag`; `If-None-Match` → `304`.
 - `Retry-After` while non-terminal; adaptive with age (1s → 2s → 5s → 15s cap), overridable per type.
 - **Deferred:** optional long-poll (`Prefer: wait=N`) is not part of P2.
-- Terminal success sets `resultLocation` and `Location`. No automatic redirect; `303` is opt-in.
+- Terminal success with inline JSON sets `resultLocation` to the generic `/result` endpoint; a result resource sets it to the application-owned URI. `Location` points to the same URL. No automatic redirect from the status endpoint.
 
 ### 3.5 Result — `GET /operations/{opId}/result`
 
-- `200` + stored result (small JSON) when `succeeded`; `204` when succeeded with no data.
-- `409` problem details when not terminal or terminal-but-not-succeeded.
+- `200 application/json` with the stored bounded JSON result when `succeeded` with inline data; `303 See Other` to the application-owned result resource when `resultLocation` is set; `204` when succeeded with neither.
+- `409` problem details with `errorCode: operation-not-succeeded` when not terminal or terminal-but-not-succeeded.
 - `404` unknown/not owned.
-- When the result is a domain resource, only `resultLocation` is stored and this endpoint is not used.
-- Open: a single generic `/result` returns heterogeneous types, so its OpenAPI schema is weak (`oneOf` per registered type or untyped). P2 leaves the result response untyped; typed results are described by the application-owned result reader or the domain resource behind `resultLocation`.
+- For inline JSON, the HTTP representation receives a calculated ETag and supports `If-None-Match` → `304`; the operation store's concurrency ETag is not used.
+- A successful handler supplies at most one of bounded JSON `resultData` or an application-owned `resultLocation`. `SetOperationResultData<T>` serializes with the current CoreEx JSON options; the store validates the JSON and its 32,768-character limit. Large or binary results belong behind an application-owned resource link.
+- The generic `/result` response is intentionally untyped because operation types may return heterogeneous JSON. Result data is private operation state and is returned only after the same ownership and per-type authorization checks as status.
 
 ### 3.6 Cancel — `POST /operations/{opId}:cancel`
 
 - `202` + status when the cancellation *request* is recorded (cooperative).
-- `409` when already terminal; `405` when cancellation is disabled for the type.
+- `409` with `errorCode: operation-already-terminal` when already terminal, or `operation-finished-before-cancellation` if the operation finishes before the cancellation request is recorded; `405` when cancellation is disabled for the type.
 - The status becomes `canceled` only when it is safe: immediately if still `not-started` (CAS `Created → Canceled`, so a late message is skipped); if `running`, `cancelRequested` is set and the handler decides whether to honour it. Business compensation for partially-done work is the handler's responsibility.
 
 ### 3.7 `OperationStatus`
@@ -143,7 +144,7 @@ Mapping from `WorkStatus`: `Created → not-started`; `Started`/`Indeterminate �
 
 ### 3.8 API description (OpenAPI + AsyncAPI)
 
-- **P2 OpenAPI** documents tracked publish as `202` + `OperationStatus`, `Location`, `Operation-Location`, `Retry-After`, a `getOperation` link, and long-running-operation extensions. Untracked publication is bodyless `202` without polling metadata. `MapCoreExOperations` documents status/result/cancel once; generic result JSON is intentionally untyped. `[PublishTracking]` and `.WithPublishTracking()` are the shared runtime/OpenAPI switch. Final `200`/`201` responses and wait/long-poll behavior are deferred.
+- **P2 OpenAPI** documents tracked publish as `202` + `OperationStatus`, `Location`, `Operation-Location`, `Retry-After`, a `getOperation` link, and long-running-operation extensions. Untracked publication is bodyless `202` without polling metadata. `MapCoreExOperations` documents status/result/cancel once; generic result JSON is intentionally untyped, and `/result` also documents `204`, `303` and `304`. `[PublishTracking]` and `.WithPublishTracking()` are the shared runtime/OpenAPI switch. Final `200`/`201` responses and wait/long-poll behavior are deferred.
 - **Generator hints**: `x-ms-long-running-operation: true` + `x-ms-long-running-operation-options.final-state-via: operation-location` for AutoRest/Azure SDK-style generators (NSwag/Kiota just see a normal `202`). MVC: `[ProducesResponseType]` per status (proposed `[AcceptedOperation<TResult>]` convenience); Minimal API: `Results<Accepted<OperationStatus>, Ok<T>, ProblemHttpResult>`.
 - **AsyncAPI** describes the broker side only: the command consumed by the worker, including the `operationid`/`operationstartby` extensions. It does not describe the HTTP polling contract.
 
@@ -394,8 +395,8 @@ Consequences of the default, accepted by design:
 
 1. ~~`ISubscriberBehavior` naming and whether `OnDispositionAsync` lives on the same interface or a separate `ISubscriberDispositionObserver`.~~ Resolved: D15.
 2. ~~Behavior registration filter: all subscribers in the host vs per subscriber/handler type (proposed: DI registration with an optional predicate).~~ Resolved: D16.
-3. Lease duration/renewal defaults relative to Service Bus lock duration (proposed: lease ≈ 2× lock renewal interval, renewed by heartbeat).
-4. Generic `/result` OpenAPI typing (§3.3): per-type `oneOf` vs untyped vs dropping `/result` in favour of `resultLocation` only.
+3. ~~Lease duration/renewal defaults relative to Service Bus lock duration.~~ Resolved: D19. The database claim lease is a recovery/fencing window, not a handler runtime limit; it is renewed automatically and remains independent of Service Bus auto-lock renewal.
+4. ~~Generic `/result` OpenAPI typing (§3.3).~~ Resolved: D20; keep the endpoint untyped because registered operation types may return heterogeneous JSON.
 5. Default `StartTimeout` value (proposed 15 minutes for all hosts; outbox hosts raise it if relay lag can exceed it). No auto-detection of outbox publishers.
 6. `Prefer: wait` on an endpoint configured for publish-only: P2 currently ignores the preference and never creates tracking; a later phase may choose explicit rejection.
 7. `WorkOutcomeUnknownException` classification at the API boundary: decide whether it should become CoreEx `TransientException` (enabling WebApi 503/`Retry-After`) or remain an explicit unknown-outcome exception with boundary-specific handling. At the subscriber it is treated as store-unavailable (run untracked by default; transient only under fail-closed, §5.5). Any retry must re-read operation state; a missing tracking record does not prove that the handler did not run, and retry safety still depends on business-level idempotency.
@@ -422,6 +423,8 @@ Consequences of the default, accepted by design:
 | D16 | Behavior registration | Per-subscriber `EventSubscriberBase.Behaviors` only; no host-wide DI registration or predicate filtering. |
 | D17 | Behavior failure | A throwing behavior is classified `ErrorHandling.None` regardless of subscriber policy; disposition callback failures are logged and never alter settlement. |
 | D18 | Functions callback overload | Removed (breaking, v4.4); all Functions Service Bus receives go through a CoreEx subscriber. |
+| D19 | Execution claim lease | Keep the relational claim duration at one minute by default and renew automatically every third of the duration (20 seconds by default). This is a recovery/fencing window, not a maximum handler runtime, and is independent of Service Bus auto-lock renewal; consumers configure broker auto-lock renewal for their expected handler duration. |
+| D20 | Operation result | Retain `OperationState.ResultData` for bounded JSON written only on successful fenced completion. It is mutually exclusive with `ResultLocation`; `/result` returns `200 application/json` for inline data, `303 See Other` for a resource location, and `204` when neither is supplied. The status projection links to `/result` for inline data. |
 
 ## 12. Review: work-tracking approach and Durable Task Scheduler (proposal, not a decision)
 
@@ -560,8 +563,8 @@ Use one purpose-built, framework-owned operations table per domain database (pro
 | Initiator | Stable initiating principal used by default status/result authorization. |
 | Claim columns | Attempt, claim owner and claim expiry for the renewable execution claim. |
 | Cancellation | Cooperative cancel-request flag/timestamp. |
-| Progress, error, result link | Safe projections only; result payloads stay with the application, which exposes them via a reader or resource link. The error pair holds the most recent safe error: the retryable error recorded on release (retained while a later attempt runs) or the terminal error on `Failed`; success or cancellation clears it, and expiry retains it. |
-| `Data` | Opaque application JSON; not queried by the store. |
+| Progress, error, result | Safe progress and error projections; successful result is either bounded JSON data or an application-owned resource link. The error pair holds the most recent safe error: the retryable error recorded on release (retained while a later attempt runs) or the terminal error on `Failed`; success or cancellation clears it, and expiry retains it. |
+| `ResultData` | Optional successful-operation JSON result, limited to 32,768 characters and validated at completion; never included in the public status representation. The nullable `ResultData` / `result_data` column is populated only by the successful fenced completion update. |
 | `InactivityMs`, `RetentionMs` | Effective positive inactivity and terminal-retention durations captured at creation, in whole milliseconds; duplicates retain the first operation's policy and all transitions use the stored values. |
 | `CreatedOn`, `UpdatedOn`, `CompletedOn`, `PurgeAfter` | Database-observed UTC timestamps; `PurgeAfter` is the earliest eligible purge time for terminal operations. |
 | `AbandonAfter` | Inactivity deadline for unfinished operations: now + `InactivityTimeout` on create and release, claim expiry + `InactivityTimeout` on claim and renew (so a held claim is never expired); cleared when finished. `InactivityTimeout` defaults to 24 hours and must exceed the broker's full redelivery window. It is a delivery/recovery window, not a work-duration or scheduling deadline; use DTS or Durable Functions for durable waits, timers or long-running orchestration. |
@@ -663,7 +666,7 @@ The recommended acceptance configuration is a scoped operation store and `IUnitO
 
 `InitiatedBy` captures the authenticated `AuthenticationUser.UserName`, matching the ChangeLog username source; comparison is ordinal and additionally scoped by domain, tenant and operation name. Hosts must supply a trusted username unique in that scope; changing it changes ownership access. The environment-user fallback is not HTTP authentication. Additional registered authorization may narrow, not bypass, ownership. The operation schema templates now use `InitiatedBy` / `initiated_by` and store both effective lifetime durations; databases created from earlier exports require a separately reviewed migration and appropriate backfill for existing rows. Previously applied migration snapshots are not modified.
 
-The safe status projection exposes the seven lifecycle values, current progress and application-approved error/result links, never raw state or submission identity. Status ETags hash the public representation instead of using store ETags: PostgreSQL `xmin` may repeat within a transaction, across wraparound or on recreation. Cancellation of accepted/retrying work is immediate; cancellation of running work is cooperative. `AbandonAfter` is an inactivity deadline, not proof of a business outcome. HTTP acceptance alone does not prove a business outcome; relational subscriber integration and its proof are described below.
+The safe status projection exposes the seven lifecycle values, current progress and application-approved error/result links, never raw state, result data or submission identity. A successful inline result links to the operation's generic `/result` endpoint; an application-owned resource result links directly to that resource. Status ETags hash the public representation instead of using store ETags: PostgreSQL `xmin` may repeat within a transaction, across wraparound or on recreation. Cancellation of accepted/retrying work is immediate; cancellation of running work is cooperative. `AbandonAfter` is an inactivity deadline, not proof of a business outcome. HTTP acceptance alone does not prove a business outcome; relational subscriber integration and its proof are described below.
 
 ### 13.10 Relational subscriber integration and proof
 
@@ -673,12 +676,12 @@ The existing route selects the handler; there is no separate worker/type registr
 
 Claim, renewal, progress, release and cancellation request use short independent transactions. The behavior owns an outer `IDatabaseUnitOfWork.TransactionAsync`; it rejects an existing outer transaction and requires the store, unit of work and any used transactional outbox to expose the exact same scoped `IDatabase` through `IDatabaseBound`. It checks the active `DbTransaction` before and after the handler, conditionally completes success under the owner/attempt/expiry fence, and then lets the unit of work flush its outbox and commit. A lost fence, cancellation, handler failure or failed completion rolls back the business transaction; failure or cancellation is recorded separately afterward while the claim is still owned. An unacknowledged commit is reconciled from persisted state when possible and otherwise requires retry/redelivery; it is not assumed to have rolled back.
 
-Cancellation is cooperative during processing. A cancellation recorded before the success completion row lock prevents success and causes rollback; a completion committed first wins. The heartbeat uses `TimeProvider` and stops before completion locks the operation row. `EventSubscriberArgs.SetOperationProgressAsync` writes safe progress independently (`null` leaves it unchanged). `SetOperationResultLocation` throws outside an active claimed operation, and its application-owned link is consumed only by successful fenced completion; retry, cancellation and failure discard it.
+Cancellation is cooperative during processing. A cancellation recorded before the success completion row lock prevents success and causes rollback; a completion committed first wins. The heartbeat uses `TimeProvider` and stops before completion locks the operation row. `EventSubscriberArgs.SetOperationProgressAsync` writes safe progress independently (`null` leaves it unchanged). `SetOperationResultLocation` and `SetOperationResultData<T>` throw outside an active claimed operation and are mutually exclusive. Their application-owned link or bounded JSON result is persisted by successful fenced completion in the same business/outbox transaction; retry, cancellation and failure discard it.
 
 Retryable tracked outcomes use broker redelivery, not the receiver's in-process `MessageResiliency` retries. The next broker delivery starts with fresh arguments, behavior instances, handler and database scope; ordinary untracked messages retain the existing in-process retry behavior. The atomicity guarantee covers only work actually enlisted in the verified business transaction and its same-database outbox. Independent connections, writes in preprocessing or other behavior scopes, prior commits, external calls and deliberately noncompliant custom implementations remain outside it. A broker-side dead-letter or a failure before tracking sees the message can leave state unfinished until expiry.
 
-The focused Aspire proof in `tests/aspire/CoreEx.Operations.Test.Aspire` passes against a real PostgreSQL database and Service Bus emulator. Separate API, relay and subscriber processes use a unique test-owned schema and queues. It exercises HTTP acceptance, the same-database outbox, broker delivery, a first delivery that writes then abandons, broker redelivery into a fresh scope, independently retained progress, the final result link, one durable business row and one observed output event. Both deliveries report in-process attempt zero. Provider regression tests separately exercise SQL Server and PostgreSQL rollback, fencing and cancellation. The hosted proof uses PostgreSQL and an emulator, not SQL Server or a production broker; it does not establish exactly-once delivery, atomic external effects or crash/failover behavior.
+The focused Aspire proof in `tests/aspire/CoreEx.Operations.Test.Aspire` passes against a real PostgreSQL database and Service Bus emulator. Separate API, relay and subscriber processes use a unique test-owned schema and queues. It exercises HTTP acceptance, the same-database outbox, broker delivery, a first delivery that writes then abandons, broker redelivery into a fresh scope, independently retained progress, the final result link, one durable business row and one observed output event. Both deliveries report in-process attempt zero. Provider regression tests separately exercise SQL Server and PostgreSQL rollback, fencing and cancellation; their shared subscriber tests also verify inline result data commits with business and outbox writes. The hosted proof uses PostgreSQL and an emulator, not SQL Server or a production broker; it does not establish exactly-once delivery, atomic external effects or crash/failover behavior.
 
 Run it with `dotnet test tests\aspire\CoreEx.Operations.Test.Aspire\CoreEx.Operations.Test.Aspire.csproj --filter "FullyQualifiedName~HttpOutboxBrokerSubscriber_RedeliveryCommitsOnlyFencedSuccess"`. The test requires local PostgreSQL and a Service Bus emulator; its AppHost defaults to ports 5432, 5672 and 5300. Set `ConnectionStrings__Postgres`, `ConnectionStrings__ServiceBus` and `Proof__ServiceBusAdminPort` to use other local endpoints. It refuses non-loopback services and cleans up only its unique schema and queues; interrupted runs may leave those resources behind.
 
-**Outstanding:** `Prefer: wait=N`, bounded waiting/notification, `Preference-Applied`, and returning a final `200`/`201` response instead of interim `202` are a separate future feature. The existing result reader and result-location link do not implement it. Cosmos operation tracking remains deferred.
+**Outstanding:** `Prefer: wait=N`, bounded waiting/notification, `Preference-Applied`, and returning a final `200`/`201` response instead of interim `202` are a separate future feature. Cosmos operation tracking remains deferred.

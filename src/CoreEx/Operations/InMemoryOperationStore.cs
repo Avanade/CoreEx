@@ -41,7 +41,7 @@ public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logge
     }
 
     /// <inheritdoc/>
-    protected override Task<OperationCreateResult> OnCreateAsync(string domainName, string? tenantId, string operationName, string instanceId, string? initiatedBy, string? data, TimeSpan inactivityTimeout, TimeSpan terminalRetention, CancellationToken cancellationToken)
+    protected override Task<OperationCreateResult> OnCreateAsync(string domainName, string? tenantId, string operationName, string instanceId, string? initiatedBy, TimeSpan inactivityTimeout, TimeSpan terminalRetention, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var key = CompositeKey.Create(domainName, tenantId, operationName, instanceId);
@@ -62,7 +62,6 @@ public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logge
                 InitiatedBy = initiatedBy,
                 InactivityTimeout = inactivityTimeout,
                 TerminalRetention = terminalRetention,
-                Data = data,
                 CreatedOn = now,
                 UpdatedOn = now,
                 AbandonAfter = now.Add(inactivityTimeout),
@@ -161,6 +160,7 @@ public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logge
             {
                 Status = completion.Status,
                 ResultLocation = completion.ResultLocation,
+                ResultData = completion.ResultData,
                 ErrorCode = completion.ErrorCode,
                 ErrorMessage = completion.ErrorMessage,
                 ClaimOwner = null,

@@ -236,9 +236,11 @@ public class SubscriberBehaviorTests
     {
         var args = new EventSubscriberArgs();
         Action setLink = () => args.SetOperationResultLocation("/result");
+        Action setData = () => args.SetOperationResultData(new { value = 42 });
         Action setProgress = () => _ = args.SetOperationProgressAsync("working");
 
         setLink.Should().Throw<InvalidOperationException>();
+        setData.Should().Throw<InvalidOperationException>();
         setProgress.Should().Throw<InvalidOperationException>();
     }
 

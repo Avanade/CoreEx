@@ -16,7 +16,6 @@ internal sealed class OperationSnapshotStore : IOperationStore
         UpdatedOn = new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
         AbandonAfter = new DateTimeOffset(2025, 1, 2, 0, 0, 0, TimeSpan.Zero),
         ETag = "constant-xmin",
-        Data = """{"private":"extension-data"}""",
         ClaimOwner = "private-worker"
     };
 
@@ -33,9 +32,9 @@ internal sealed class OperationSnapshotStore : IOperationStore
 
     public Task<OperationState?> GetByKeyAsync(string operationName, CoreEx.Entities.CompositeKey key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<OperationCreateResult> CreateAsync(string operationName, CoreEx.Entities.CompositeKey key, string? initiatedBy = null, string? data = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<OperationCreateResult> CreateAsync(string operationName, CoreEx.Entities.CompositeKey key, string? initiatedBy = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-    public Task<OperationCreateResult> CreateAsync(string operationName, CoreEx.Entities.CompositeKey key, string? initiatedBy, string? data, OperationCreateOptions options, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<OperationCreateResult> CreateAsync(string operationName, CoreEx.Entities.CompositeKey key, string? initiatedBy, OperationCreateOptions options, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<OperationClaimResult> ClaimAsync(Guid operationId, string owner, TimeSpan duration, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

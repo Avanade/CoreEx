@@ -66,6 +66,9 @@ public class InMemoryOperationStoreTests : OperationStoreTestsBase
         FluentActions.Invoking(() => OperationCompletion.Failed(new string('x', OperationLimits.MaxErrorCodeLength + 1))).Should().Throw<ArgumentException>().WithParameterName("errorCode");
         FluentActions.Invoking(() => OperationCompletion.Failed("E", new string('x', OperationLimits.MaxErrorMessageLength + 1))).Should().Throw<ArgumentException>().WithParameterName("errorMessage");
         FluentActions.Invoking(() => OperationCompletion.Succeeded(new string('x', OperationLimits.MaxResultLocationLength + 1))).Should().Throw<ArgumentException>().WithParameterName("resultLocation");
+        FluentActions.Invoking(() => OperationCompletion.Succeeded(resultData: new string('x', OperationLimits.MaxResultDataLength + 1))).Should().Throw<ArgumentException>().WithParameterName("resultData");
+        FluentActions.Invoking(() => OperationCompletion.Succeeded(resultData: "not-json")).Should().Throw<ArgumentException>().WithParameterName("resultData");
+        FluentActions.Invoking(() => OperationCompletion.Succeeded("/result", "{}")).Should().Throw<ArgumentException>().WithParameterName("resultData");
         FluentActions.Invoking(() => new OperationStoreOptions { TerminalRetention = TimeSpan.Zero }).Should().Throw<ArgumentOutOfRangeException>();
         FluentActions.Invoking(() => new OperationStoreOptions { InactivityTimeout = TimeSpan.Zero }).Should().Throw<ArgumentOutOfRangeException>();
     }

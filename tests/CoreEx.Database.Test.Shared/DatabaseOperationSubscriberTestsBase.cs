@@ -47,6 +47,29 @@ public abstract class DatabaseOperationSubscriberTestsBase
     }
 
     [Test]
+    public async Task Success_CommitsInlineResultWithBusinessAndOutboxTogether()
+    {
+        var options = new FixtureOptions();
+        using var provider = CreateProvider(options);
+        var id = await CreateOperationAsync(provider, "tenant-a");
+
+        var result = await RunAttemptAsync(provider, options, id, "tenant-a", async (services, args, ct) =>
+        {
+            await WriteBusinessAsync(services, options, id, ct);
+            QueueEvent(services, id);
+            args.SetOperationResultData(new { value = id });
+            return Result.Success;
+        });
+
+        result.IsSuccess.Should().BeTrue();
+        var state = await ReadStateAsync(provider, id);
+        state.Status.Should().Be(OperationStatus.Succeeded);
+        using var data = System.Text.Json.JsonDocument.Parse(state.ResultData.ThrowIfNull());
+        data.RootElement.GetProperty("value").GetGuid().Should().Be(id);
+        (await ReadCountsAsync(provider, id)).Should().Be((1, 1));
+    }
+
+    [Test]
     public async Task Retry_RollsBackWorkAndPersistsStatusIndependentlyBeforeCleanRetry()
     {
         var options = new FixtureOptions();
@@ -58,7 +81,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
             await args.SetOperationProgressAsync("waiting to retry", ct);
-            args.SetOperationResultLocation("/not-a-result");
+            args.SetOperationResultData(new { value = "discard on retry" });
             return new EventSubscriberRetryException("Transient failure.");
         });
 
@@ -67,6 +90,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
         retrying.Status.Should().Be(OperationStatus.Retrying);
         retrying.Progress.Should().Be("waiting to retry");
         retrying.ResultLocation.Should().BeNull();
+        retrying.ResultData.Should().BeNull();
         (await ReadCountsAsync(provider, id)).Should().Be((0, 0));
 
         var succeeded = await RunAttemptAsync(provider, options, id, null, async (services, args, ct) =>
@@ -82,6 +106,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
         final.Status.Should().Be(OperationStatus.Succeeded);
         final.Attempt.Should().Be(2);
         final.ResultLocation.Should().Be("/results/retried");
+        final.ResultData.Should().BeNull();
         (await ReadCountsAsync(provider, id)).Should().Be((1, 1));
     }
 

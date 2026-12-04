@@ -17,11 +17,6 @@ public sealed class OperationTypeOptions<TMessage>
     public Func<ExecutionContext, OperationState, CancellationToken, Task<bool>>? AuthorizeAsync { get; set; }
 
     /// <summary>
-    /// Gets or sets the optional result reader for successful operations; invoked with the current <see cref="ExecutionContext"/>.
-    /// </summary>
-    public Func<ExecutionContext, OperationState, CancellationToken, Task<object?>>? ReadResultAsync { get; set; }
-
-    /// <summary>
     /// Gets or sets the optional safe error mapper.
     /// </summary>
     public Func<OperationState, OperationError>? MapError { get; set; }

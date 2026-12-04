@@ -124,8 +124,9 @@ public abstract partial class WebApi<TResult>
         // Only acceptance and enqueueing belong in this transaction.
         async Task<OperationCreateResult> AcceptAsync(CancellationToken cancellationToken)
         {
-            var accepted = await store.CreateAsync(definition.OperationName, operationKey, executionContext.User.UserName, null,
+            var accepted = await store.CreateAsync(definition.OperationName, operationKey, executionContext.User.UserName,
                 new OperationCreateOptions { InactivityTimeout = trackingOptions.InactivityTimeout, TerminalRetention = trackingOptions.TerminalRetention }, cancellationToken).ConfigureAwait(false);
+
             if (!await OperationsOptions.IsAuthorizedAsync(services, executionContext, accepted.State, definition, cancellationToken).ConfigureAwait(false))
                 throw new NotFoundException();
 
@@ -206,7 +207,7 @@ public abstract partial class WebApi<TResult>
     /// </summary>
     private WebApiResult<TResult> AcceptedOperation(HttpRequest request, OperationsOptions options, OperationState state, OperationTypeDefinition definition)
     {
-        var status = Microsoft.AspNetCore.Builder.CoreExAspNetCoreExtensions.ToStatus(this, request, state, definition);
+        var status = Microsoft.AspNetCore.Builder.CoreExAspNetCoreExtensions.ToStatus(this, request, state, options, definition);
         var location = Microsoft.AspNetCore.Builder.CoreExAspNetCoreExtensions.GetOperationPath(options, status.Id);
         var operationLocation = GetLocationUri(request, location);
         var headers = new HeaderDictionary { ["Operation-Location"] = operationLocation.ToString() };
