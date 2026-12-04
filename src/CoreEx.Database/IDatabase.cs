@@ -3,7 +3,7 @@ namespace CoreEx.Database;
 /// <summary>
 /// Enables database (relational) access.
 /// </summary>
-public interface IDatabase
+public interface IDatabase : ITransactionState
 {
     /// <summary>
     /// Gets the <see cref="ILogger"/>.
@@ -66,7 +66,7 @@ public interface IDatabase
     /// Indicates whether a transaction is currently in progress.
     /// </summary>
     /// <remarks>See <see cref="CurrentTransaction"/>.</remarks>
-    bool IsInTransaction { get; }
+    new bool IsInTransaction { get; }
 
     /// <summary>
     /// Uses (overrides/resets) the <see cref="IDatabase.CurrentTransaction"/>.

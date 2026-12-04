@@ -47,8 +47,8 @@ public sealed class IdempotencyProvider(CoreEx.Idempotency.IIdempotencyStore sto
     /// <summary>
     /// Gets the list of response headers excluded from replay.
     /// </summary>
-    /// <remarks>Cookies and correlation belong to the original caller and are excluded by default.</remarks>
-    public List<string> HttpResponseHeadersToExcludeFromCache { get; } = [HeaderNames.SetCookie, HttpNames.CorrelationIdHeaderName];
+    /// <remarks>Cookies, correlation and applied preferences belong to the original request and are excluded by default.</remarks>
+    public List<string> HttpResponseHeadersToExcludeFromCache { get; } = [HeaderNames.SetCookie, HttpNames.CorrelationIdHeaderName, "Preference-Applied"];
 
     /// <summary>
     /// Gets or sets the optional stable caller identity provider used to scope HTTP idempotency keys.

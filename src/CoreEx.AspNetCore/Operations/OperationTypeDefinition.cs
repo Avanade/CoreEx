@@ -9,10 +9,12 @@ namespace CoreEx.AspNetCore.Operations;
 /// <param name="AuthorizeAsync">The optional type-specific authorization callback.</param>
 /// <param name="MapError">The optional safe error mapper.</param>
 /// <param name="RetryAfter">The optional retry-delay policy.</param>
+/// <param name="WaitSettings">The optional bounded-wait policy.</param>
 internal sealed record OperationTypeDefinition(
     string OperationName,
     Type MessageType,
     bool CancellationEnabled,
     Func<ExecutionContext, OperationState, CancellationToken, Task<bool>>? AuthorizeAsync,
     Func<OperationState, OperationError>? MapError,
-    Func<OperationState, TimeSpan>? RetryAfter);
+    Func<OperationState, TimeSpan>? RetryAfter,
+    OperationWaitSettings? WaitSettings);

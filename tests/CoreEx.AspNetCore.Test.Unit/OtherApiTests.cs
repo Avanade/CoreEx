@@ -155,11 +155,22 @@ public class OtherApiTests : WithApiTester<Api.Program>
         tracked.GetProperty("x-ms-long-running-operation").GetBoolean().Should().BeTrue();
         tracked.GetProperty("x-ms-long-running-operation-options").GetProperty("final-state-via").GetString()
             .Should().Be("operation-location");
-        tracked.GetProperty("responses").TryGetProperty("200", out _).Should().BeFalse();
+        tracked.GetProperty("parameters").EnumerateArray().Should().Contain(p => p.GetProperty("name").GetString() == "Prefer" && p.GetProperty("in").GetString() == "header");
+        var trackedResponses = tracked.GetProperty("responses");
+        trackedResponses.GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _).Should().BeTrue();
+        trackedResponses.GetProperty("200").GetProperty("headers").TryGetProperty("ETag", out _).Should().BeTrue();
+        trackedResponses.GetProperty("204").GetProperty("headers").TryGetProperty("Operation-Location", out _).Should().BeTrue();
+        trackedResponses.GetProperty("303").GetProperty("headers").TryGetProperty("Location", out _).Should().BeTrue();
+        trackedResponses.GetProperty("409").GetProperty("headers").TryGetProperty("Preference-Applied", out _).Should().BeTrue();
+        trackedResponses.GetProperty("503").GetProperty("headers").TryGetProperty("Operation-Location", out _).Should().BeTrue();
+        trackedResponses.TryGetProperty("201", out _).Should().BeFalse();
+        trackedResponses.TryGetProperty("304", out _).Should().BeFalse();
 
         var minimalTracked = paths.GetProperty("/api/other/minimal-publish-tracked").GetProperty("post");
         minimalTracked.GetProperty("responses").GetProperty("202").GetProperty("content").GetProperty("application/json")
             .GetProperty("schema").GetProperty("$ref").GetString().Should().EndWith("/OperationStatus");
+        minimalTracked.GetProperty("responses").TryGetProperty("200", out _).Should().BeTrue();
+        minimalTracked.GetProperty("responses").TryGetProperty("303", out _).Should().BeTrue();
         minimalTracked.GetProperty("x-ms-long-running-operation").GetBoolean().Should().BeTrue();
 
         var untracked = paths.GetProperty("/api/other/publish-untracked").GetProperty("post");

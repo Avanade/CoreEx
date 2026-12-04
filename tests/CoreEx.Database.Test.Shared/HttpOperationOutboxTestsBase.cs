@@ -6,11 +6,13 @@ public abstract class HttpOperationOutboxTestsBase
     {
         public bool FailAfterInsert { get; set; }
         public int FlushCount { get; set; }
+        public TaskCompletionSource<Guid>? Enqueued { get; set; }
     }
 
     protected sealed record Submission(string Value);
 
-    protected abstract ServiceProvider CreateProvider(OutboxControl control);
+    protected abstract ServiceProvider CreateProvider(OutboxControl control, bool withUnitOfWork = true);
+    protected abstract CoreEx.Database.IDatabase GetDatabase(IServiceProvider services);
     protected abstract Task<(int Operations, int Events, string? Event)> ReadPersistedAsync();
     protected abstract void AssertSameDatabase(IServiceProvider services);
 
@@ -59,11 +61,105 @@ public abstract class HttpOperationOutboxTestsBase
         persisted.Events.Should().Be(2);
     }
 
+    [Test]
+    public async Task HttpWait_ObservesCommittedCompletionButSkipsPendingTransactions()
+    {
+        var control = new OutboxControl { Enqueued = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        using var provider = CreateProvider(control);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var rootTask = AcceptAsync(provider, CoreEx.Entities.CompositeKey.Create("root-wait"), preference: "wait=10");
+        var id = await control.Enqueued.Task.WaitAsync(timeout.Token);
+
+        using (var workerScope = provider.CreateScope())
+        {
+            CoreEx.ExecutionContext.SetCurrent(new CoreEx.ExecutionContext { ServiceProvider = workerScope.ServiceProvider });
+            try
+            {
+                var store = workerScope.ServiceProvider.GetRequiredService<IOperationStore>();
+                OperationClaim? claim;
+                do
+                {
+                    claim = (await store.ClaimAsync(id, "worker", TimeSpan.FromMinutes(1), timeout.Token)).Claim;
+                    if (claim is null)
+                        await Task.Delay(20, timeout.Token);
+                }
+                while (claim is null);
+
+                (await store.CompleteAsync(claim, OperationCompletion.Succeeded(), timeout.Token)).Should().NotBeNull();
+            }
+            finally
+            {
+                CoreEx.ExecutionContext.Reset();
+            }
+        }
+
+        var root = await rootTask;
+        root.Status.Should().Be(204);
+        root.Id.Should().Be(id);
+        root.PreferenceApplied.Should().Be("wait");
+        control.FlushCount.Should().Be(1);
+        var committed = await ReadPersistedAsync();
+        committed.Operations.Should().Be(1);
+        committed.Events.Should().Be(1);
+
+        using (var scope = provider.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            var database = GetDatabase(services);
+            var unitOfWork = services.GetRequiredService<IUnitOfWork>();
+            Func<Task> nestedWork = () => unitOfWork.TransactionAsync(async _ =>
+            {
+                ((CoreEx.Data.ITransactionState)database).IsInTransaction.Should().BeTrue();
+                ((CoreEx.Data.ITransactionState)unitOfWork).IsInTransaction.Should().BeTrue();
+                var nested = await AcceptAsync(services, CoreEx.Entities.CompositeKey.Create("nested-wait"), preference: "wait=10");
+                nested.Status.Should().Be(202);
+                nested.PreferenceApplied.Should().BeEmpty();
+                database.CurrentTransaction.Should().NotBeNull();
+                unitOfWork.Events.Count.Should().Be(1);
+                control.FlushCount.Should().Be(1);
+                throw new InvalidOperationException("Roll back the outer transaction.");
+            });
+
+            await nestedWork.Should().ThrowAsync<InvalidOperationException>().WithMessage("Roll back the outer transaction.");
+        }
+
+        var afterNestedRollback = await ReadPersistedAsync();
+        afterNestedRollback.Operations.Should().Be(committed.Operations);
+        afterNestedRollback.Events.Should().Be(committed.Events);
+
+        using var manualProvider = CreateProvider(control, withUnitOfWork: false);
+        using (var scope = manualProvider.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            var database = GetDatabase(services);
+            await using var transaction = await (await database.GetConnectionAsync()).BeginTransactionAsync();
+            database.UseTransaction(transaction);
+            try
+            {
+                services.GetService<IUnitOfWork>().Should().BeNull();
+                var manual = await AcceptAsync(services, CoreEx.Entities.CompositeKey.Create("manual-wait"), preference: "wait=10");
+                manual.Status.Should().Be(202);
+                manual.PreferenceApplied.Should().BeEmpty();
+                database.CurrentTransaction.Should().BeSameAs(transaction);
+                control.FlushCount.Should().Be(2);
+                await transaction.RollbackAsync();
+            }
+            finally
+            {
+                database.UseTransaction(null);
+            }
+        }
+
+        var afterManualRollback = await ReadPersistedAsync();
+        afterManualRollback.Operations.Should().Be(committed.Operations);
+        afterManualRollback.Events.Should().Be(committed.Events);
+    }
+
     protected static void ConfigureCommon(IServiceCollection services)
     {
         services.AddLogging();
         services.AddSingleton<IHostSettings>(new HostSettings { SolutionName = "Proof", DomainName = "Proof", EnvironmentName = "Test" });
-        services.AddCoreExOperations().AddCoreExOperation<Submission>("proof-submit");
+        services.AddCoreExOperations().AddCoreExOperation<Submission>("proof-submit", o => o.WithPreferWait(initialPollDelay: TimeSpan.FromMilliseconds(20), maxPollDelay: TimeSpan.FromMilliseconds(100)));
     }
 
     protected static async Task<string> ReadResourceAsync(string suffix)
@@ -74,22 +170,30 @@ public abstract class HttpOperationOutboxTestsBase
         return await reader.ReadToEndAsync();
     }
 
-    private async Task<(int Status, Guid? Id)> AcceptAsync(ServiceProvider provider, CoreEx.Entities.CompositeKey key, bool explicitPublisher = false)
+    private async Task<(int Status, Guid? Id, string PreferenceApplied)> AcceptAsync(ServiceProvider provider, CoreEx.Entities.CompositeKey key, bool explicitPublisher = false, string? preference = null)
     {
         using var scope = provider.CreateScope();
-        AssertSameDatabase(scope.ServiceProvider);
+        return await AcceptAsync(scope.ServiceProvider, key, explicitPublisher, preference);
+    }
+
+    private async Task<(int Status, Guid? Id, string PreferenceApplied)> AcceptAsync(IServiceProvider services, CoreEx.Entities.CompositeKey key, bool explicitPublisher = false, string? preference = null)
+    {
+        AssertSameDatabase(services);
         var ec = new CoreEx.ExecutionContext
         {
-            ServiceProvider = scope.ServiceProvider,
+            ServiceProvider = services,
             User = new CoreEx.Security.AuthenticationUser { Type = CoreEx.Security.AuthenticationType.AccountUser, UserName = "owner" }
         };
         CoreEx.ExecutionContext.SetCurrent(ec);
         try
         {
-            var context = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = scope.ServiceProvider };
+            var context = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = services };
             context.Request.Method = Microsoft.AspNetCore.Http.HttpMethods.Post;
             context.Request.Scheme = "http";
             context.Request.Host = new Microsoft.AspNetCore.Http.HostString("localhost");
+            if (preference is not null)
+                context.Request.Headers["Prefer"] = preference;
+
             var webApi = new CoreEx.AspNetCore.Http.WebApi(executionContext: ec);
             var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Submission("proof"))
                 .WithOperationOptions(new CoreEx.AspNetCore.Publishing.WebApiPublishOperationOptions { Key = key })
@@ -99,9 +203,20 @@ public abstract class HttpOperationOutboxTestsBase
 
             var result = await webApi.PublishAsync(context.Request, options);
             var status = ((Microsoft.AspNetCore.Http.IStatusCodeHttpResult)result).StatusCode ?? 0;
-            var content = ((Microsoft.AspNetCore.Http.HttpResults.ContentHttpResult)result).ResponseContent.ThrowIfNull();
-            using var json = System.Text.Json.JsonDocument.Parse(content);
-            return (status, json.RootElement.GetProperty("id").GetGuid());
+            Guid? id;
+            if (status == 202)
+            {
+                var content = ((Microsoft.AspNetCore.Http.HttpResults.ContentHttpResult)result).ResponseContent.ThrowIfNull();
+                using var json = System.Text.Json.JsonDocument.Parse(content);
+                id = json.RootElement.GetProperty("id").GetGuid();
+            }
+            else
+            {
+                var location = context.Response.Headers["Operation-Location"].ToString();
+                id = Guid.Parse(location[(location.LastIndexOf('/') + 1)..]);
+            }
+
+            return (status, id, context.Response.Headers["Preference-Applied"].ToString());
         }
         finally
         {

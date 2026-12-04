@@ -13,6 +13,12 @@ public sealed class OperationsOptions
     public string RoutePrefix { get; set; } = "/operations";
 
     /// <summary>
+    /// Gets or sets the host-wide maximum for an opted-in operation's <c>Prefer: wait</c> request.
+    /// </summary>
+    /// <remarks>Defaults to ten seconds. Zero disables waiting for every operation type; enabling an individual operation still requires <see cref="OperationTypeOptions{TMessage}.WithPreferWait"/>.</remarks>
+    public TimeSpan MaxWait { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
     /// Adds an operation type to the registry.
     /// </summary>
     /// <typeparam name="TMessage">The initiating message type.</typeparam>
@@ -26,7 +32,7 @@ public sealed class OperationsOptions
 
         var options = new OperationTypeOptions<TMessage>();
         configure?.Invoke(options);
-        _types.Add(operationName, new OperationTypeDefinition(operationName, typeof(TMessage), options.CancellationEnabled, options.AuthorizeAsync, options.MapError, options.RetryAfter));
+        _types.Add(operationName, new OperationTypeDefinition(operationName, typeof(TMessage), options.CancellationEnabled, options.AuthorizeAsync, options.MapError, options.RetryAfter, options.WaitSettings));
     }
 
     /// <summary>
@@ -41,6 +47,17 @@ public sealed class OperationsOptions
     {
         if (string.IsNullOrWhiteSpace(RoutePrefix) || !RoutePrefix.StartsWith('/') || RoutePrefix.StartsWith("//", StringComparison.Ordinal) || RoutePrefix.Contains('?') || RoutePrefix.Contains('#'))
             throw new InvalidOperationException("The operations route prefix must be an app-relative absolute path.");
+
+        ValidateWaitDuration(MaxWait, nameof(MaxWait), allowZero: true);
+    }
+
+    /// <summary>
+    /// Validates a duration supported by the wait timer.
+    /// </summary>
+    internal static void ValidateWaitDuration(TimeSpan value, string name, bool allowZero)
+    {
+        if (value < TimeSpan.Zero || (value == TimeSpan.Zero && !allowZero) || (value > TimeSpan.Zero && value < TimeSpan.FromMilliseconds(1)) || value.TotalMilliseconds > uint.MaxValue - 1d)
+            throw new ArgumentOutOfRangeException(name, "The wait duration must be at least one millisecond and within the supported timer range, or zero when disabling waits.");
     }
 
     /// <summary>

@@ -310,13 +310,13 @@ public static partial class CoreExAspNetCoreExtensions
     /// <summary>
     /// Logs a tracking-store failure and creates the corresponding <see cref="TransientException"/> (<c>503</c>).
     /// </summary>
-    private static TransientException TrackingUnavailable(IServiceProvider services, Exception exception, string logMessage)
+    internal static TransientException TrackingUnavailable(IServiceProvider services, Exception exception, string logMessage, string? publicMessage = null)
     {
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("CoreEx.Operations");
         if (logger.IsEnabled(LogLevel.Error))
             logger.LogError(exception, "{Message}", logMessage);
 
-        return new TransientException(TrackingUnavailableMessage, exception);
+        return new TransientException(publicMessage ?? TrackingUnavailableMessage, exception);
     }
 
     /// <summary>

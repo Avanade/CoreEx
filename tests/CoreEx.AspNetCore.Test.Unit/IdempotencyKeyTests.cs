@@ -105,6 +105,33 @@ public class IdempotencyKeyTests
     }
 
     [Test]
+    public async Task OnInvokeAsync_DoesNotReplayAnAppliedWaitPreference()
+    {
+        using var services = CreateServices();
+        using var scope = services.CreateScope();
+        var provider = scope.ServiceProvider.GetRequiredService<IIdempotencyProvider>();
+        var first = CreateRequest("prefer-wait-key-123");
+        first.Headers["Prefer"] = "wait=3";
+
+        await provider.OnInvokeAsync(new IdempotencyKeyAttribute(), first.HttpContext, context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.Headers["Operation-Location"] = "/operations/123";
+            context.Response.Headers["Preference-Applied"] = "wait";
+            return context.Response.WriteAsync("check the operation");
+        });
+
+        first.HttpContext.Response.Headers["Preference-Applied"].ToString().Should().Be("wait");
+        var replay = CreateRequest("prefer-wait-key-123");
+        await provider.OnInvokeAsync(new IdempotencyKeyAttribute(), replay.HttpContext, _ => throw new InvalidOperationException("The response should be replayed."));
+
+        replay.HttpContext.Response.StatusCode.Should().Be(StatusCodes.Status503ServiceUnavailable);
+        replay.HttpContext.Response.Headers["Operation-Location"].ToString().Should().Be("/operations/123");
+        replay.HttpContext.Response.Headers.Should().NotContainKey("Preference-Applied");
+        ReadBody(replay).Should().Be("check the operation");
+    }
+
+    [Test]
     public async Task OnInvokeAsync_ExplicitReleaseAllowsSameKeyToReexecuteAfterCapturedResponse()
     {
         using var services = CreateServices();

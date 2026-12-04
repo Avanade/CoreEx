@@ -11,6 +11,7 @@ public abstract partial class WebApi<TResult>
     /// <returns>The resulting accepted response.</returns>
     public async Task<TResult> PublishAsync(HttpRequest request, WebApiPublishOptionsBase options, CancellationToken cancellationToken = default)
     {
+        var started = TimeProvider.System.GetTimestamp();
         CheckRequest(request, [HttpMethods.Post]);
         options.ThrowIfNull();
 
@@ -25,7 +26,7 @@ public abstract partial class WebApi<TResult>
                 return new WebApiResult<TResult>(request.HttpContext.Response) { Exception = result.Error };
 
             var message = options.ApplyEventTransform(result.Value.Message);
-            return await PublishEventAsync(request, options, message, result.Value.Key, ct).ConfigureAwait(false);
+            return await PublishEventAsync(request, options, message, result.Value.Key, started, ct).ConfigureAwait(false);
         }, cancellationToken, nameof(PublishAsync)).ConfigureAwait(false);
     }
 
@@ -76,7 +77,7 @@ public abstract partial class WebApi<TResult>
     /// <summary>
     /// Resolves the configured publisher and dispatches one message through the shared tracking and acceptance path.
     /// </summary>
-    private async Task<WebApiResult<TResult>> PublishEventAsync(HttpRequest request, WebApiPublishOptionsBase options, EventData message, CompositeKey? preparedKey, CancellationToken cancellationToken)
+    private async Task<WebApiResult<TResult>> PublishEventAsync(HttpRequest request, WebApiPublishOptionsBase options, EventData message, CompositeKey? preparedKey, long started, CancellationToken cancellationToken)
     {
         message.ThrowIfNull();
         var endpoint = request.HttpContext.GetEndpoint();
@@ -96,13 +97,13 @@ public abstract partial class WebApi<TResult>
             return new WebApiResult<TResult>(request.HttpContext.Response) { StatusCode = HttpStatusCode.Accepted };
         }
 
-        return await PublishTrackedAsync(request, options, trackingOptions, message, preparedKey, cancellationToken).ConfigureAwait(false);
+        return await PublishTrackedAsync(request, options, trackingOptions, message, preparedKey, started, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Creates or finds an operation and enqueues its initiating command only when newly created.
     /// </summary>
-    private async Task<WebApiResult<TResult>> PublishTrackedAsync(HttpRequest request, WebApiPublishOptionsBase publishOptions, WebApiPublishOperationOptions trackingOptions, EventData message, CompositeKey? preparedKey, CancellationToken cancellationToken)
+    private async Task<WebApiResult<TResult>> PublishTrackedAsync(HttpRequest request, WebApiPublishOptionsBase publishOptions, WebApiPublishOperationOptions trackingOptions, EventData message, CompositeKey? preparedKey, long started, CancellationToken cancellationToken)
     {
         var services = GetServiceProvider(request);
         var operationOptions = services.GetRequiredService<IOptions<OperationsOptions>>().Value;
@@ -161,9 +162,50 @@ public abstract partial class WebApi<TResult>
             : await unitOfWork.TransactionAsync(AcceptAsync, cancellationToken).ConfigureAwait(false);
 
         if (result.Created && (unitOfWork is null || !unitOfWork.AreEventsSupported || directPublisher is not null))
-            await PublishMessageAsync(directPublisher ?? ResolvePublisher(services, publishOptions), null, message, cancellationToken).ConfigureAwait(false);
+        {
+            try
+            {
+                await PublishMessageAsync(directPublisher ?? ResolvePublisher(services, publishOptions), null, message, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                await TryFailOperationAfterPublishFailureAsync(services, store, result.State).ConfigureAwait(false);
+                throw;
+            }
+        }
 
-        return AcceptedOperation(request, operationOptions, result.State, definition);
+        return await WaitOrAcceptOperationAsync(request, services, operationOptions, definition, store, unitOfWork, result, started, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Best-effort marks a directly published operation as failed when no subscriber attempt has begun.
+    /// </summary>
+    private async Task TryFailOperationAfterPublishFailureAsync(IServiceProvider services, IOperationStore store, OperationState state)
+    {
+        try
+        {
+            var claimResult = await store.ClaimAsync(state.OperationId, Guid.NewGuid().ToString("N"), TimeSpan.FromMinutes(1), CancellationToken.None).ConfigureAwait(false);
+            if (claimResult is not { Outcome: OperationClaimOutcome.Claimed, Claim: { } claim })
+                return;
+
+            // A later attempt means a subscriber has already tried the command; preserve its broker retry path.
+            if (claim.Attempt > 1)
+            {
+                if (!await store.ReleaseAsync(claim, cancellationToken: CancellationToken.None).ConfigureAwait(false))
+                    Logger?.LogWarning("Could not release the compensating claim for operation {OperationId} after direct publishing failed.", state.OperationId);
+
+                return;
+            }
+
+            var completed = await store.CompleteAsync(claim, OperationCompletion.Failed("publish-failed", "The initiating command could not be published."), CancellationToken.None).ConfigureAwait(false);
+            if (completed is null)
+                Logger?.LogWarning("Could not mark operation {OperationId} as failed after direct publishing failed.", state.OperationId);
+        }
+        catch (Exception exception)
+        {
+            var logger = Logger ?? services.GetService<ILoggerFactory>()?.CreateLogger("CoreEx.AspNetCore.WebApi.Publish");
+            logger?.LogError(exception, "Could not mark operation {OperationId} as failed after direct publishing failed.", state.OperationId);
+        }
     }
 
     /// <summary>
@@ -209,8 +251,8 @@ public abstract partial class WebApi<TResult>
     {
         var status = Microsoft.AspNetCore.Builder.CoreExAspNetCoreExtensions.ToStatus(this, request, state, options, definition);
         var location = Microsoft.AspNetCore.Builder.CoreExAspNetCoreExtensions.GetOperationPath(options, status.Id);
-        var operationLocation = GetLocationUri(request, location);
-        var headers = new HeaderDictionary { ["Operation-Location"] = operationLocation.ToString() };
+        request.HttpContext.Response.Headers["Operation-Location"] = GetLocationUri(request, location).ToString();
+        var headers = new HeaderDictionary();
         if (!state.IsFinished)
             headers[HeaderNames.RetryAfter] = "1";
 

@@ -8,7 +8,7 @@ namespace CoreEx.Operations;
 /// <param name="options">The optional <see cref="OperationStoreOptions"/>.</param>
 /// <param name="timeProvider">The optional <see cref="TimeProvider"/> used as store time; defaults to <see cref="TimeProvider.System"/>.</param>
 /// <remarks>Each command is atomic within the process, but the store is <b>not</b> transactional: it never participates in a unit of work and cannot commit atomically with business writes or an outbox. Use it for development and tests only; register as a singleton.</remarks>
-public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logger, IHostSettings settings, OperationStoreOptions? options = null, TimeProvider? timeProvider = null) : OperationStoreBase(logger, settings, options)
+public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logger, IHostSettings settings, OperationStoreOptions? options = null, TimeProvider? timeProvider = null) : OperationStoreBase(logger, settings, options), ITransactionState
 {
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly Dictionary<CompositeKey, OperationState> _operations = [];
@@ -18,6 +18,9 @@ public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logge
 #else
     private readonly Lock _lock = new();
 #endif
+
+    /// <inheritdoc/>
+    public bool IsInTransaction => false;
 
     /// <inheritdoc/>
     protected override Task<OperationState?> OnGetByIdAsync(Guid operationId, CancellationToken cancellationToken)

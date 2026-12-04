@@ -8,7 +8,7 @@ public sealed class PostgresHttpOperationOutboxTests : HttpOperationOutboxTestsB
     private NpgsqlDataSource _dataSource = null!;
     private bool _schemaCreated;
 
-    [OneTimeSetUp]
+    [SetUp]
     public async Task SetUp()
     {
         _connectionString = new ConfigurationBuilder().AddJsonFile("appsettings.unittest.json").Build().GetValue<string>("Aspire:Npgsql:ConnectionString")!;
@@ -21,13 +21,16 @@ public sealed class PostgresHttpOperationOutboxTests : HttpOperationOutboxTestsB
         await ExecuteAsync((await ReadResourceAsync("OutboxEnqueue.pgsql")).Replace("products", _schema, StringComparison.Ordinal));
     }
 
-    [OneTimeTearDown]
+    [TearDown]
     public async Task TearDown()
     {
         try
         {
             if (_schemaCreated)
+            {
                 await ExecuteAsync($"DROP SCHEMA \"{_schema}\" CASCADE");
+                _schemaCreated = false;
+            }
         }
         finally
         {
@@ -36,7 +39,7 @@ public sealed class PostgresHttpOperationOutboxTests : HttpOperationOutboxTestsB
         }
     }
 
-    protected override ServiceProvider CreateProvider(OutboxControl control)
+    protected override ServiceProvider CreateProvider(OutboxControl control, bool withUnitOfWork = true)
     {
         var services = new ServiceCollection();
         ConfigureCommon(services);
@@ -44,18 +47,25 @@ public sealed class PostgresHttpOperationOutboxTests : HttpOperationOutboxTestsB
         services.AddScoped(_ => new PostgresDatabase(_dataSource));
         services.AddPostgresOperationStore(schema: _schema);
         services.AddScoped<CoreEx.Events.Publishing.IEventPublisher>(sp => new ProofOutbox(sp.GetRequiredService<PostgresDatabase>(), sp.GetRequiredService<IHostSettings>(), control, _schema));
-        services.AddPostgresUnitOfWork();
+        if (withUnitOfWork)
+            services.AddPostgresUnitOfWork();
+
         return services.BuildServiceProvider();
     }
+
+    protected override CoreEx.Database.IDatabase GetDatabase(IServiceProvider services) => services.GetRequiredService<PostgresDatabase>();
 
     protected override void AssertSameDatabase(IServiceProvider services)
     {
         var database = services.GetRequiredService<PostgresDatabase>();
         services.GetRequiredService<PostgresOperationStore>().Database.Should().BeSameAs(database);
-        services.GetRequiredService<PostgresUnitOfWork>().Database.Should().BeSameAs(database);
         var publisher = services.GetRequiredService<CoreEx.Events.Publishing.IEventPublisher>().Should().BeOfType<ProofOutbox>().Subject;
         publisher.ProofDatabase.Should().BeSameAs(database);
-        services.GetRequiredService<PostgresUnitOfWork>().Events.Should().BeSameAs(publisher);
+        if (services.GetService<PostgresUnitOfWork>() is { } unitOfWork)
+        {
+            unitOfWork.Database.Should().BeSameAs(database);
+            unitOfWork.Events.Should().BeSameAs(publisher);
+        }
     }
 
     protected override async Task<(int Operations, int Events, string? Event)> ReadPersistedAsync()
@@ -94,6 +104,8 @@ public sealed class PostgresHttpOperationOutboxTests : HttpOperationOutboxTestsB
             _control.FlushCount++;
             if (_control.FailAfterInsert)
                 throw new InvalidOperationException("Injected failure after outbox insert.");
+
+            _control.Enqueued?.TrySetResult(Guid.Parse(events.Single().Event["operationid"] as string ?? throw new InvalidOperationException("The event has no operation identifier.")));
         }
     }
 }

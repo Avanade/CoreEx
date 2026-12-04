@@ -9,7 +9,9 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
     {
         ConfigurePublisher();
         using var cancellation = new CancellationTokenSource();
+        using var requestAborted = new CancellationTokenSource();
         var request = Test.CreateHttpRequest(HttpMethod.Post);
+        request.HttpContext.RequestAborted = requestAborted.Token;
         request.RouteValues["id"] = "123";
         request.ContentType = "application/json";
         using var body = new System.IO.MemoryStream(Encoding.UTF8.GetBytes("not JSON"));
@@ -483,11 +485,88 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
         }).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.InternalServerError);
 
         var retained = (await Test.Services.GetRequiredService<IOperationStore>().GetByKeyAsync("person-submit", key)).ThrowIfNull();
-        retained.Status.Should().Be(CoreEx.Operations.OperationStatus.Accepted);
+        retained.Status.Should().Be(CoreEx.Operations.OperationStatus.Failed);
+        retained.ErrorCode.Should().Be("publish-failed");
+        retained.ErrorMessage.Should().Be("The initiating command could not be published.");
         options.WithPublisher(_ => throw new InvalidOperationException("A retained operation must not be sent again."));
         var retried = Test.Type<TWebApi>().Run(w => w.PublishAsync(request, options)).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.Accepted);
         using var status = JsonDocument.Parse(retried.GetContent()!);
         status.RootElement.GetProperty("id").GetGuid().Should().Be(retained.OperationId);
+        status.RootElement.GetProperty("status").GetString().Should().Be("failed");
+    }
+
+    [Test]
+    public async Task TrackedPublishing_DirectSendFailureDoesNotFailAnOperationAlreadyClaimedBySubscriber()
+    {
+        ConfigureTrackedPublishing();
+        var request = Test.CreateHttpRequest(HttpMethod.Post);
+        var store = Test.Services.GetRequiredService<IOperationStore>();
+        OperationClaim? subscriberClaim = null;
+        var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Api.Entities.Person { Id = "123" })
+            .WithOperationOptions(new())
+            .WithPublisher(_ => new RecordingPublisher(events =>
+            {
+                var operationId = Guid.Parse(events.Should().ContainSingle().Which.Event["operationid"].Should().BeOfType<string>().Subject);
+                subscriberClaim = store.ClaimAsync(operationId, "subscriber", TimeSpan.FromMinutes(1)).GetAwaiter().GetResult().Claim.ThrowIfNull();
+                throw new InvalidOperationException("Unknown delivery outcome.");
+            }));
+
+        Test.Type<TWebApi>().Run(w =>
+        {
+            w.ConvertUnhandledExceptionsToProblemDetails = true;
+            return w.PublishAsync(request, options);
+        }).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.InternalServerError);
+
+        subscriberClaim.Should().NotBeNull();
+        var state = (await store.GetByIdAsync(subscriberClaim!.OperationId)).ThrowIfNull();
+        state.Status.Should().Be(CoreEx.Operations.OperationStatus.Running);
+        state.Attempt.Should().Be(subscriberClaim.Attempt);
+    }
+
+    [Test]
+    public async Task TrackedPublishing_DirectSendFailurePreservesRetryingOperationAfterSubscriberAttempt()
+    {
+        ConfigureTrackedPublishing();
+        var request = Test.CreateHttpRequest(HttpMethod.Post);
+        var store = Test.Services.GetRequiredService<IOperationStore>();
+        Guid operationId = default;
+        var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Api.Entities.Person { Id = "123" })
+            .WithOperationOptions(new())
+            .WithPublisher(_ => new RecordingPublisher(events =>
+            {
+                operationId = Guid.Parse(events.Should().ContainSingle().Which.Event["operationid"].Should().BeOfType<string>().Subject);
+                var claim = store.ClaimAsync(operationId, "subscriber", TimeSpan.FromMinutes(1)).GetAwaiter().GetResult().Claim.ThrowIfNull();
+                store.ReleaseAsync(claim).GetAwaiter().GetResult().Should().BeTrue();
+                throw new InvalidOperationException("Unknown delivery outcome.");
+            }));
+
+        Test.Type<TWebApi>().Run(w =>
+        {
+            w.ConvertUnhandledExceptionsToProblemDetails = true;
+            return w.PublishAsync(request, options);
+        }).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.InternalServerError);
+
+        var state = (await store.GetByIdAsync(operationId)).ThrowIfNull();
+        state.Status.Should().Be(CoreEx.Operations.OperationStatus.Retrying);
+        state.Attempt.Should().Be(2);
+        state.ClaimOwner.Should().BeNull();
+    }
+
+    [Test]
+    public void TrackedPublishing_DirectSendFailurePreservesOriginalExceptionWhenFailureUpdateThrows()
+    {
+        ConfigureTrackedPublishing();
+        var inner = Test.Services.GetRequiredService<IOperationStore>();
+        Test.ConfigureServices(services => services.AddSingleton<IOperationStore>(new ThrowingClaimOperationStore(inner)));
+
+        var request = Test.CreateHttpRequest(HttpMethod.Post);
+        var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Api.Entities.Person { Id = "123" })
+            .WithOperationOptions(new())
+            .WithPublisher(_ => new RecordingPublisher(_ => throw new ApplicationException("Original publish failure.")));
+
+        Test.Type<TWebApi>()
+            .Run(w => w.PublishAsync(request, options))
+            .AssertException<ApplicationException>();
     }
 
     private void ConfigureTrackedPublishing()
@@ -528,6 +607,29 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
             publish(events);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class ThrowingClaimOperationStore(IOperationStore inner) : IOperationStore
+    {
+        public Task<OperationState?> GetByIdAsync(Guid operationId, CancellationToken cancellationToken = default) => inner.GetByIdAsync(operationId, cancellationToken);
+
+        public Task<OperationState?> GetByKeyAsync(string operationName, CoreEx.Entities.CompositeKey key, CancellationToken cancellationToken = default) => inner.GetByKeyAsync(operationName, key, cancellationToken);
+
+        public Task<OperationCreateResult> CreateAsync(string operationName, CoreEx.Entities.CompositeKey key, string? initiatedBy = null, CancellationToken cancellationToken = default) => inner.CreateAsync(operationName, key, initiatedBy, cancellationToken);
+
+        public Task<OperationCreateResult> CreateAsync(string operationName, CoreEx.Entities.CompositeKey key, string? initiatedBy, OperationCreateOptions options, CancellationToken cancellationToken = default) => inner.CreateAsync(operationName, key, initiatedBy, options, cancellationToken);
+
+        public Task<OperationClaimResult> ClaimAsync(Guid operationId, string owner, TimeSpan duration, CancellationToken cancellationToken = default) => throw new InvalidOperationException("Failure-state update failed.");
+
+        public Task<OperationClaim?> RenewAsync(OperationClaim claim, TimeSpan duration, string? progress = null, CancellationToken cancellationToken = default) => inner.RenewAsync(claim, duration, progress, cancellationToken);
+
+        public Task<bool> ReleaseAsync(OperationClaim claim, string? errorCode = null, string? errorMessage = null, CancellationToken cancellationToken = default) => inner.ReleaseAsync(claim, errorCode, errorMessage, cancellationToken);
+
+        public Task<OperationState?> CompleteAsync(OperationClaim claim, OperationCompletion completion, CancellationToken cancellationToken = default) => inner.CompleteAsync(claim, completion, cancellationToken);
+
+        public Task<OperationState?> RequestCancelAsync(Guid operationId, CancellationToken cancellationToken = default) => inner.RequestCancelAsync(operationId, cancellationToken);
+
+        public Task<OperationCleanupResult> CleanupAsync(int maxCount, CancellationToken cancellationToken = default) => inner.CleanupAsync(maxCount, cancellationToken);
     }
 
     [Test]
@@ -631,6 +733,27 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
             .Run(w => w.PublishAsync(request, options))
             .ToHttpResponseMessageAssertor(request)
             .Assert(HttpStatusCode.Accepted);
+    }
+
+    [Test]
+    public void PreferWait_IsIgnoredForPublishOnlyEndpoint()
+    {
+        ConfigurePublisher();
+        var request = Test.CreateHttpRequest(HttpMethod.Post);
+        request.Headers["Prefer"] = "wait=5";
+        request.HttpContext.SetEndpoint(new Endpoint(_ => Task.CompletedTask, new EndpointMetadataCollection(), "untracked"));
+        var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Api.Entities.Person { Id = "123" });
+
+        var response = Test.Type<TWebApi>()
+            .ExpectEvents("EventPublisher", cfg => cfg.AssertCustom("default", (_, _, actual) => actual.Event["operationid"].Should().BeNull()))
+            .Run(w => w.PublishAsync(request, options))
+            .ToHttpResponseMessageAssertor(request)
+            .Assert(HttpStatusCode.Accepted);
+
+        response.GetContent().Should().BeNullOrEmpty();
+        response.Response.Headers.Location.Should().BeNull();
+        response.Response.Headers.Contains("Operation-Location").Should().BeFalse();
+        response.Response.Headers.Contains("Preference-Applied").Should().BeFalse();
     }
 
     [TestCase(false, "/gateway/api/person/123")]
