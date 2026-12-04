@@ -3,7 +3,7 @@ namespace CoreEx.Database;
 /// <summary>
 /// Extends the <see cref="IUnitOfWork"/> to provide database-specific functionality.
 /// </summary>
-public interface IDatabaseUnitOfWork : IUnitOfWork
+public interface IDatabaseUnitOfWork : IUnitOfWork, ITransactionState
 {
     /// <summary>
     /// Gets the underlying <see cref="IDatabase"/>.
@@ -14,4 +14,7 @@ public interface IDatabaseUnitOfWork : IUnitOfWork
     /// Gets the optional <see cref="IEventPublisher"/> to be used as a <see href="https://microservices.io/patterns/data/transactional-outbox.html">transactional outbox</see>.
     /// </summary>
     public IEventPublisher? Outbox { get; }
+
+    /// <inheritdoc/>
+    bool ITransactionState.IsInTransaction => Database.IsInTransaction;
 }

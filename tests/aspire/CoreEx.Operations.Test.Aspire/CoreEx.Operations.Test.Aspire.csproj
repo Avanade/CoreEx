@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks />
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="UnitTestEx.Aspire" />
+    <PackageReference Include="UnitTestEx" />
+    <ProjectReference Include="..\..\CoreEx.Database.Postgres.Test.Console\CoreEx.Database.Postgres.Test.Console.csproj" />
+    <ProjectReference Include="..\CoreEx.Operations.Test.AppHost\CoreEx.Operations.Test.AppHost.csproj" />
+    <ProjectReference Include="..\CoreEx.Operations.Test.Host\CoreEx.Operations.Test.Host.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\CoreEx.Test.Unit\Operations\OperationScriptTestHelper.cs" Link="OperationScriptTestHelper.cs" />
+    <None Include="..\CoreEx.Operations.Test.AppHost\appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\..\samples\src\Contoso.Products.Database\Migrations\20260101-000301-create-products-outbox-tables.pgsql" Link="OutboxTables.pgsql" />
+    <EmbeddedResource Include="..\..\..\samples\src\Contoso.Products.Database\Schema\Functions\fn_outbox_enqueue.g.pgsql" Link="OutboxEnqueue.pgsql" />
+    <EmbeddedResource Include="..\..\..\samples\src\Contoso.Products.Database\Schema\Functions\fn_outbox_lease_acquire.g.pgsql" Link="OutboxLeaseAcquire.pgsql" />
+    <EmbeddedResource Include="..\..\..\samples\src\Contoso.Products.Database\Schema\Functions\fn_outbox_lease_release.g.pgsql" Link="OutboxLeaseRelease.pgsql" />
+    <EmbeddedResource Include="..\..\..\samples\src\Contoso.Products.Database\Schema\Functions\fn_outbox_batch_claim.g.pgsql" Link="OutboxBatchClaim.pgsql" />
+    <EmbeddedResource Include="..\..\..\samples\src\Contoso.Products.Database\Schema\Functions\fn_outbox_batch_complete.g.pgsql" Link="OutboxBatchComplete.pgsql" />
+    <EmbeddedResource Include="..\..\..\samples\src\Contoso.Products.Database\Schema\Functions\fn_outbox_batch_cancel.g.pgsql" Link="OutboxBatchCancel.pgsql" />
+  </ItemGroup>
+</Project>

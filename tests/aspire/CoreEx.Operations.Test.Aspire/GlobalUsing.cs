@@ -1,0 +1,17 @@
+global using Aspire.Hosting;
+global using Aspire.Hosting.Testing;
+global using AwesomeAssertions;
+global using Azure.Messaging.ServiceBus.Administration;
+global using Azure.Messaging.ServiceBus;
+global using CoreEx.Operations.Test.Host;
+global using CoreEx.Test.Unit.Operations;
+global using Microsoft.Extensions.Configuration;
+global using Microsoft.Extensions.DependencyInjection;
+global using Npgsql;
+global using NUnit.Framework;
+global using System.Data.Common;
+global using System.Net.Http.Json;
+global using System.Net;
+global using System.Text.Json;
+global using UnitTestEx;
+global using UnitTestEx.Aspire;

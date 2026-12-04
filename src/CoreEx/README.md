@@ -28,7 +28,8 @@ All other CoreEx packages (`CoreEx.Events`, `CoreEx.Database`, `CoreEx.AspNetCor
 - 🗺️ **Explicit mapping**: Uni- and Bi-directional mapper base classes and a `Mapper` utility for propagating standard contract properties (identity, ETags, change logs, tenant, partition) between source and destination types without a reflection-heavy mapping library.
 - 🔄 **JSON utilities**: RFC 7396 JSON Merge Patch (`JsonMergePatch`), include/exclude JSON property filtering (`JsonFilter`), and custom converters for common CoreEx types.
 - 💉 **DI lifetime attributes**: `[ScopedService]`, `[SingletonService]`, and `[TransientService]` attributes that mark implementation types for automatic discovery and registration via `AddDynamicServicesUsing<T>`.
-- ⏱️ **Hosting and work orchestration**: Base classes for timer-driven and synchronized hosted services, plus `WorkOrchestrator` for tracking long-running distributed work states with pluggable storage.
+- 🧾 **Tracked operations**: `IOperationStore` and `OperationStoreBase` provide a fenced operation lifecycle with provider-neutral OpenTelemetry spans and structured logging.
+- ⏱️ **Hosting and resilience**: Base classes for timer-driven and synchronized hosted services, plus classified retry and circuit-breaker pipelines for callback-driven processors.
 - ⚡ **Caching abstractions**: `IHybridCache` and `ICacheKeyProvider` decouple cache consumption from provider implementation, supporting both in-process and distributed cache strategies.
 - 🌐 **Localization**: `LText` and `TextProvider` provide a lightweight, key-based localization abstraction used throughout validation messages, exception text, and reference data.
 - 🃏 **Wildcard parsing**: `Wildcard` provides standardized `*` and `?` wildcard parsing, validation, and `Regex` compilation for consistent wildcard-based filtering.
@@ -49,6 +50,7 @@ Argument guards support fluent validation with caller-inferred parameter names: 
 | **[`DataConsistencyException`](./DataConsistencyException.cs)** | Non-error exception used to signal a potential data consistency issue without treating it as an application error. |
 | **[`PrecisionTimeProvider`](./PrecisionTimeProvider.cs)** | `TimeProvider` implementation that truncates timestamps to a configurable fractional-second precision for database compatibility. |
 | **[`OperationType`](./OperationType.cs)** | Enum representing the CRUD operation type (Get, Create, Update, Delete, Query) carried on the `ExecutionContext`. |
+| **[`IOperationStore`](./Operations/IOperationStore.cs)** | Provider-neutral tracked-operation lifecycle contract; `OperationStoreBase` emits lifecycle spans through `OperationStoreInvoker`. |
 | _[`ExtendedException`](./Abstractions/ExtendedException.cs)_ | Abstract base for all CoreEx semantic exceptions; provides HTTP status, error type, error code, detail, and configurable logging. |
 | [`IExtendedException`](./Abstractions/IExtendedException.cs) | Interface defining the extended exception contract: `StatusCode`, `ErrorType`, `ErrorCode`, `IsError`, and `ShouldBeLogged`. |
 
@@ -249,7 +251,7 @@ The above would result in the following `ProblemDetails`:
 | **`CoreEx.Entities`** | Entity contract interfaces and types: identifiers, ETags, change logs, composite keys, string transforms, and entity cleaning. | [📖 README](./Entities/README.md) |
 | **`CoreEx.Globalization`** | `TextInfoCasing` and globalization extensions for culture-aware string casing transformations. | [📖 README](./Globalization/README.md) |
 | **`CoreEx.HealthChecks`** | Health check extensions and `HealthCheckTags` constants for standardizing CoreEx service health reporting. | [📖 README](./HealthChecks/README.md) |
-| **`CoreEx.Hosting`** | Timer and synchronized hosted service base classes, `HostSettings`, `WorkOrchestrator`, and distributed work state tracking. | [📖 README](./Hosting/README.md) |
+| **`CoreEx.Hosting`** | Timer and synchronized hosted service base classes, `HostSettings`, and classified retry and circuit-breaker pipelines. | [📖 README](./Hosting/README.md) |
 | **`CoreEx.Http`** | HTTP primitives: `ProblemDetails`, `IdempotencyKeyHandler`, `HttpNames`, and HTTP request/response extensions. | [📖 README](./Http/README.md) |
 | **`CoreEx.Invokers`** | Invocation pipeline abstractions providing automatic OpenTelemetry tracing and structured logging around service operations. | [📖 README](./Invokers/README.md) |
 | **`CoreEx.Json`** | JSON Merge Patch (RFC 7396), JSON property filtering, and custom converters for CoreEx entity types. | [📖 README](./Json/README.md) |
