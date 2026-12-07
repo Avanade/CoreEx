@@ -101,7 +101,7 @@ public class OperationsTests
         test.Http().Run(HttpMethod.Get, Location(store), r => r.Headers.TryAddWithoutValidation("If-None-Match", "\"nonmatching\"")).Assert(expected);
         test.Http().Run(HttpMethod.Get, $"{Location(store)}/result").Assert(expected == HttpStatusCode.OK ? HttpStatusCode.Conflict : expected);
         if (expected == HttpStatusCode.NotFound)
-            test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(expected);
+            test.Http().Run(HttpMethod.Post, $"{Location(store)}/cancel").Assert(expected);
 
         authorized.Should().Be(expected == HttpStatusCode.OK ? 2 : 0);
     }
@@ -114,7 +114,7 @@ public class OperationsTests
         var store = new OperationSnapshotStore();
         using var test = CreateTester(store, _owner with { Type = type, UserName = username });
         test.Http().Run(HttpMethod.Get, Location(store), r => r.Headers.TryAddWithoutValidation("If-None-Match", "*")).Assert(HttpStatusCode.NotFound);
-        test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.NotFound);
+        test.Http().Run(HttpMethod.Post, $"{Location(store)}/cancel").Assert(HttpStatusCode.NotFound);
     }
 
     [Test]
@@ -124,6 +124,24 @@ public class OperationsTests
         store.State = store.State with { InitiatedBy = CoreEx.Security.AuthenticationUser.EnvironmentUser.UserName };
         using var test = CreateTester(store, CoreEx.Security.AuthenticationUser.EnvironmentUser);
         test.Http().Run(HttpMethod.Get, Location(store)).Assert(HttpStatusCode.NotFound);
+    }
+
+    [TestCase(true, CoreEx.Security.AuthenticationType.Unauthenticated, "Anonymous", HttpStatusCode.OK)]
+    [TestCase(false, CoreEx.Security.AuthenticationType.Unauthenticated, "Anonymous", HttpStatusCode.NotFound)]
+    [TestCase(true, CoreEx.Security.AuthenticationType.Unknown, "Anonymous", HttpStatusCode.NotFound)]
+    [TestCase(true, CoreEx.Security.AuthenticationType.Unauthenticated, "owner", HttpStatusCode.NotFound)]
+    [TestCase(true, CoreEx.Security.AuthenticationType.AccountUser, "Anonymous", HttpStatusCode.NotFound)]
+    public void Ownership_AnonymousOnlyWhenAllowedAndUsernameMatches(bool allow, CoreEx.Security.AuthenticationType type, string initiatedBy, HttpStatusCode expected)
+    {
+        var store = new OperationSnapshotStore();
+        store.State = store.State with { OperationName = "anonymous-operation", InitiatedBy = initiatedBy };
+        var user = type == CoreEx.Security.AuthenticationType.AccountUser ? _owner : _owner with { Type = type, UserName = "Anonymous" };
+        using var test = CreateTester(store, user);
+        test.ConfigureServices(services => services.Configure<CoreEx.AspNetCore.Operations.OperationsOptions>(options =>
+            options.AddOperation<ResultMessage>("anonymous-operation", o => o.AllowAnonymous(allow))));
+
+        test.Http().Run(HttpMethod.Get, Location(store)).Assert(expected);
+        test.Http().Run(HttpMethod.Post, $"{Location(store)}/cancel").Assert(expected == HttpStatusCode.OK ? HttpStatusCode.Accepted : HttpStatusCode.NotFound);
     }
 
     [Test]
@@ -194,7 +212,7 @@ public class OperationsTests
         }
 
         var location = $"/operations/{created.State.OperationId:D}";
-        var response = test.Http().Run(HttpMethod.Post, $"{location}:cancel").Assert(HttpStatusCode.Accepted);
+        var response = test.Http().Run(HttpMethod.Post, $"{location}/cancel").Assert(HttpStatusCode.Accepted);
         response.Response.Headers.Location.ThrowIfNull().ToString().Should().Be(location);
         var actual = (await store.GetByIdAsync(created.State.OperationId)).ThrowIfNull();
         actual.Status.Should().Be(lifecycle == CoreEx.Operations.OperationStatus.Running ? CoreEx.Operations.OperationStatus.Running : CoreEx.Operations.OperationStatus.Cancelled);
@@ -208,7 +226,7 @@ public class OperationsTests
     {
         var store = new OperationSnapshotStore { OnCancel = state => state with { Status = finished } };
         using var test = CreateTester(store);
-        var conflict = test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.Conflict);
+        var conflict = test.Http().Run(HttpMethod.Post, $"{Location(store)}/cancel").Assert(HttpStatusCode.Conflict);
         using var problem = JsonDocument.Parse(conflict.GetContent().ThrowIfNull());
         problem.RootElement.GetProperty("errorCode").GetString().Should().Be("operation-finished-before-cancellation");
     }
@@ -221,17 +239,48 @@ public class OperationsTests
         test.ConfigureServices(services => services.Configure<CoreEx.AspNetCore.Operations.OperationsOptions>(options =>
             options.AddOperation<ResultMessage>("no-cancel", o => o.CancellationEnabled = false)));
         store.State = store.State with { Status = CoreEx.Operations.OperationStatus.Cancelled };
-        var conflict = test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.Conflict);
+        var conflict = test.Http().Run(HttpMethod.Post, $"{Location(store)}/cancel").Assert(HttpStatusCode.Conflict);
         using var problem = JsonDocument.Parse(conflict.GetContent().ThrowIfNull());
         problem.RootElement.GetProperty("errorCode").GetString().Should().Be("operation-already-terminal");
         store.State = store.State with { Status = CoreEx.Operations.OperationStatus.Accepted, OperationName = "no-cancel" };
-        var rejected = test.Http().Run(HttpMethod.Post, $"{Location(store)}:cancel").Assert(HttpStatusCode.MethodNotAllowed);
+        var rejected = test.Http().Run(HttpMethod.Post, $"{Location(store)}/cancel").Assert(HttpStatusCode.MethodNotAllowed);
         rejected.Response.Content.Headers.Allow.Should().Contain("GET");
         foreach (var id in new[] { "unknown", Guid.Empty.ToString("D"), Guid.NewGuid().ToString("D") })
         {
             test.Http().Run(HttpMethod.Get, $"/operations/{id}").Assert(HttpStatusCode.NotFound);
-            test.Http().Run(HttpMethod.Post, $"/operations/{id}:cancel").Assert(HttpStatusCode.NotFound);
+            test.Http().Run(HttpMethod.Post, $"/operations/{id}/cancel").Assert(HttpStatusCode.NotFound);
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Publish_AnonymousCallerRequiresExplicitOptIn(bool allow)
+    {
+        using var test = ApiTester.Create<Api.Program>();
+        test.ConfigureServices(services =>
+        {
+            services.AddSingleton<IOperationStore, InMemoryOperationStore>();
+            services.AddCoreExOperationType<Api.Entities.Person>("anonymous-submit", o => o.AllowAnonymous(allow));
+            services.AddExecutionContext((_, ec) => ec.User = CoreEx.Security.AuthenticationUser.Anonymous);
+        });
+
+        var request = test.CreateHttpRequest(HttpMethod.Post);
+        var key = CoreEx.Entities.CompositeKey.Create("anonymous");
+        var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Api.Entities.Person { Id = "123" })
+            .WithOperationOptions(new() { OperationName = "anonymous-submit", Key = key })
+            .WithPublisher(sp => ActivatorUtilities.CreateInstance<CoreEx.Events.Publishing.NoOpEventPublisher>(sp));
+
+        var result = test.Type<CoreEx.AspNetCore.Mvc.WebApi>().Run(w => w.PublishAsync(request, options)).ToHttpResponseMessageAssertor(request);
+        var state = await test.Services.GetRequiredService<IOperationStore>().GetByKeyAsync("anonymous-submit", key);
+        if (!allow)
+        {
+            result.Assert(HttpStatusCode.Unauthorized);
+            state.Should().BeNull();
+            return;
+        }
+
+        result.Assert(HttpStatusCode.Accepted);
+        state.ThrowIfNull().InitiatedBy.Should().Be(CoreEx.Security.AuthenticationUser.Anonymous.UserName);
     }
 
     private sealed class ResultMessage;

@@ -284,6 +284,31 @@ public Task<IActionResult> ItemAddAsync(string basketId, CancellationToken cance
 
 ---
 
+## Tracked Asynchronous Publishing
+
+Use only when the request explicitly needs long-running/asynchronous acceptance (request-reply via `202 Accepted` and a pollable operation); ordinary mutations use the synchronous helpers above. `WebApi.PublishAsync` validates and publishes the command; `[PublishTracking]` additionally creates an owner-scoped operation written in the same relational transaction as the outbox, and returns `202` with an `OperationStatus` body and `Operation-Location`.
+
+```csharp
+[HttpPost("adjust/async")]
+[Accepts<MovementRequest>]
+[PublishTracking]
+[IdempotencyKey]
+public Task<IActionResult> AdjustTrackedAsync([FromServices] MovementRequestValidator validator, CancellationToken cancellationToken = default) => _webApi.PublishAsync(Request, WebApiPublishOptions.Create<MovementRequest>()
+    .WithValidator(validator)                              // [ScopedService] validator injected into this action only; the controller takes no repository dependency.
+    .WithOperationKey((_, v) => v.Id)                    // Implicit CompositeKey conversion.
+    .WithEvent(e => e.WithEntity("inventory").WithAction("adjust")), cancellationToken);
+```
+
+- The default message is already a self-addressed command carrying the request value (its `Key` is inferred from `IIdentifier`/`IEntityKey`); prefer `.WithEvent(...)` to adjust entity/action. Use `.WithEventFactory(...)` only when the message must be built differently from the request (e.g. a different payload shape); build it with `EventData.CreateSelfCommand(...)`/`CreateSelfCommandWith(...)` rather than hard-coding the domain name.
+- Host registration (store, `AddCoreExOperation<TValue>(name, o => o.WithPreferWait())`, caller identity, `MapCoreExOperations()`) is in [host setup](/.github/instructions/coreex-host-setup.instructions.md#tracked-operations); the subscriber completes the operation with `DatabaseOperationSubscriberBehavior` (see [subscribers](/.github/instructions/coreex-event-subscribers.instructions.md#tracked-operations-relational)).
+- The command must be self-addressed (its domain matches the host `DomainName`) and its operation name must match the registered `AddCoreExOperation` name.
+- Use `WithOperationKey` for a natural submission key so a resubmission reconciles to the existing operation.
+- Relational stores only (SQL Server/PostgreSQL); Cosmos operation tracking and long-polling the status `GET` are not provided. Delivery is at-least-once; do not claim exactly-once.
+
+See the [CoreEx.AspNetCore guide](/.github/docs/coreex/agents/CoreEx.AspNetCore.md) for `Prefer: wait`, status/result/cancel semantics and response codes.
+
+---
+
 ## Minimal APIs
 
 Register the HTTP variant in `Program.cs` and map endpoints directly — no controller class required. `WebApi` is injected into the handler lambda alongside the service:
@@ -374,6 +399,7 @@ All the same rules apply as for MVC controllers: no business logic in the handle
 - Do not inject `IUnitOfWork` into controllers or endpoint handlers — it belongs in the application service.
 - Do not put business logic in controllers or endpoint handlers — delegate immediately to the application service.
 - Do not call `HttpClient` or adapters directly from controllers — go through the application service.
+- Do not hand-roll `202 Accepted`/status endpoints or operation persistence for long-running commands — use `[PublishTracking]` with `WebApi.PublishAsync`, the relational operation store and `MapCoreExOperations()`.
 - Do not put mutating and read endpoints in one controller — split into `XxxController` (mutations, `IXxxService`) and `XxxReadController` (reads, `IXxxReadService`).
 - Do not expose the CQRS split externally — give both controllers the **same** `[OpenApiTag("Xxx")]` so they surface as one OpenAPI group; do not use distinct tags/route bases per controller.
 - Do not omit the `PATCH` when exposing a full `PUT` update — offer both by default; add specialized/partial update or patch endpoints only on explicit request.

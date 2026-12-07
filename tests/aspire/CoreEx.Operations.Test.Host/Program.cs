@@ -30,7 +30,7 @@ public static class Program
         {
             builder.Services.AddPostgresOutboxPublisher((_, publisher) => publisher.SetStatementByConvention(schema));
             if (role == "api")
-                builder.Services.AddCoreExOperation<ProofCommand>("proof-submit");
+                builder.Services.AddCoreExOperationType<ProofCommand>("proof-submit");
             else if (role == "subscribe")
             {
                 builder.AddAzureServiceBusClient("ServiceBus");

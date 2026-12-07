@@ -154,9 +154,10 @@ public partial class EventData
         DataSchemaVersion ??= metadata.Version;
 
         // Infer from value where possible.
-        if (Key is null && value is IEntityKey key)
+        // An incomplete key (for example, an unassigned create identifier) is not inferred; a complete key must be canonical.
+        if (Key is null && value is IEntityKey key && key.EntityKey.Args is { IsEmpty: false } args && !args.Contains(null))
             Key = key.EntityKey.ToCanonicalString();
-        
+
         if (TenantId is null && value is IReadOnlyTenantId tenantId)
             TenantId = tenantId.TenantId;
 

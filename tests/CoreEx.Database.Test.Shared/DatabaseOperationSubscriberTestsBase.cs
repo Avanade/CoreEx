@@ -31,8 +31,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
             await args.SetOperationProgressAsync("half complete", ct);
-            args.SetOperationResultLocation($"/results/{id:D}");
-            return Result.Success;
+            return args.SetOperationResultLocation($"/results/{id:D}");
         });
 
         result.IsSuccess.Should().BeTrue();
@@ -57,8 +56,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
         {
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
-            args.SetOperationResultData(new { value = id });
-            return Result.Success;
+            return args.SetOperationResultData(new { value = id });
         });
 
         result.IsSuccess.Should().BeTrue();

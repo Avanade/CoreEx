@@ -239,9 +239,26 @@ public class SubscriberBehaviorTests
         Action setData = () => args.SetOperationResultData(new { value = 42 });
         Action setProgress = () => _ = args.SetOperationProgressAsync("working");
 
-        setLink.Should().Throw<InvalidOperationException>();
-        setData.Should().Throw<InvalidOperationException>();
-        setProgress.Should().Throw<InvalidOperationException>();
+        setLink.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("EnsureTrackedOperation");
+        setData.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("EnsureTrackedOperation");
+        setProgress.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("EnsureTrackedOperation");
+    }
+
+    [Test]
+    public async Task EnsureTrackedOperation_RequiresMetadataAndAnActiveOperation()
+    {
+        var subscriber = new TestSubscriber((_, args, _) =>
+        {
+            args.EnsureTrackedOperation();
+            return Result.SuccessTask;
+        });
+
+        var untracked = await subscriber.InvokeReceiveAsync(new EventData(), new EventSubscriberArgs());
+        untracked.Error.Should().BeOfType<EventSubscriberDeadLetterException>();
+
+        var tracked = await subscriber.InvokeReceiveAsync(new EventData { OperationId = Guid.NewGuid().ToString("D"), OperationName = "submit" }, new EventSubscriberArgs());
+        tracked.Error.Should().BeOfType<EventSubscriberRedeliveryException>()
+            .Which.Message.Should().Contain("DatabaseOperationSubscriberBehavior");
     }
 
     [Test]

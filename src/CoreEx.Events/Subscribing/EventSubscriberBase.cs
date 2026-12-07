@@ -288,8 +288,15 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
         receiveAsync.ThrowIfNull();
         return InvokeReceiveAttemptAsync(args, async c =>
         {
-            if (Behaviors.Count == 0 || args.BehaviorActive)
+            if (args.BehaviorActive)
                 return await receiveAsync(c).ConfigureAwait(false);
+
+            if (Behaviors.Count == 0)
+            {
+                args.Event = @event;
+                args.IsNative = isNative;
+                return await receiveAsync(c).ConfigureAwait(false);
+            }
 
             if (this != args.Owner)
                 args.Owner = this;

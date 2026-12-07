@@ -498,6 +498,24 @@ public class ProductAdapter(ShoppingEfDb ef, ProductsHttpClient client, IEventPu
 
 Keep the typed HTTP client and the adapter orchestration in separate, independently testable classes.
 
+When calling another domain's tracked (`[PublishTracking]`) endpoint, add `.WithPreferWait(TimeSpan)` before the terminal call to request a bounded server-side wait (`Prefer: wait=N`, whole seconds, rounded up). The server may ignore it: a `202 Accepted` with an `Operation-Location` header (`HttpNames.OperationLocationHeaderName`) and no `Preference-Applied` means the work is still pending, so poll that location rather than retrying the POST.
+
+```csharp
+// OnResponse observes headers before the auto-disposing terminal; GetOperationLocation resolves a relative location against the request URI.
+public async Task<Result<Uri?>> AdjustTrackedAsync(MovementRequest request, CancellationToken cancellationToken = default)
+{
+    Uri? location = null;
+    var result = await _httpClient.Post("api/inventory/adjust/async").WithJson(request).WithPreferWait(TimeSpan.FromSeconds(10))
+        .OnResponse(r => location = r.GetOperationLocation()).ToResultAsync(cancellationToken).ConfigureAwait(false);
+
+    return result.ThenAs(() => location);
+}
+```
+
+`OnResponse` callbacks run for every status code, in order, before custom status results; they must only read status and headers, never the content, and must not dispose the response. `IsPreferenceApplied("wait")` reads `Preference-Applied`.
+
+CoreEx does not yet provide a typed operation-status client contract or polling helper; keep any such handling in the typed client.
+
 Register typed HTTP clients in the host `Program.cs` via `builder.AddTypedHttpClient<ProductsHttpClient>("ProductsApi")` (or `builder.AddNamedHttpClient("ProductsApi")`). This automatically binds `BaseAddress` from configuration, adds `IdempotencyKeyHandler`, wires service discovery, and adds `Microsoft.Extensions.Http.Resilience` standard resilience handlers.
 
 Inside the client, use `_httpClient.Send(method, uri)` or `Get`/`Post`/`Put`/`Patch`/`Delete` to construct requests. Add JSON via `WithJson(value)` or explicit content via `WithContent(content)`; exactly one body assignment is allowed, and `Patch` does not imply JSON Merge Patch. Builders are single-use, even after failure/cancellation; configure headers, queries, and paging before execution. Terminal methods (`ToResultAsync`, `GetValueAsync<T>`, `GetStringAsync`, etc.) execute the request and **automatically dispose** the response (except raw-response terminals).

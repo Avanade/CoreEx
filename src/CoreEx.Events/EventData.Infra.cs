@@ -176,6 +176,66 @@ public partial class EventData
 
     #endregion
 
+    #region CreateSelfCommand
+
+    /// <summary>
+    /// Creates a new <i>self-addressed</i> command-oriented <see cref="EventData"/> instance with the specified <paramref name="entity"/> (subject) and <paramref name="command"/> <see cref="Action"/> being requested.
+    /// </summary>
+    /// <param name="entity">The entity (subject) name.</param>
+    /// <param name="command">The command action.</param>
+    /// <returns>The new <see cref="EventData"/>.</returns>
+    /// <remarks>The <see cref="DomainName"/> is intentionally not set; it is resolved to the current host domain (<see cref="IHostSettings.DomainName"/>) when formatted and routed.</remarks>
+    public static EventData CreateSelfCommand(string entity, string command) => new EventData { MessageType = MessageType.Command }.WithEntity(entity).WithAction(command);
+
+    /// <summary>
+    /// Creates a new <i>self-addressed</i> command-oriented <see cref="EventData"/> instance with the specified <paramref name="entity"/> (subject) and the <paramref name="command"/> <see cref="Action"/> being requested.
+    /// </summary>
+    /// <param name="entity">The entity (subject) name.</param>
+    /// <param name="command">The <see cref="Enum"/> value that represents the command action.</param>
+    /// <returns>The new <see cref="EventData"/>.</returns>
+    /// <remarks>The <see cref="DomainName"/> is intentionally not set; it is resolved to the current host domain (<see cref="IHostSettings.DomainName"/>) when formatted and routed.</remarks>
+    public static EventData CreateSelfCommand(string entity, Enum command) => new EventData { MessageType = MessageType.Command }.WithEntity(entity).WithAction(command);
+
+    /// <summary>
+    /// Creates a new <i>self-addressed</i> command-oriented <see cref="EventData"/> instance with the specified <typeparamref name="TEntity"/> (subject) and <paramref name="command"/> <see cref="Action"/> being requested.
+    /// </summary>
+    /// <typeparam name="TEntity">The entity type.</typeparam>
+    /// <param name="command">The command action.</param>
+    /// <returns>The new <see cref="EventData"/>.</returns>
+    /// <remarks>The <see cref="DomainName"/> is intentionally not set; it is resolved to the current host domain (<see cref="IHostSettings.DomainName"/>) when formatted and routed.</remarks>
+    public static EventData CreateSelfCommand<TEntity>(string command) => new EventData { MessageType = MessageType.Command }.WithEntity<TEntity>().WithAction(command);
+
+    /// <summary>
+    /// Creates a new <i>self-addressed</i> command-oriented <see cref="EventData"/> instance with the specified <typeparamref name="TEntity"/> (subject) and the <paramref name="command"/> <see cref="Action"/> being requested.
+    /// </summary>
+    /// <typeparam name="TEntity">The entity type.</typeparam>
+    /// <param name="command">The <see cref="Enum"/> value that represents the command action.</param>
+    /// <returns>The new <see cref="EventData"/>.</returns>
+    /// <remarks>The <see cref="DomainName"/> is intentionally not set; it is resolved to the current host domain (<see cref="IHostSettings.DomainName"/>) when formatted and routed.</remarks>
+    public static EventData CreateSelfCommand<TEntity>(Enum command) => new EventData { MessageType = MessageType.Command }.WithEntity<TEntity>().WithAction(command);
+
+    /// <summary>
+    /// Creates a new <i>self-addressed</i> command-oriented <see cref="EventData"/> instance <see cref="WithValue{T}(T, IEnumerable{string})">with</see> the specified <paramref name="value"/> and <paramref name="command"/> <see cref="Action"/> being requested.
+    /// </summary>
+    /// <typeparam name="T">The value <see cref="Type"/>.</typeparam>
+    /// <param name="value">The value.</param>
+    /// <param name="command">The command action.</param>
+    /// <returns>The new <see cref="EventData"/>.</returns>
+    /// <remarks>The <see cref="Entity"/> (subject) automatically defaults from the value's <see cref="SchemaAttribute.Name"/> or <see cref="Type"/> name. The <see cref="DomainName"/> is intentionally not set; it is resolved to the current host domain (<see cref="IHostSettings.DomainName"/>) when formatted and routed.</remarks>
+    public static EventData CreateSelfCommandWith<T>(T value, string command) => new EventData { MessageType = MessageType.Command }.WithValue(value).WithAction(command);
+
+    /// <summary>
+    /// Creates a new <i>self-addressed</i> command-oriented <see cref="EventData"/> instance <see cref="WithValue{T}(T, IEnumerable{string})">with</see> the specified <paramref name="value"/> and the <paramref name="command"/> <see cref="Action"/> being requested.
+    /// </summary>
+    /// <typeparam name="T">The value <see cref="Type"/>.</typeparam>
+    /// <param name="value">The value.</param>
+    /// <param name="command">The <see cref="Enum"/> value that represents the command action.</param>
+    /// <returns>The new <see cref="EventData"/>.</returns>
+    /// <remarks>The <see cref="Entity"/> (subject) automatically defaults from the value's <see cref="SchemaAttribute.Name"/> or <see cref="Type"/> name. The <see cref="DomainName"/> is intentionally not set; it is resolved to the current host domain (<see cref="IHostSettings.DomainName"/>) when formatted and routed.</remarks>
+    public static EventData CreateSelfCommandWith<T>(T value, Enum command) => new EventData { MessageType = MessageType.Command }.WithValue(value).WithAction(command);
+
+    #endregion
+
     #region CreateNative
 
     /// <summary>

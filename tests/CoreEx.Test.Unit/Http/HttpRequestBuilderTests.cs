@@ -444,6 +444,97 @@ public class HttpRequestBuilderTests
     }
 
     [Test]
+    public async Task WithPreferWait_SendsPreferHeader()
+    {
+        HttpRequestMessage? captured = null;
+        using var handler = new InspectHandler((req, _) =>
+        {
+            captured = req;
+            return Task.FromResult<HttpResponseMessage>(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+
+        using var client = CreateClient(handler);
+        await client.Post("/api/widgets").WithPreferWait(TimeSpan.FromSeconds(5)).GetResponseAsync();
+
+        captured!.Headers.GetValues(HttpNames.PreferHeaderName).Should().ContainSingle().Which.Should().Be("wait=5");
+    }
+
+    [Test]
+    public void WithPreferWait_NonPositive_ThrowsBeforeSend()
+    {
+        using var handler = new InspectHandler((_, _) => throw new InvalidOperationException("Should not send."));
+        using var client = CreateClient(handler);
+
+        var act = () => client.Post("/api/widgets").WithPreferWait(TimeSpan.Zero);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task OnResponse_CapturesOperationHeaders_ThenTerminalDisposes()
+    {
+        var response = new DisposableResponse(HttpStatusCode.Accepted);
+        response.Headers.TryAddWithoutValidation(HttpNames.OperationLocationHeaderName, "/operations/abc");
+        response.Headers.TryAddWithoutValidation(HttpNames.PreferenceAppliedHeaderName, "respond-async, Wait=5");
+        using var handler = new InspectHandler((req, _) =>
+        {
+            response.RequestMessage = req;
+            return Task.FromResult<HttpResponseMessage>(response);
+        });
+        using var client = CreateClient(handler);
+
+        Uri? location = null;
+        var waitApplied = false;
+        var result = await client.Post("/api/widgets").OnResponse(r => { location = r.GetOperationLocation(); waitApplied = r.IsPreferenceApplied("wait"); }).ToResultAsync();
+
+        result.IsSuccess.Should().BeTrue();
+        location.Should().Be(new Uri(client.BaseAddress!, "/operations/abc"));
+        waitApplied.Should().BeTrue();
+        response.IsDisposed.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task OnResponse_Throws_DisposesResponseAndPropagates()
+    {
+        var response = new DisposableResponse(HttpStatusCode.Accepted);
+        using var handler = new InspectHandler((_, _) => Task.FromResult<HttpResponseMessage>(response));
+        using var client = CreateClient(handler);
+
+        var act = () => client.Post("/api/widgets").OnResponse(r => r.IsPreferenceApplied("wait").Should().BeFalse()).OnResponse(_ => throw new InvalidOperationException("observer")).ToResultAsync();
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("observer");
+        response.IsDisposed.Should().BeTrue();
+    }
+
+    [Test]
+    public void GetOperationLocation_AbsentOrUnresolvable_ReturnsNull()
+    {
+        using var absent = new HttpResponseMessage(HttpStatusCode.Accepted);
+        absent.GetOperationLocation().Should().BeNull();
+
+        using var relative = new HttpResponseMessage(HttpStatusCode.Accepted);
+        relative.Headers.TryAddWithoutValidation(HttpNames.OperationLocationHeaderName, "/operations/abc");
+        relative.GetOperationLocation().Should().BeNull();
+
+        using var absolute = new HttpResponseMessage(HttpStatusCode.Accepted);
+        absolute.Headers.TryAddWithoutValidation(HttpNames.OperationLocationHeaderName, "https://example.com/operations/abc");
+        absolute.GetOperationLocation().Should().Be(new Uri("https://example.com/operations/abc"));
+    }
+
+    [Test]
+    public void IsPreferenceApplied_IgnoresNamesInsideQuotedValues()
+    {
+        using var quoted = new HttpResponseMessage(HttpStatusCode.Accepted);
+        quoted.Headers.TryAddWithoutValidation(HttpNames.PreferenceAppliedHeaderName, "foo=\"x, wait=10\", respond-async");
+        quoted.IsPreferenceApplied("wait").Should().BeFalse();
+        quoted.IsPreferenceApplied("respond-async").Should().BeTrue();
+
+        using var escaped = new HttpResponseMessage(HttpStatusCode.Accepted);
+        escaped.Headers.TryAddWithoutValidation(HttpNames.PreferenceAppliedHeaderName, "foo=\"a\\\", wait\";p=1, wait=5");
+        escaped.IsPreferenceApplied("wait").Should().BeTrue();
+        escaped.IsPreferenceApplied("p").Should().BeFalse();
+    }
+
+    [Test]
     public async Task IdempotencyKeyHandler_QuotesGeneratedKeysAndPreservesExplicitHeaders()
     {
         string? actualHeader = null;

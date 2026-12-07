@@ -9,7 +9,7 @@ var postgres = builder.AddExternalConnectionString("Postgres");
 var serviceBus = builder.AddExternalConnectionString("ServiceBus");
 foreach (var role in new[] { "api", "relay", "subscribe" })
 {
-    builder.AddProject<Projects.CoreEx_Operations_Test_Host>($"operations-{role}")
+    builder.AddProject<Projects.CoreEx_Operations_Test_Host>($"operations-{role}", options => options.ExcludeLaunchProfile = true)
         .WithHttpEndpoint(name: "http")
         .WithReference(postgres)
         .WithReference(serviceBus)

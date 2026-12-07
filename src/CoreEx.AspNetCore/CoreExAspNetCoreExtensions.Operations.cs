@@ -40,7 +40,7 @@ public static partial class CoreExAspNetCoreExtensions
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
-        group.MapPost("/{id}:cancel", CancelAsync)
+        group.MapPost("/{id}/cancel", CancelAsync)
             .WithName("CoreExOperationCancel")
             .WithMetadata(new OperationsEndpointMetadata(OperationsEndpointKind.Cancel))
             .Produces<OperationStatus>(StatusCodes.Status202Accepted)
@@ -162,7 +162,7 @@ public static partial class CoreExAspNetCoreExtensions
         var ec = webApi.ExecutionContext;
         var services = webApi.GetServiceProvider(request);
         var options = services.GetRequiredService<IOptions<OperationsOptions>>().Value;
-        if (!Guid.TryParse(id, out var operationId) || operationId == Guid.Empty || !OperationsOptions.HasOwner(ec))
+        if (!Guid.TryParse(id, out var operationId) || operationId == Guid.Empty || !(OperationsOptions.HasOwner(ec) || (options.AnyAnonymousAllowed && OperationsOptions.IsAnonymous(ec))))
             return null;
 
         OperationState? state;

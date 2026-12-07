@@ -107,4 +107,19 @@ public static class HttpNames
 
     /// <summary>Gets the optional workflow correlation request and response header name.</summary>
     public const string CorrelationIdHeaderName = "X-Correlation-Id";
+
+    /// <summary>
+    /// Gets the <see href="https://www.rfc-editor.org/rfc/rfc7240">RFC 7240</see> <c>Prefer</c> request header name.
+    /// </summary>
+    public const string PreferHeaderName = "Prefer";
+
+    /// <summary>
+    /// Gets the <see href="https://www.rfc-editor.org/rfc/rfc7240">RFC 7240</see> <c>Preference-Applied</c> response header name.
+    /// </summary>
+    public const string PreferenceAppliedHeaderName = "Preference-Applied";
+
+    /// <summary>
+    /// Gets the tracked operation status <c>Operation-Location</c> response header name.
+    /// </summary>
+    public const string OperationLocationHeaderName = "Operation-Location";
 }

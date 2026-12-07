@@ -12,6 +12,87 @@ public static partial class Extensions
     public static ValidatedHttpResponse<T> WithValidator<T>(this HttpResponseMessage response, Validation.IValidator<T> validator) => new(response, validator);
 
     /// <summary>
+    /// Gets the <see cref="HttpNames.OperationLocationHeaderName"/> header as an absolute <see cref="Uri"/>, resolving a relative value against the request URI.
+    /// </summary>
+    /// <param name="response">The <see cref="HttpResponseMessage"/>.</param>
+    /// <returns>The operation location; otherwise, <see langword="null"/> where absent, invalid, or relative without an absolute request URI.</returns>
+    public static Uri? GetOperationLocation(this HttpResponseMessage response)
+    {
+        if (!response.ThrowIfNull().Headers.TryGetValues(HttpNames.OperationLocationHeaderName, out var values))
+            return null;
+
+        var value = values.FirstOrDefault()?.Trim();
+        if (string.IsNullOrEmpty(value) || !Uri.TryCreate(value, UriKind.RelativeOrAbsolute, out var uri))
+            return null;
+
+        if (uri.IsAbsoluteUri)
+            return uri;
+
+        return response.RequestMessage?.RequestUri is { IsAbsoluteUri: true } requestUri && Uri.TryCreate(requestUri, uri, out var resolved) ? resolved : null;
+    }
+
+    /// <summary>
+    /// Indicates whether the <see cref="HttpNames.PreferenceAppliedHeaderName"/> header reports that the named preference (for example <c>wait</c>) was applied.
+    /// </summary>
+    /// <param name="response">The <see cref="HttpResponseMessage"/>.</param>
+    /// <param name="preference">The preference name; compared case-insensitively.</param>
+    /// <returns><see langword="true"/> where the preference was applied; otherwise, <see langword="false"/>.</returns>
+    public static bool IsPreferenceApplied(this HttpResponseMessage response, string preference)
+    {
+        preference.ThrowIfNullOrEmpty();
+        if (!response.ThrowIfNull().Headers.TryGetValues(HttpNames.PreferenceAppliedHeaderName, out var values))
+            return false;
+
+        foreach (var value in values)
+        {
+            var start = 0;
+            var inQuotes = false;
+            for (var i = 0; i <= value.Length; i++)
+            {
+                if (i < value.Length)
+                {
+                    var c = value[i];
+                    if (inQuotes)
+                    {
+                        // Quoted-string values may contain commas and escaped characters (RFC 9110 §5.6.4).
+                        if (c == '\\') i++;
+                        else if (c == '"') inQuotes = false;
+                        continue;
+                    }
+
+                    if (c == '"')
+                    {
+                        inQuotes = true;
+                        continue;
+                    }
+
+                    if (c != ',')
+                        continue;
+                }
+
+                if (IsPreferenceName(value.AsSpan(start, Math.Min(i, value.Length) - start), preference))
+                    return true;
+
+                start = i + 1;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Indicates whether the preference element's name (preceding any <c>=</c> value or <c>;</c> parameters) matches the <paramref name="preference"/>.
+    /// </summary>
+    /// <param name="element">The single, comma-delimited preference element.</param>
+    /// <param name="preference">The preference name; compared case-insensitively.</param>
+    /// <returns><see langword="true"/> where the name matches; otherwise, <see langword="false"/>.</returns>
+    private static bool IsPreferenceName(ReadOnlySpan<char> element, string preference)
+    {
+        var end = element.IndexOfAny('=', ';');
+        return (end < 0 ? element : element[..end]).Trim().Equals(preference, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Converts the <see cref="HttpResponseMessage"/> into a <see cref="ProblemDetailsException"/> where not <see cref="HttpResponseMessage.IsSuccessStatusCode"/> and the content media type is <see cref="MediaTypeNames.Application.ProblemJson"/>.
     /// </summary>
     /// <param name="response">The <see cref="HttpResponseMessage"/>.</param>

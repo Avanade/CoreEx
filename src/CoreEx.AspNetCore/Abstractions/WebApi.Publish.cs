@@ -112,7 +112,7 @@ public abstract partial class WebApi<TResult>
         var definition = operationOptions.Resolve(publishOptions.PublishedType, trackingOptions.OperationName);
         var executionContext = ExecutionContext;
         EnsureOperationMessage(message, services.GetRequiredService<IHostSettings>().DomainName, executionContext.TenantId);
-        if (!OperationsOptions.HasOwner(executionContext))
+        if (!OperationsOptions.CanOwn(executionContext, definition))
             return new WebApiResult<TResult>(request.HttpContext.Response) { Exception = new AuthenticationException() };
 
         // Fresh submissions must not deduplicate when a host substitutes its request identifier generator.

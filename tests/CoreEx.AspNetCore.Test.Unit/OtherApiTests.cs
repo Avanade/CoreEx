@@ -190,7 +190,7 @@ public class OtherApiTests : WithApiTester<Api.Program>
         var status = statusOperation.GetProperty("responses");
         status.GetProperty("200").GetProperty("headers").TryGetProperty("ETag", out _).Should().BeTrue();
         status.GetProperty("304").GetProperty("headers").TryGetProperty("ETag", out _).Should().BeTrue();
-        var cancel = paths.GetProperty("/operations/{id}:cancel").GetProperty("post").GetProperty("responses").GetProperty("202").GetProperty("headers");
+        var cancel = paths.GetProperty("/operations/{id}/cancel").GetProperty("post").GetProperty("responses").GetProperty("202").GetProperty("headers");
         cancel.EnumerateObject().Select(x => x.Name).Should().Contain(["Location", "Operation-Location", "Retry-After"]);
     }
 

@@ -31,7 +31,7 @@ public static partial class CoreExAspNetCoreExtensions
     /// <param name="operationName">The stable application-owned operation name.</param>
     /// <param name="configure">The type-specific configuration.</param>
     /// <returns>The service collection.</returns>
-    public static IServiceCollection AddCoreExOperation<TMessage>(this IServiceCollection services, string operationName, Action<OperationTypeOptions<TMessage>>? configure = null)
+    public static IServiceCollection AddCoreExOperationType<TMessage>(this IServiceCollection services, string operationName, Action<OperationTypeOptions<TMessage>>? configure = null)
     {
         services.ThrowIfNull();
         services.AddOptions<OperationsOptions>().Configure(options => options.AddOperation(operationName, configure));

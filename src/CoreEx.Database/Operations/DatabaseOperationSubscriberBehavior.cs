@@ -3,7 +3,7 @@ namespace CoreEx.Database.Operations;
 /// <summary>
 /// Executes tracked CloudEvent commands within a fenced relational unit-of-work transaction.
 /// </summary>
-/// <remarks>Register first in the existing subscriber behavior collection; the generic pipeline does not enforce registration or ordering. If omitted or bypassed, business effects may commit without operation completion. Untracked messages pass through unchanged. The operation store and unit of work must use the same scoped database; any used outbox must expose the same binding.
+/// <remarks>Register in the existing subscriber behavior collection so it wraps transaction-sensitive handlers and behaviors; observational behaviors may wrap it outside. No preceding behavior may start the unit-of-work transaction or perform business writes that must be atomic with operation completion. The generic pipeline does not enforce registration or ordering. If omitted or bypassed, business effects may commit without operation completion. Untracked messages pass through unchanged. The operation store and unit of work must use the same scoped database; any used outbox must expose the same binding.
 /// Claims and failure updates are independent of the business transaction. Handler work on other connections or external systems is not made atomic by this behavior.</remarks>
 public sealed class DatabaseOperationSubscriberBehavior : ISubscriberBehavior
 {

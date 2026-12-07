@@ -32,7 +32,7 @@ public sealed class OperationsOptions
 
         var options = new OperationTypeOptions<TMessage>();
         configure?.Invoke(options);
-        _types.Add(operationName, new OperationTypeDefinition(operationName, typeof(TMessage), options.CancellationEnabled, options.AuthorizeAsync, options.MapError, options.RetryAfter, options.WaitSettings));
+        _types.Add(operationName, new OperationTypeDefinition(operationName, typeof(TMessage), options.CancellationEnabled, options.AuthorizeAsync, options.MapError, options.RetryAfter, options.WaitSettings, options.AnonymousAllowed));
     }
 
     /// <summary>
@@ -81,7 +81,12 @@ public sealed class OperationsOptions
     }
 
     /// <summary>
-    /// Determines whether the execution user can own and observe an operation.
+    /// Indicates whether any registered operation type allows anonymous ownership.
+    /// </summary>
+    internal bool AnyAnonymousAllowed => _types.Values.Any(t => t.AnonymousAllowed);
+
+    /// <summary>
+    /// Determines whether the execution user is an authenticated caller that can own and observe an operation.
     /// </summary>
     internal static bool HasOwner(ExecutionContext context)
         => !ReferenceEquals(context.User, AuthenticationUser.EnvironmentUser)
@@ -89,11 +94,23 @@ public sealed class OperationsOptions
             && !string.IsNullOrWhiteSpace(context.User.UserName);
 
     /// <summary>
+    /// Determines whether the execution user is an unauthenticated caller with a usable username.
+    /// </summary>
+    internal static bool IsAnonymous(ExecutionContext context)
+        => context.User.Type == AuthenticationType.Unauthenticated && !string.IsNullOrWhiteSpace(context.User.UserName);
+
+    /// <summary>
+    /// Determines whether the execution user can own and observe an operation of the specified type.
+    /// </summary>
+    internal static bool CanOwn(ExecutionContext context, OperationTypeDefinition definition)
+        => HasOwner(context) || (definition.AnonymousAllowed && IsAnonymous(context));
+
+    /// <summary>
     /// Enforces scope, username ownership and any additional registered authorization policy.
     /// </summary>
     internal static async Task<bool> IsAuthorizedAsync(IServiceProvider services, ExecutionContext context, OperationState state, OperationTypeDefinition definition, CancellationToken cancellationToken)
     {
-        if (!HasOwner(context) || string.IsNullOrWhiteSpace(state.InitiatedBy)
+        if (!CanOwn(context, definition) || string.IsNullOrWhiteSpace(state.InitiatedBy)
             || !string.Equals(state.InitiatedBy, context.User.UserName, StringComparison.Ordinal)
             || !string.Equals(state.DomainName, services.GetRequiredService<IHostSettings>().DomainName, StringComparison.Ordinal)
             || !string.Equals(state.TenantId, string.IsNullOrEmpty(context.TenantId) ? null : context.TenantId, StringComparison.Ordinal)

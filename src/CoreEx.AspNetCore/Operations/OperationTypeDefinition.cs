@@ -10,6 +10,7 @@ namespace CoreEx.AspNetCore.Operations;
 /// <param name="MapError">The optional safe error mapper.</param>
 /// <param name="RetryAfter">The optional retry-delay policy.</param>
 /// <param name="WaitSettings">The optional bounded-wait policy.</param>
+/// <param name="AnonymousAllowed">Whether an unauthenticated caller may own and observe the operation.</param>
 internal sealed record OperationTypeDefinition(
     string OperationName,
     Type MessageType,
@@ -17,4 +18,5 @@ internal sealed record OperationTypeDefinition(
     Func<ExecutionContext, OperationState, CancellationToken, Task<bool>>? AuthorizeAsync,
     Func<OperationState, OperationError>? MapError,
     Func<OperationState, TimeSpan>? RetryAfter,
-    OperationWaitSettings? WaitSettings);
+    OperationWaitSettings? WaitSettings,
+    bool AnonymousAllowed);

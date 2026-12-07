@@ -27,7 +27,6 @@ public sealed class ProofSubscriber(PostgresDatabase database, IUnitOfWork unitO
         }
 
         await args.SetOperationProgressAsync("completed", cancellationToken).ConfigureAwait(false);
-        args.SetOperationResultLocation($"/api/results/{value.Id:D}");
-        return Result.Success;
+        return args.SetOperationResultLocation($"/api/results/{value.Id:D}");
     }
 }

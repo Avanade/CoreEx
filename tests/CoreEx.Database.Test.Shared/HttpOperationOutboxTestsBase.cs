@@ -159,7 +159,7 @@ public abstract class HttpOperationOutboxTestsBase
     {
         services.AddLogging();
         services.AddSingleton<IHostSettings>(new HostSettings { SolutionName = "Proof", DomainName = "Proof", EnvironmentName = "Test" });
-        services.AddCoreExOperations().AddCoreExOperation<Submission>("proof-submit", o => o.WithPreferWait(initialPollDelay: TimeSpan.FromMilliseconds(20), maxPollDelay: TimeSpan.FromMilliseconds(100)));
+        services.AddCoreExOperations().AddCoreExOperationType<Submission>("proof-submit", o => o.WithPreferWait(initialPollDelay: TimeSpan.FromMilliseconds(20), maxPollDelay: TimeSpan.FromMilliseconds(100)));
     }
 
     protected static async Task<string> ReadResourceAsync(string suffix)

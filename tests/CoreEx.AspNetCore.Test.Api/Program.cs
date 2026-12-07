@@ -41,7 +41,7 @@ public class Program
             .AddIdempotencyProvider();
 
         builder.Services.AddCoreExOperations()
-            .AddCoreExOperation<Person>("person-submit");
+            .AddCoreExOperationType<Person>("person-submit");
 
         // Add a health check so the health check endpoints have at least one registration to report/configure.
         builder.Services.AddHealthChecks().AddCheck("test-check", () => HealthCheckResult.Healthy(), tags: [nameof(HealthCheckTags.Live), nameof(HealthCheckTags.Startup), nameof(HealthCheckTags.Ready)]);
@@ -67,8 +67,8 @@ public class Program
         // Configure the pipeline/middleware (order is important).
         app.UseCoreExExceptionHandler();
         app.UseHttpsRedirection();
-        app.UseAuthorization();
         app.UseExecutionContext();
+        app.UseAuthorization();
         app.UseIdempotencyKey();
         app.MapControllers();
 

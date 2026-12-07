@@ -357,7 +357,7 @@ public class WebApiPublishWaitTests<TWebApi, TResult> : WithApiTester<Api.Progra
             services.AddSingleton<IOperationStore>(sp => sp.GetRequiredService<WaitStore>());
             services.AddExecutionContext((_, ec) => ec.User = new CoreEx.Security.AuthenticationUser { Type = CoreEx.Security.AuthenticationType.AccountUser, UserName = "bob" });
             services.AddCoreExOperations(o => o.MaxWait = hostMaxWait ?? TimeSpan.FromSeconds(10));
-            services.AddCoreExOperation<Api.Entities.Person>("person-wait", o =>
+            services.AddCoreExOperationType<Api.Entities.Person>("person-wait", o =>
             {
                 if (enabled)
                     o.WithPreferWait(operationMaxWait ?? TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40));

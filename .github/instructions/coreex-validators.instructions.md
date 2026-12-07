@@ -76,9 +76,10 @@ public class ProductValidator : Validator<Contracts.Product, ProductValidator>
 }
 ```
 
-**`Validator<TEntity>`** — use when constructor injection is required (e.g., a repository dependency). There is no `Default` singleton; register the validator in DI and inject it:
+**`Validator<TEntity>`** — use when constructor injection is required (e.g., a repository dependency). There is no `Default` singleton; register the validator in DI (`[ScopedService]` on the class, discovered by `AddDynamicServicesUsing`) and inject it. A controller that only needs the validator for one action (for example `WebApi.PublishAsync(...).WithValidator(validator)`) should use `[FromServices]` method injection rather than taking the validator's repository dependency itself:
 
 ```csharp
+[ScopedService]
 public class MovementRequestValidator : Validator<Contracts.MovementRequest>
 {
     private readonly IProductRepository _repository;

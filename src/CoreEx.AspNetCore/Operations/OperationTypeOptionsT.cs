@@ -32,6 +32,23 @@ public sealed class OperationTypeOptions<TMessage>
     internal OperationWaitSettings? WaitSettings { get; private set; }
 
     /// <summary>
+    /// Indicates whether an unauthenticated caller may own and observe this operation type.
+    /// </summary>
+    internal bool AnonymousAllowed { get; private set; }
+
+    /// <summary>
+    /// Sets whether an unauthenticated caller (<see cref="AuthenticationType.Unauthenticated"/>, for example <see cref="AuthenticationUser.Anonymous"/>) may publish, read and cancel this operation type.
+    /// </summary>
+    /// <param name="allow">Indicates whether anonymous ownership is allowed; must be explicitly specified (it can be conditional, for example per environment).</param>
+    /// <returns>This configuration for fluent chaining.</returns>
+    /// <remarks>Disabled by default: ownership fails closed and an unauthenticated caller receives <c>401</c> on publish and <c>404</c> on read/cancel. When allowed, ownership is the anonymous user's <see cref="AuthenticationUser.UserName"/>, which is typically shared by all anonymous callers; the unguessable operation identifier then acts as a bearer capability, and anonymous callers reusing the same operation key share the same operation. Authenticated and anonymous owners remain isolated from each other, and any <see cref="AuthorizeAsync"/> policy still applies.</remarks>
+    public OperationTypeOptions<TMessage> AllowAnonymous(bool allow)
+    {
+        AnonymousAllowed = allow;
+        return this;
+    }
+
+    /// <summary>
     /// Enables honoring <c>Prefer: wait=N</c> for this operation type.
     /// </summary>
     /// <param name="maxWait">The operation-specific maximum wait; defaults to ten seconds and is also bounded by <see cref="OperationsOptions.MaxWait"/>.</param>

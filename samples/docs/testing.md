@@ -212,6 +212,15 @@ public partial class SubscriberTests : WithApiTester<Contoso.Products.Subscribe.
 
 This approach also verifies error handling — `ErrorHandling.CompleteAsSilent` for unrecognised events, `ErrorHandling.CompleteAsInformation` for not-found entities — without needing a live broker.
 
+### Tracked operation tests
+
+The tracked inventory adjustment is tested at each host boundary against the real PostgreSQL database; no broker is involved.
+
+- **API** (`MovementTrackedTests`): the sample registers no authentication scheme, so the assembly-level one-off `TestUserSetUp` sends the UnitTestEx test user (`.WithUser("alice")`, otherwise the default user; `.WithUser(string.Empty)` for anonymous) as an `X-Test-User` header via `OnBeforeHttpRequestMessageSendAsync`, and a test-only `IStartupFilter` turns it into an authenticated `HttpContext.User` for every API test class (which also keeps ChangeLog `CreatedBy`/`UpdatedBy` expectations as the test user). Tests assert `202`, `Operation-Location`, the outboxed command's `.v1` type plus `operationid`/`operationname` attributes, that the owner can read the status while another or anonymous caller gets `404`, that an anonymous publish is accepted (the operation type opts in via `AllowAnonymous(true)`) and readable anonymously but not by an authenticated user, and that a validation failure gets `400` without an outbox event.
+- **Subscribe** (`SubscriberTests.InventoryAdjust`): arrange the operation directly through `IOperationStore.CreateAsync`, set `EventData.OperationId`/`OperationName` from the returned state, and receive via the keyed `"subscriber-commands"` subscriber. Assert the operation `Succeeded` with result data, the persisted movements and the outbox events; an untracked command must dead-letter without persisting anything.
+
+These tests do not exercise the relay, Service Bus or a cross-host round trip; the framework's `tests/aspire/CoreEx.Operations.Test.Aspire` proof and the Contoso Aspire `E2ETest.InventoryAdjustTracked` cover that end-to-end flow (the latter as the shared anonymous owner, so not owner isolation).
+
 ### Outbox relay tests (`*.Test.Relay`)
 
 `WithApiTester<Relay.Program>` boots the relay host **with its background services running**. Unlike the API and Subscribe tests, this one touches a real Service Bus because relaying *to* the broker is the entire point.
