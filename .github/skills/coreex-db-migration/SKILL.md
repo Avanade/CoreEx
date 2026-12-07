@@ -52,6 +52,7 @@ All commands run from the `*.Database` project directory.
 | Alter existing table | `dotnet run -- script alter <schema> <table>` |
 | Non-entity schema change | `dotnet run -- script` |
 | Apply everything + regenerate | `dotnet run -- All` |
+| CI drift gate (fails if generated output would change; needs a database) | `dotnet run -- all --expect-no-changes` |
 | Drop + full rebuild (destructive, confirm first) | `dotnet run -- dropandall --accept-prompts` |
 
 ### Cosmos provider

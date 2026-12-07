@@ -457,7 +457,7 @@ dotnet run -- script outbox <schema> <name>     # transactional outbox table(s)
 dotnet run -- script operations <schema> <table> # operations table (provider assembly registered)
 ```
 
-`script operations` defaults its schema from top-level `dbex.yaml` `schema`, falling back to the literal `Schema`, and its table to `Operation` (SQL Server) or `operation` (PostgreSQL). Explicit arguments or `-p Param1=... -p Param2=...` override defaults. Use simple identifiers; template substitution does not escape SQL delimiters. Review and check in the snapshot, then rebuild the Database project so `Migrate` can read it as an embedded resource.
+`script operations` defaults its schema from top-level `dbex.yaml` `schema`, falling back to the literal `Schema`, and its table to `Operation` (SQL Server) or `operation` (PostgreSQL). Explicit arguments or `-p Param1=... -p Param2=...` override defaults; a non-default table name must also be set on the store via `Add{Provider}OperationStore((_, s) => s.TableName = "...")`. Use simple identifiers; template substitution does not escape SQL delimiters. Review and check in the snapshot, then rebuild the Database project so `Migrate` can read it as an embedded resource.
 
 **Naming convention** (what `Script` produces, and what any hand-named file must match): `yyyyMMdd-HHmmss-<kebab-description>.{sql|pgsql}`.
 - The leading segment is the **current UTC date *and* time** (`yyyyMMdd-HHmmss`) at the moment of creation — **not** a placeholder date (e.g. `20250101`) and **not** a per-day incrementing index (e.g. `000001`). The time component provides natural ordering and uniqueness without tracking indices.
@@ -669,8 +669,44 @@ products:
 
 **`SortOrder` is auto-assigned from row order.** When a ref-data row does not specify `SortOrder`, DbEx assigns it based on the row's position in the YAML. So **order the rows the way they should sort** — normally **by `Code`** — otherwise the resulting `SortOrder` (and thus default display order) will look arbitrary. Only specify an explicit `SortOrder` value when it must differ from positional order.
 
+## CI Drift Gate (`--expect-no-changes`)
+
+Generated artefacts are committed, so they drift whenever a CoreEx, DbEx or OnRamp package upgrade changes generator output, or when someone edits `dbex.yaml`/`ref-data.yaml` without regenerating. Every pipeline that builds a solution with code-generation tooling must rerun generation with `--expect-no-changes`; the run fails, and writes nothing, when any generated file would be created or changed. Regenerate locally and commit the result to fix a failure; never edit the generated files to satisfy the gate.
+
+| Project | Gate command (run from the project directory) | Needs a database |
+|---|---|---|
+| Relational `*.Database` | `dotnet run -- all --expect-no-changes` | Yes — `CodeGen` reads the live schema after `Create` → `Migrate`, so start a disposable SQL Server/PostgreSQL instance first |
+| `*.CodeGen` reference data | `dotnet run -- refdata --expect-no-changes` | No |
+| `*.CodeGen` file definitions | `dotnet run -- file --expect-no-changes` | No |
+
+Example GitHub Actions steps (adjust paths and the database service to the solution):
+
+```yaml
+- name: Start database
+  run: docker compose up -d
+
+- name: Build
+  run: dotnet build --configuration Release
+
+- name: Database drift gate
+  working-directory: tools/MyDomain.Database
+  run: dotnet run --no-build --configuration Release -- all --expect-no-changes
+
+- name: CodeGen drift gate
+  working-directory: tools/MyDomain.CodeGen
+  run: dotnet run --no-build --configuration Release -- refdata --expect-no-changes
+```
+
+What the gate does not cover:
+
+- **Deployed databases.** It compares the repository with the tooling, not with an environment. Deployment must still run DbEx (`Deploy`/`DeployWithData`, or `All`); `Schema` drops and re-creates the generated routines on every run, so a deployed database converges once deployment runs.
+- **Tooling versus runtime package versions.** It only proves the committed artefacts match the tooling version the pipeline restored. Keep every `CoreEx.*` package (tooling and runtime) on the same version.
+- **Orphaned output.** It flags files that would be created or updated, not stale `.g.*` files whose source definition was removed. Delete those when removing the definition.
+- **Cosmos `*.Database` projects.** They provision containers and seed data; there is no generated output to compare.
+
 ## Do Not
 
+- Do not omit the `--expect-no-changes` drift gate from CI for a solution containing a relational `*.Database` or a `*.CodeGen` project — see [CI Drift Gate](#ci-drift-gate---expect-no-changes).
 - Do not edit `*.g.cs`, `*.g.sql`, or `*.g.pgsql` files directly — they are owned by `*.CodeGen` or `*.Database` tooling.
 - Do not use SQL Server packages (`DbEx.SqlServer`) in PostgreSQL domains or vice versa.
 - Do not alter applied migration scripts — subsequent schema changes require new scripts.

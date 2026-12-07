@@ -12,4 +12,6 @@ dotnet run -- file
 dotnet run -- file --expect-no-changes
 ```
 
+Run `dotnet run -- file --expect-no-changes` (and `dotnet run -- refdata --expect-no-changes` once `ref-data.yaml` exists) in CI as the drift gate: it fails when committed generated output no longer matches the tooling version, for example after a CoreEx upgrade without regeneration.
+
 The console's unchanged default command is RefData and requires an authored `ref-data.yaml`. No dummy definition is supplied. Do not run bare `dotnet run` expecting File generation, and do not claim an empty console proves a file integration.
