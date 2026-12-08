@@ -4,6 +4,26 @@ namespace CoreEx.Test.Unit.Http;
 public class HttpRequestMessageExtensionsTests
 {
     [Test]
+    public void WithPreferWait_RoundsUpAndReplacesOnlyWaitPreference()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "https://example.com/api");
+        request.Headers.TryAddWithoutValidation(HttpNames.PreferHeaderName, "respond-async");
+        request.Headers.TryAddWithoutValidation(HttpNames.PreferHeaderName, "wait=99");
+
+        request.WithPreferWait(TimeSpan.FromMilliseconds(1500));
+
+        request.Headers.GetValues(HttpNames.PreferHeaderName).Should().BeEquivalentTo(["respond-async", "wait=2"], o => o.WithStrictOrdering());
+    }
+
+    [Test]
+    public void WithPreferWait_NonPositive_Throws()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "https://example.com/api");
+        var act = () => request.WithPreferWait(TimeSpan.FromSeconds(-1));
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
     public void WithQuery_EncodesAmpersandInValue_DoesNotInjectExtraParameter()
     {
         var request = new HttpRequestMessage(HttpMethod.Get, "https://example.com/api");

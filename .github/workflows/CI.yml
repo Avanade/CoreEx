@@ -340,6 +340,9 @@ jobs:
       timeout-minutes: 20
       run: dotnet test CoreEx.Samples.Test.E2E.slnf --no-build --configuration Release --logger trx --results-directory coverage/samples-e2e -m:1 -p:TestTfmsInParallel=false -p:BuildInParallel=false
 
+    - name: Test relational operations (Aspire end-to-end, net10.0 only)
+      run: dotnet test tests/aspire/CoreEx.Operations.Test.Aspire/CoreEx.Operations.Test.Aspire.csproj --configuration Release --logger trx --results-directory coverage/samples-e2e --verbosity minimal
+
     - name: Upload samples test results
       if: always()
       uses: actions/upload-artifact@v4

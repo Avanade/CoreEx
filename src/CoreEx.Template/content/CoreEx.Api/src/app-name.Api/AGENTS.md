@@ -18,7 +18,7 @@ Read `.github/docs/coreex/hosts-layer.md` for the full host-layer guide.
 
 ## Workflow Correlation
 
-`UseCoreExExceptionHandler()` runs before `UseExecutionContext()` so configuration failures receive standard error conversion. Execution precedes HTTPS redirection and authorization so optional `X-Correlation-Id` is captured and echoed on covered responses, including handled errors and early exits. Framework exception logs are outside the execution's correlation scope. Missing correlation stays null; malformed headers return 400. Console formatter scopes are enabled in `appsettings.json`, and OpenTelemetry logging is configured to include scopes. CoreEx named/typed HTTP clients propagate correlation automatically; newly created events snapshot it. Keep this middleware ordering when extending the host. Configure browser CORS allowance/exposure only when required; no CORS policy is enabled automatically.
+`UseCoreExExceptionHandler()` runs before `UseExecutionContext()` so configuration failures receive standard error conversion. Execution sits after authentication (so its callback can map the authenticated user) and before authorization, so optional `X-Correlation-Id` is captured and echoed on covered responses, including handled errors and 401/403 exits; HTTPS redirects are not covered. Framework exception logs are outside the execution's correlation scope. Missing correlation stays null; malformed headers return 400. Console formatter scopes are enabled in `appsettings.json`, and OpenTelemetry logging is configured to include scopes. CoreEx named/typed HTTP clients propagate correlation automatically; newly created events snapshot it. Keep this middleware ordering when extending the host. Configure browser CORS allowance/exposure only when required; no CORS policy is enabled automatically.
 
 ---
 
@@ -48,7 +48,7 @@ The host wires FusionCache with both in-memory (L1) and Redis distributed (L2) b
 
 - Use `IHybridCache` in Application services -- never take direct `IMemoryCache` or `IDistributedCache` dependencies
 - HTTP idempotency uses `AddRedisCoordination()` with `AddIdempotencyProvider()`; it is separate from FusionCache and ordinary cache behavior
-- Keep `AddDefaultCacheKeyProvider()` or an existing custom `ICacheKeyProvider` so coordination retains the intended domain/tenant scope
+- Keep `AddDefaultCacheKeyProvider()` or an existing custom `ICacheKeyProvider` for ordinary caching; coordination uses name-and-key identities qualified by host domain and ambient tenant
 
 Consult `.github/docs/coreex/agents/CoreEx.Caching.FusionCache.md` for caching patterns.
 Consult `.github/docs/coreex/agents/CoreEx.Redis.md` for coordination guarantees, migration, and Redis operations.

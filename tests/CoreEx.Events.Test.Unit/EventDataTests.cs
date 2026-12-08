@@ -251,6 +251,22 @@ public class EventDataTests
     }
 
     [Test]
+    public void Create_SelfCommand()
+    {
+        var ed = EventData.CreateSelfCommand("Order", TestAction.Created);
+        ed.Entity.Should().Be("Order");
+        ed.Action.Should().Be("Created");
+        ed.MessageType.Should().Be(MessageType.Command);
+        ed.DomainName.Should().BeNull();
+
+        ed = EventData.CreateSelfCommandWith(new TestValue { Id = "42" }, "Created");
+        ed.Entity.Should().Be("TestValue");
+        ed.Key.Should().Be("42");
+        ed.MessageType.Should().Be(MessageType.Command);
+        ed.DomainName.Should().BeNull();
+    }
+
+    [Test]
     public void ToObjectFromJson_T_ReturnsDeserializedObject()
     {
         var obj = new TestValue { Id = "42", TenantId = "t1", PartitionKey = "pk1", ETag = "abc" };
@@ -276,6 +292,16 @@ public class EventDataTests
         obj2.TenantId.Should().Be(obj.TenantId);
         obj2.PartitionKey.Should().Be(obj.PartitionKey);
         obj2.ETag.Should().Be("abc");
+    }
+
+    [Test]
+    public void WithValue_EntityKey_InfersCompleteKeyOnly()
+    {
+        new EventData().WithValue(new TestValue { Id = "42" }).Key.Should().Be("42");
+
+        var ed = new EventData();
+        ed.Invoking(e => e.WithValue(new TestValue())).Should().NotThrow();
+        ed.Key.Should().BeNull();
     }
 
     private class TestValue : IIdentifier<string?>, IReadOnlyTenantId, IReadOnlyPartitionKey, IReadOnlyETag

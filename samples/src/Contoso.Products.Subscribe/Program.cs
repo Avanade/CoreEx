@@ -2,6 +2,7 @@ using Contoso.Products.Application;
 using Contoso.Products.Infrastructure.Repositories;
 using Contoso.Products.Subscribe.Subscribers;
 using CoreEx.Azure.Messaging.ServiceBus;
+using CoreEx.Database.Operations;
 using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
@@ -61,6 +62,7 @@ public class Program
             .AddEventFormatter()                        // Adds the EventFormatter to enable message formatting for publishing.
             .AddNamedDestinationProvider()                 // Adds the NamedDestinationProvider; events to the shared topic, commands to per-domain queues.
             .AddPostgresOutboxPublisher()               // Adds the ProductsOutboxPublisher as the PostgresOutboxPublisher/IEventPublisher.
+            .AddPostgresOperationStore()                // Adds the PostgresOperationStore/IOperationStore; shares the scoped PostgresDatabase with the unit of work and outbox (required by the DatabaseOperationSubscriberBehavior).
             .AddDbContext<ProductsDbContext>()          // Adds the standard EF DbContext.
             .AddEfDb<ProductsEfDb>();                   // Adds the CoreEx extended EF service.
 
@@ -91,7 +93,7 @@ public class Program
                 o.SessionProcessorOptions.MaxConcurrentSessions = 4;
                 return o;
             }, "receiver-commands")
-            .WithKeyedSubscribedSubscriber("subscriber-commands")
+            .WithKeyedSubscribedSubscriber("subscriber-commands", (_, s) => s.Behaviors.Add(new DatabaseOperationSubscriberBehavior()))   // Tracked commands (e.g. inventory.adjust) complete atomically with the business transaction; observational behaviors may wrap this outside, but transaction-sensitive behaviors must be inside.
             .WithHostedService("hosted-subscriber-commands")
             .Build();
 
@@ -123,9 +125,9 @@ public class Program
 
         // Configure the pipeline/middleware (order is important).
         app.UseCoreExExceptionHandler();
-        app.UseExecutionContext();
         app.UseHttpsRedirection();
         // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+        app.UseExecutionContext();
         app.UseAuthorization();
         app.MapControllers();
 

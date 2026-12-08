@@ -24,6 +24,7 @@ public sealed class HttpRequestBuilder(HttpClient client, HttpMethod method, str
     private readonly string? _requestUri = requestUri;
     private readonly List<Action<HttpRequestMessage>> _configureRequests = configureRequest is null ? [] : [configureRequest];
     private Dictionary<HttpStatusCode, Func<HttpResponseMessage, CancellationToken, Task<Result>>>? _statusResults;
+    private List<Action<HttpResponseMessage>>? _onResponses;
     private Func<HttpContent>? _createContent;
     private int _started;
 
@@ -52,6 +53,20 @@ public sealed class HttpRequestBuilder(HttpClient client, HttpMethod method, str
         EnsureNotStarted();
         configureRequest.ThrowIfNull();
         _configureRequests.Add(configureRequest);
+        return this;
+    }
+
+    /// <summary>
+    /// Adds an action that observes the <see cref="HttpResponseMessage"/> as soon as it is received, before any terminal converts or disposes it; for example, to capture response headers such as <see cref="HttpNames.OperationLocationHeaderName"/>.
+    /// </summary>
+    /// <param name="onResponse">The action to observe the response; invoked in the order added, for every status code.</param>
+    /// <returns>The <see cref="HttpRequestBuilder"/> instance to support fluent chaining.</returns>
+    /// <remarks>The action must not read the content or dispose the response, as the terminal still owns both; where an action throws, the response is disposed and the exception propagates.</remarks>
+    public HttpRequestBuilder OnResponse(Action<HttpResponseMessage> onResponse)
+    {
+        EnsureNotStarted();
+        onResponse.ThrowIfNull();
+        (_onResponses ??= []).Add(onResponse);
         return this;
     }
 
@@ -142,6 +157,21 @@ public sealed class HttpRequestBuilder(HttpClient client, HttpMethod method, str
     /// <param name="idempotencyKey">The optional idempotency key; where not specified, a new <see cref="Guid"/> is generated and used.</param>
     /// <returns>The <see cref="HttpRequestBuilder"/> instance to support fluent chaining.</returns>
     public HttpRequestBuilder WithIdempotencyKey(string? idempotencyKey = null) => Configure(r => r.WithIdempotencyKey(idempotencyKey));
+
+    /// <summary>
+    /// Adds the <see cref="HttpNames.PreferHeaderName"/> <c>wait</c> preference requesting that the server wait up to the specified duration for a tracked operation to finish before responding.
+    /// </summary>
+    /// <param name="wait">The requested wait; sent as whole seconds, rounded up.</param>
+    /// <returns>The <see cref="HttpRequestBuilder"/> instance to support fluent chaining.</returns>
+    /// <remarks>The preference is advisory: the server may cap or ignore it and respond with <c>202 Accepted</c> and an <see cref="HttpNames.OperationLocationHeaderName"/> to poll. See <see cref="Extensions.WithPreferWait(HttpRequestMessage, TimeSpan)"/>.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The <paramref name="wait"/> is not greater than zero.</exception>
+    public HttpRequestBuilder WithPreferWait(TimeSpan wait)
+    {
+        if (wait <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(wait), wait, "The wait must be greater than zero.");
+
+        return Configure(r => r.WithPreferWait(wait));
+    }
 
     /// <summary>
     /// Adds <see cref="PagingArgs"/> to the request URI query string.
@@ -322,7 +352,22 @@ public sealed class HttpRequestBuilder(HttpClient client, HttpMethod method, str
         foreach (var configure in _configureRequests)
             ApplyConfiguration(request, configure);
 
-        return await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (_onResponses is null)
+            return response;
+
+        try
+        {
+            foreach (var onResponse in _onResponses)
+                onResponse(response);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+
+        return response;
     }
 
     /// <summary>

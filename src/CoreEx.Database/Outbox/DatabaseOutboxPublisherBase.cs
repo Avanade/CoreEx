@@ -8,12 +8,15 @@ namespace CoreEx.Database.Outbox;
 /// <param name="formatter">The optional <see cref="IEventFormatter"/>.</param>
 /// <param name="logger">The optional <see cref="ILogger"/>.</param>
 public abstract class DatabaseOutboxPublisherBase<TDatabase>(TDatabase database, IDestinationProvider? destinationProvider = null, IEventFormatter? formatter = null, ILogger<DatabaseOutboxPublisherBase<TDatabase>>? logger = null)
-    : EventPublisherBase(destinationProvider, formatter, logger) where TDatabase : IDatabase
+    : EventPublisherBase(destinationProvider, formatter, logger), IDatabaseBound where TDatabase : IDatabase
 {
     /// <summary>
     /// Gets the underlying <typeparamref name="TDatabase"/>.
     /// </summary>
     protected TDatabase Database { get; } = database.ThrowIfNull();
+
+    /// <inheritdoc/>
+    IDatabase IDatabaseBound.Database => Database;
 
     /// <summary>
     /// Gets or sets the <see cref="SqlStatement"/> used to persist each event to the underlying outbox store.

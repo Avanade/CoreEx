@@ -70,8 +70,8 @@ public class Program
         var app = builder.Build();
 
         app.UseCoreExExceptionHandler();
-        app.UseExecutionContext();
         app.UseHttpsRedirection();
+        app.UseExecutionContext();
         app.UseAuthorization();
         app.UseIdempotencyKey();
         app.MapControllers();

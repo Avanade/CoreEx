@@ -120,8 +120,8 @@ Generated hosts are complete and compile-safe, with no post-CodeGen uncomment or
 | `CoreEx.Caching.FusionCache` | `AddFusionCache()`, `AddFusionHybridCache()`, `AddDefaultCacheKeyProvider()` for ordinary caching |
 | `CoreEx.Redis` | `AddRedisCoordination()` for Redis-backed synchronization and idempotency storage |
 | `CoreEx.AspNetCore` | `AddIdempotencyProvider()`, `UseIdempotencyKey()` for the HTTP integration |
-| `CoreEx.Database.SqlServer` | `AddSqlServerDatabase()`, `AddSqlServerUnitOfWork()`, `AddSqlServerOutboxPublisher()` (only when outbox-enabled), `AddSqlServerClient("SqlServer")` |
-| `CoreEx.Database.Postgres` | `AddPostgresDatabase()`, `AddPostgresUnitOfWork()`, `AddPostgresOutboxPublisher()` (only when outbox-enabled), `AddAzureNpgsqlDataSource("Postgres")` |
+| `CoreEx.Database.SqlServer` | `AddSqlServerDatabase()`, `AddSqlServerUnitOfWork()`, `AddSqlServerOutboxPublisher()` (only when outbox-enabled), `AddSqlServerOperationStore()` (only for tracked operations), `AddSqlServerClient("SqlServer")` |
+| `CoreEx.Database.Postgres` | `AddPostgresDatabase()`, `AddPostgresUnitOfWork()`, `AddPostgresOutboxPublisher()` (only when outbox-enabled), `AddPostgresOperationStore()` (only for tracked operations), `AddAzureNpgsqlDataSource("Postgres")` |
 | `CoreEx.Cosmos` | `AddAzureCosmosClient("Cosmos", ...)`, `AddCosmosDb<TCosmosDb>("{db-id}")`, `AddCosmosDbUnitOfWork()`, `AddCosmosDbEventPublisher()` (only when outbox-enabled), `AddCosmosDbHealthCheck()` |
 | `CoreEx.EntityFrameworkCore` | `AddDbContext<T>()`, `AddEfDb<T>()` (relational providers only) |
 | `CoreEx.Events` | `AddEventFormatter()` |
@@ -142,8 +142,8 @@ Generated hosts are complete and compile-safe, with no post-CodeGen uncomment or
 | `CoreEx.Redis` | `AddRedisCoordination()` for Redis-backed synchronization and idempotency storage |
 | `CoreEx.AspNetCore` | `AddIdempotencyProvider()`, `UseIdempotencyKey()` for the HTTP integration |
 | `CoreEx.Events` | `AddEventFormatter()`, `AddSubscribedManager()` |
-| `CoreEx.Database.SqlServer` | `AddSqlServerDatabase()`, `AddSqlServerUnitOfWork()`, `AddSqlServerOutboxPublisher()` (only when outbox-enabled), `AddSqlServerClient("SqlServer")` |
-| `CoreEx.Database.Postgres` | `AddPostgresDatabase()`, `AddPostgresUnitOfWork()`, `AddPostgresOutboxPublisher()` (only when outbox-enabled), `AddAzureNpgsqlDataSource("Postgres")` |
+| `CoreEx.Database.SqlServer` | `AddSqlServerDatabase()`, `AddSqlServerUnitOfWork()`, `AddSqlServerOutboxPublisher()` (only when outbox-enabled), `AddSqlServerOperationStore()` (only for tracked operations), `AddSqlServerClient("SqlServer")` |
+| `CoreEx.Database.Postgres` | `AddPostgresDatabase()`, `AddPostgresUnitOfWork()`, `AddPostgresOutboxPublisher()` (only when outbox-enabled), `AddPostgresOperationStore()` (only for tracked operations), `AddAzureNpgsqlDataSource("Postgres")` |
 | `CoreEx.Cosmos` | `AddAzureCosmosClient("Cosmos", ...)`, `AddCosmosDb<TCosmosDb>("{db-id}")`, `AddCosmosDbUnitOfWork()`, `AddCosmosDbEventPublisher()` (only when outbox-enabled), `AddCosmosDbHealthCheck()` |
 | `CoreEx.EntityFrameworkCore` | `AddDbContext<T>()`, `AddEfDb<T>()` (relational providers only) |
 | `CoreEx.RefData` | `AddReferenceDataOrchestrator<T>()` |
@@ -168,6 +168,8 @@ Generated hosts are complete and compile-safe, with no post-CodeGen uncomment or
 ## API Host
 
 The API host is the primary HTTP composition root. It exposes controllers, OpenAPI docs, reference-data endpoints, and idempotency support.
+
+For tenant-aware HTTP idempotency, establish a trusted tenant in the scoped `ExecutionContext`; keys are automatically qualified by host domain and ambient tenant, and are domain-wide only when no tenant is present.
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
@@ -242,9 +244,9 @@ builder.WithCoreExTelemetry().WithCoreExSqlServerTelemetry().UseOtlpExporter(); 
 
 var app = builder.Build();
 app.UseCoreExExceptionHandler();
-app.UseExecutionContext();
 app.UseHttpsRedirection();
 // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+app.UseExecutionContext();
 app.UseAuthorization();
 app.UseIdempotencyKey();       // After UseExecutionContext.
 app.MapControllers();
@@ -277,6 +279,28 @@ Setting a media type does not enforce Accept. Strict validation is an explicit o
 Override `CreateResultForException(HttpContext, Exception, IExtendedException?)` only for error representation; classification, logging, propagation, and applicable Retry-After headers remain outside the hook. Do not log again or expose internal diagnostics. `ConvertUnhandledExceptionsToProblemDetails` is explicitly opt-in (`false` by default), even with a custom renderer; it controls whether unexpected thrown or returned failures reach the hook, not their format. Both MVC and Minimal propagate unexpected failed Results with the flag off, and own-operation-token cancellation propagates.
 
 `UseCoreExExceptionHandler()` resolves the unkeyed `Http.WebApi`, not a keyed specialization. Replacing the unkeyed instance intentionally changes middleware error representation globally; adding a keyed instance does not. Authentication, model binding, automatic validation, middleware, and result execution can fail outside WebApi, so broader protocol-specific error policy belongs in the host. See the [package guide](/.github/docs/coreex/agents/CoreEx.AspNetCore.md) and [full keyed MVC/Minimal example](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.AspNetCore/README.md#specialized-json-representations).
+
+### Tracked Operations
+
+Add only when a `[PublishTracking]` endpoint is requested (see [controller guidance](/.github/instructions/coreex-api-controllers.instructions.md#tracked-asynchronous-publishing)). Relational outbox domains only; Cosmos operation tracking is not provided.
+
+```csharp
+builder.Services
+    .AddPostgresDatabase().AddPostgresUnitOfWork().AddPostgresOutboxPublisher()
+    .AddPostgresOperationStore();   // Same scoped database: operation creation and the outbox command commit together.
+
+builder.Services.AddCoreExOperation<MovementRequest>("inventory-adjust", o => o.WithPreferWait());   // Name must match the controller/subscriber; WithPreferWait honors a client 'Prefer: wait=N'.
+
+app.UseExecutionContext((http, ec) => ec.User = http.User.Identity is { IsAuthenticated: true, Name: { } name }
+    ? new AuthenticationUser { Type = AuthenticationType.AccountUser, Id = name, UserName = name }
+    : AuthenticationUser.Anonymous);   // Operations are owned by the caller: anonymous publish is 401, foreign/anonymous status is 404 (unless the operation type opts in via AllowAnonymous(true)).
+
+app.MapCoreExOperations();          // GET /operations/{id}, GET /operations/{id}/result, POST /operations/{id}/cancel.
+```
+
+- Add the operation table via `dotnet run -- script operations <schema> <table>` in the `*.Database` project (see [tooling](/.github/instructions/coreex-tooling.instructions.md)); review and check in the export rather than hand-authoring it.
+- Map caller identity from the host's real authentication scheme; do not fall back to a development or environment user for ownership. Use `AllowAnonymous(true)` on an operation type only when the host intentionally has no authentication (e.g. a demo); every anonymous caller then shares ownership and the operation id becomes a bearer capability.
+- The Subscribe host registers the same store and `DatabaseOperationSubscriberBehavior` on its existing command receiver — see [Subscribe host](#subscribe-host) and [subscriber guidance](/.github/instructions/coreex-event-subscribers.instructions.md#tracked-operations-relational).
 
 ---
 
@@ -381,9 +405,9 @@ builder.WithCoreExTelemetry()
 
 var app = builder.Build();
 app.UseCoreExExceptionHandler();
-app.UseExecutionContext();
 app.UseHttpsRedirection();
 // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+app.UseExecutionContext();
 app.UseAuthorization();
 app.MapControllers();
 app.UseOpenApi();
@@ -462,9 +486,9 @@ builder.WithCoreExTelemetry().WithCoreExSqlServerTelemetry().WithCoreExServiceBu
 
 var app = builder.Build();
 app.UseCoreExExceptionHandler();
-app.UseExecutionContext();
 app.UseHttpsRedirection();
 // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+app.UseExecutionContext();
 // app.UseAuthorization();    // TODO: register authorization services (builder.Services.AddAuthorization(...)) then uncomment.
 app.MapHealthChecks(new HealthCheckOptions { AreDetailedEndpointsEnabled = true } /*, detailedGroupConfigure: g => g.RequireAuthorization() */);
 app.MapHostedServices(/* groupConfigure: g => g.RequireAuthorization() */);

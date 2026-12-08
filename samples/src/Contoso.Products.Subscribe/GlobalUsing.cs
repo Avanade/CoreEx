@@ -1,10 +1,12 @@
 global using Contoso.Products.Application.Adapters.Embeddings;
 global using Contoso.Products.Application.Interfaces;
+global using Contoso.Products.Contracts;
 global using Contoso.Products.Infrastructure.Clients.Ollama;
 global using CoreEx;
 global using CoreEx.DependencyInjection;
 global using CoreEx.Events;
 global using CoreEx.Events.Subscribing;
+global using CoreEx.Events.Subscribing.Exceptions;
 global using CoreEx.Json;
 global using CoreEx.Results;
 global using CoreEx.Validation;

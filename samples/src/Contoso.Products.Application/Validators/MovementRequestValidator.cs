@@ -1,5 +1,6 @@
 namespace Contoso.Products.Application.Validators;
 
+[ScopedService]
 public class MovementRequestValidator : Validator<Contracts.MovementRequest>
 {
     private static readonly Validator<MovementRequestProduct> _productValidator = Validator.Create<MovementRequestProduct>()

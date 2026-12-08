@@ -22,7 +22,7 @@ Typed payload cleanup is available through `EventSubscriberBase.AutoCleanValue` 
 - 📥 **Structured subscriber dispatch**: `SubscribedManager` routes incoming events to `[Subscribe]`-decorated handlers, enforces inbox idempotency checks, and manages ambiguous- and not-subscribed outcomes.
 - 🛡️ **Configurable error handling**: `ErrorHandling` enum values (`CompleteAsSilent`, `Retry`, `DeadLetter`, `Catastrophic`, and more) are mapped per exception type via a fluent `ErrorHandler` configurator — no boilerplate try/catch in subscriber code.
 - 📊 **OpenTelemetry metrics**: `EventSubscriberMetrics` exposes a `messages.received` counter via `System.Diagnostics.Metrics`; `EventPublisherInvoker` and `SubscribedInvoker` wrap operations in activity spans.
-- 🧩 **`MessageType` discrimination**: Distinguishes `Event`, `Command`, and `ReplyTo` semantics for destination-name generation.
+- 🧩 **`MessageType` discrimination**: Distinguishes `Event`, `Command`, and `ReplyTo` semantics for destination-name generation. `EventData.CreateCommand(target, ...)` addresses another domain; `EventData.CreateSelfCommand(...)`/`CreateSelfCommandWith(...)` leave the domain unset so the command is self-addressed to the current host domain (`IHostSettings.DomainName`) when formatted and routed.
 
 ## Native publishing
 
@@ -95,6 +95,36 @@ Enable receive propagation on the owning `EventSubscriberBase` (including `Servi
 Enable ambient capture separately with `AddEventFormatter(formatter => formatter.CaptureBaggage = true)`. Explicit `EventData.TraceBaggage`, explicit `AddTracing(..., traceBaggage: ...)` arguments and baggage already present in a supplied CloudEvent remain intentional wire data, independent of ambient capture. Parsing an envelope retains bounded `EventData.TraceBaggage` even when activity import is disabled; the setting controls propagation, not removal of message metadata. Only opt in for trusted producers and approved baggage keys: baggage flows to downstream dependencies and can contain sensitive data.
 
 Outbox relay batch activities continue to link originating traces without importing any event's baggage, avoiding cross-event leakage. Formatter-configured trace attribute names are honored by envelope conversion; Service Bus transport mirroring and relay extraction still recognize standard trace names, so use the defaults for end-to-end transport/relay tracing.
+
+## Subscriber behaviors
+
+`EventSubscriberBase.Behaviors` is an ordered, per-subscriber pipeline of `ISubscriberBehavior` implementations wrapping subscriber processing on each delivery attempt that reaches it. Configure it in the owning subscriber's constructor (`Behaviors.Add(new MyBehavior())`, or `Behaviors.Add<MyBehavior>()` to resolve a scoped instance from the current `ExecutionContext.ServiceProvider`). Resolved instances are reused across in-process retries of the same delivery. It applies to direct subscribers, `ServiceBusSubscribedSubscriber` (after `SubscribedManager` matches, so `args.Subscriber` identifies the matched `SubscribedBase`) and native messages (`args.IsNative` is true and `args.Event` is null). Dispatched messages that match no subscriber never enter the pipeline.
+
+```csharp
+public sealed class DuplicateGuardBehavior(IMyStore store) : ISubscriberBehavior
+{
+    public async Task<Result> InvokeAsync(EventSubscriberArgs args, SubscriberBehaviorDelegate next, CancellationToken cancellationToken)
+    {
+        if (await store.ExistsAsync(args.Event?.Id, cancellationToken).ConfigureAwait(false))
+            return SubscriberBehaviorResult.Skip("Duplicate.");
+
+        return await next(cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task OnDispositionAsync(EventSubscriberArgs args, SubscriberDisposition disposition, CancellationToken cancellationToken)
+        => disposition.Settlement == SubscriberSettlement.Completed ? store.MarkAsync(args.Event?.Id, cancellationToken) : Task.CompletedTask;
+}
+```
+
+- **Ordering:** the first added behavior is outermost. `next` may be invoked at most once; the subscriber's result is already classified by its `ErrorHandler` when a behavior observes it.
+- **Short-circuit:** return `SubscriberBehaviorResult.Skip` (complete, default silent), `Retry` (allow in-process retry where configured), `Redeliver` (defer retry to the transport), or `DeadLetter` without calling `next`.
+- **Attempts:** `AttemptCount` starts at zero and increments before each in-process retry using the same per-delivery args, whether or not behaviors are configured and even when preprocessing fails. `ResultingException` and `ResultingErrorHandling` are cleared at the start of each attempt, so a successful retry does not expose a prior attempt's failure. Nested receives do not increment the count. Use fresh args for each broker delivery; the count is not the broker's delivery count.
+- **Failures:** a behavior exception, a second `next` call or an unresolvable `Add<T>()` registration is classified as `ErrorHandling.None` regardless of the subscriber's policies. When behaviors are configured, unclassified subscriber failures surface as `EventSubscriberUnhandledException`; without behaviors, failure classification is unchanged.
+- **Disposition:** the transport calls `NotifyDispositionAsync` once per delivery after settlement is actually applied — not per retry — invoking `OnDispositionAsync` in reverse order for behaviors that participated. `SubscriberDisposition` reports `Settlement` (`Completed`, `Abandoned`, `DeadLettered`, `NotSettled` or `SettlementFailed`), `AttemptedSettlement`, `Classification`, `Error`, `SettlementError`, `IsLockLost`, `IsCancelled` and `ReceiverPaused`. Callback failures are logged and never change settlement. Callbacks are best-effort: a process crash between settlement and notification skips them.
+
+Behaviors are not a durable tracking or exactly-once mechanism; store-backed deduplication or tracking must tolerate redelivery and its own store failures.
+
+Tracked relational commands use `DatabaseOperationSubscriberBehavior` to wrap the handler and any transaction-sensitive behaviors so it can own the outer transaction. Purely observational behaviors may wrap it outside; no preceding behavior may start the unit-of-work transaction or perform business writes that must be atomic with operation completion. The generic behavior pipeline does not detect tracked metadata or enforce registration or ordering; if the behavior is omitted or bypassed, a handler can commit business effects while the operation remains unfinished until its deadline or recovery. A tracked-only handler should call `args.EnsureTrackedOperation()` before business work. `args.SetOperationResultData(...)` and `args.SetOperationResultLocation(...)` capture the result and return `Result.Success`, so they can be returned as the handler's final statement; invalid use still throws, and the return does not mean the operation has completed. The relational behavior returns `EventSubscriberRedeliveryException` for retryable tracked outcomes, so Service Bus abandons the current message for broker redelivery instead of rerunning tracked work through `MessageResiliency`. Each broker delivery receives fresh arguments, behavior instances and handler/database scope. See [tracked relational subscribers](../CoreEx.Database/README.md#tracked-relational-subscribers).
 
 ## Key types
 

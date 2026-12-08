@@ -59,7 +59,8 @@ There are three distinct subscriber scenarios — determine which applies before
 - Dispatched handlers: `[ScopedService]` + one or more `[Subscribe("subject")]` attributes; typed uniform-payload subscribers need no dispatch attributes
 - Existing dispatch registration needs no `Program.cs` edit — `AddSubscribersUsing<T>()` discovers `[Subscribe]` handlers; uniform-payload subscribers use `.WithSubscriber<TSubscriber>()`
 - Subject format: `{solution}.{domain}.{entity}.{action}[.v{n}]` — include `.v{n}` only when the message carries a payload
-- `EventData.CreateCommand(...)` for commands; `EventData.CreateEvent(...)` / `new EventData().WithTitle(...)` for events
+- `EventData.CreateCommand(target, ...)` for commands to another domain, `EventData.CreateSelfCommand(...)`/`CreateSelfCommandWith(...)` for self-addressed commands (domain resolved from the host); `EventData.CreateEvent(...)` / `new EventData().WithTitle(...)` for events
+- **Tracked operation commands**: add `new DatabaseOperationSubscriberBehavior()` to the existing command subscriber with `Add{Provider}OperationStore()` on the same database. It must wrap transaction-sensitive handlers and behaviors; observational behaviors may wrap it outside. In tracked-only handlers, call `args.EnsureTrackedOperation()` before business work, then return `args.SetOperationResultData(...)` or `args.SetOperationResultLocation(...)` as the final statement when applicable. These methods return `Result.Success` when the result is captured, but invalid use still throws; see [tracked operations](/.github/instructions/coreex-event-subscribers.instructions.md#tracked-operations-relational). Never add a separate host or pipeline.
 - `ErrorHandler` for explicit completion/retry/dead-letter control — share the same static instance across related subscribers
 - Integration tests use `WithApiTester<Program>` (Subscribe host); simulate receipt via `ServiceBusSubscribedSubscriber.ReceiveAsync(sbm)` — see `coreex-test-subscribe` for the full test workflow
 
@@ -74,5 +75,6 @@ For full workflow and code examples see [`references/workflow.md`](references/wo
 - Illustrative examples (CoreEx sample — not present in your project):
   - [ReservationConfirmSubscriber](https://github.com/Avanade/CoreEx/blob/main/samples/src/Contoso.Products.Subscribe/Subscribers/ReservationConfirmSubscriber.cs) — command subscriber with `ErrorHandler`
   - [ReservationCancelSubscriber](https://github.com/Avanade/CoreEx/blob/main/samples/src/Contoso.Products.Subscribe/Subscribers/ReservationCancelSubscriber.cs) — command subscriber sharing an `ErrorHandler`
+  - [InventoryAdjustSubscriber](https://github.com/Avanade/CoreEx/blob/main/samples/src/Contoso.Products.Subscribe/Subscribers/InventoryAdjustSubscriber.cs) — tracked-operation command subscriber (`DatabaseOperationSubscriberBehavior`)
   - [ProductModifySubscriber](https://github.com/Avanade/CoreEx/blob/main/samples/src/Contoso.Shopping.Subscribe/Subscribers/ProductModifySubscriber.cs) — typed event-sync subscriber with `ValueValidator`
   - [ProductDeleteSubscriber](https://github.com/Avanade/CoreEx/blob/main/samples/src/Contoso.Shopping.Subscribe/Subscribers/ProductDeleteSubscriber.cs) — untyped event-sync subscriber (key-only delete)

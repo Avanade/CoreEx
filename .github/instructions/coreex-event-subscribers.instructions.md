@@ -147,6 +147,22 @@ Only the identified rejection receives this override; `null` retains the configu
 
 Share the same `ErrorHandler` instance across related subscribers (e.g., both Confirm and Cancel subscribers can reference the same static instance).
 
+## Subscriber Behaviors
+
+For cross-cutting per-delivery concerns (deduplication guards, auditing, settlement observation), add an `ISubscriberBehavior` to `Behaviors` in the owning subscriber's constructor (the `ServiceBusSubscribedSubscriber`/`ServiceBusSubscriberBase<TValue>` subclass), not inside individual `SubscribedBase` handlers. Use `Behaviors.Add<T>()` for scoped dependencies. Short-circuit with `SubscriberBehaviorResult.Skip`/`Retry`/`DeadLetter`; call `next` at most once. Use `OnDispositionAsync` only to observe the final settlement — it runs once per delivery and cannot change settlement. Do not rely on behaviors for exactly-once processing. See the [CoreEx.Events guide](/.github/docs/coreex/agents/CoreEx.Events.md) (docs-sync cache; source: [CoreEx.Events README](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Events/README.md#subscriber-behaviors)).
+
+### Tracked operations (relational)
+
+When a command is published as a tracked operation (`[PublishTracking]` on the API; see [API controllers](/.github/instructions/coreex-api-controllers.instructions.md#tracked-asynchronous-publishing)), process it in the **existing** command subscriber — never a separate host or receive pipeline:
+
+- Register the provider's operation store (`AddPostgresOperationStore()` / `AddSqlServerOperationStore()`) on the same scoped database as the unit of work and outbox, and add `new DatabaseOperationSubscriberBehavior()` to the existing receiving subscriber (e.g. in `WithKeyedSubscribedSubscriber("subscriber-commands", (_, s) => s.Behaviors.Add(new DatabaseOperationSubscriberBehavior()))`). It must wrap the handler and any transaction-sensitive behaviors; pure observational behaviors (logging, tracing, metrics) may wrap it outside. No preceding behavior may start the unit-of-work transaction or perform business writes that must be atomic with operation completion. The pipeline does not enforce the registration, ordering or shared database. Do not open an ambient or manual transaction around it.
+- For a tracked message the behavior claims the operation, runs the handler inside the outermost unit-of-work transaction and completes the operation in that transaction; untracked messages pass through unchanged. Only work on the shared database commits atomically with the completion.
+- The handler is an ordinary `SubscribedBase<TValue>`. A payload-carrying command matches its versioned title (`contoso.products.inventory.adjust.v1`).
+- At the start of a tracked-only handler, call `args.EnsureTrackedOperation()` before any business work. It dead-letters messages without tracking metadata and requests broker redelivery when tracking metadata is present but no active operation was established (for example, when the behavior is missing). `args.SetOperationResultData(value)` and `args.SetOperationResultLocation(uri)` capture the outcome and return `Result.Success`, so either can be returned as the handler's final statement; this only means the result was captured for the attempt, not that the operation completed. Invalid use still throws and is never returned as a failed `Result`. `args.SetOperationProgressAsync(...)` reports progress. These setters recheck that the operation is active and direct developers to the guard and behavior configuration.
+- Processing is at-least-once with a fenced idempotent completion, not exactly-once. Cosmos operation tracking is not provided.
+
+See the [CoreEx.Database guide](/.github/docs/coreex/agents/CoreEx.Database.md) and the [Products `InventoryAdjustSubscriber`](https://github.com/Avanade/CoreEx/blob/main/samples/src/Contoso.Products.Subscribe/Subscribers/InventoryAdjustSubscriber.cs).
+
 ## Accessing Event Data
 
 ```csharp
@@ -178,7 +194,7 @@ builder.Services
 
 builder.Services.AddDynamicServicesUsing(typeof(Program).Assembly, typeof(MyApp.Application.AssemblyMarker).Assembly, typeof(MyApp.Infrastructure.AssemblyMarker).Assembly);
 
-// 2. Caching — L1 memory cache + L2 Redis + FusionCache hybrid + idempotency provider
+// 2. Ordinary caching with FusionCache, plus separate Redis coordination and HTTP idempotency.
 builder.Services.AddMemoryCache();
 builder.AddRedisDistributedCache("redis");
 builder.Services.AddFusionCache()
@@ -276,8 +292,8 @@ var app = builder.Build();
 app.UseCoreExExceptionHandler();
 app.UseHttpsRedirection();
 // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
-app.UseAuthorization();
 app.UseExecutionContext();
+app.UseAuthorization();
 app.MapControllers();
 
 app.UseOpenApi();

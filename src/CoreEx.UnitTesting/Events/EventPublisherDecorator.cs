@@ -12,7 +12,7 @@ namespace CoreEx.UnitTesting.Events;
 /// <para>Where a <paramref name="logger"/> is provided, the full event payload for each event about to be published is logged at <see cref="LogLevel.Debug"/> prior to publishing; this is deliberately
 /// <b>not</b> available on the production <see cref="CoreEx.Events.Publishing.EventPublisherBase"/> as it could result in sensitive payload data being logged in a deployed environment. As this decorator
 /// only exists within the test pipeline, the same visibility here carries no such risk.</para></remarks>
-public class EventPublisherDecorator(string key, TestSharedState testSharedState, IEventPublisher innerEventPublisher, ILogger<EventPublisherDecorator>? logger = null) : IEventPublisher
+public class EventPublisherDecorator(string key, TestSharedState testSharedState, IEventPublisher innerEventPublisher, ILogger<EventPublisherDecorator>? logger = null) : IEventPublisher, CoreEx.Database.IDatabaseBound
 {
     private static readonly JsonSerializerOptions _debugJsonSerializerOptions = new() { WriteIndented = true };
 
@@ -26,6 +26,11 @@ public class EventPublisherDecorator(string key, TestSharedState testSharedState
     /// </summary>
     /// <remarks>This key is typically the same as used to register the underlying service itself.</remarks>
     public string Key { get; } = key.ThrowIfNullOrEmpty();
+
+    /// <inheritdoc/>
+    CoreEx.Database.IDatabase CoreEx.Database.IDatabaseBound.Database => _innerEventPublisher is CoreEx.Database.IDatabaseBound bound
+        ? bound.Database
+        : throw new InvalidOperationException("The decorated publisher does not expose a relational database binding.");
 
     /// <inheritdoc/>
     public bool HasBeenPublished => _innerEventPublisher.HasBeenPublished;

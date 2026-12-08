@@ -58,8 +58,13 @@ public class Program
             .AddEventFormatter()                        // Adds the EventFormatter to enable message formatting for publishing.
             .AddNamedDestinationProvider()                 // Adds the NamedDestinationProvider; events to the shared topic, commands to per-domain queues.
             .AddPostgresOutboxPublisher()               // Adds the PostgresOutboxPublisher/IEventPublisher.
+            .AddPostgresOperationStore()                // Adds the PostgresOperationStore/IOperationStore (tracked operations; same database/transaction as the outbox).
             .AddDbContext<ProductsDbContext>()          // Adds the standard EF DbContext.
             .AddEfDb<ProductsEfDb>();                   // Adds the CoreEx extended EF service.
+
+        // Add the tracked (asynchronous) operation type(s); the name must match the subscriber-side processing, and 'WithPreferWait' opts in to honoring a client 'Prefer: wait=N'.
+        // 'AllowAnonymous(true)' is enabled only because this sample has no authentication scheme; all anonymous callers share one owner, so the operation identifier becomes a bearer capability. Remove once authentication is configured.
+        builder.Services.AddCoreExOperationType<MovementRequest>(Controllers.MovementController.AdjustOperationName, o => o.WithPreferWait().AllowAnonymous(true));
 
         // Post-configure all health-checks; adds the standard tags.
         builder.Services.PostConfigureAllHealthChecks();
@@ -95,12 +100,24 @@ public class Program
 
         // Configure the pipeline/middleware (order is important).
         app.UseCoreExExceptionHandler();
-        app.UseExecutionContext();
         app.UseHttpsRedirection();
         // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+        app.UseExecutionContext((http, ec) =>
+        {
+            // Tracked operations are owned by the authenticated user; an anonymous caller can only publish/read operation types that explicitly 'AllowAnonymous(true)' (otherwise 401/404).
+            // TODO: register an authentication scheme (see UseAuthentication() above) so that the HttpContext.User is populated.
+            if (http.User.Identity?.IsAuthenticated == true && http.User.Identity.Name is { Length: > 0 } name)
+                ec.User = new AuthenticationUser { Type = AuthenticationType.AccountUser, Id = name, UserName = name };
+            else
+                ec.User = AuthenticationUser.Anonymous;
+
+            return Task.CompletedTask;
+        });
         app.UseAuthorization();
+
         app.UseIdempotencyKey();
         app.MapControllers();
+        app.MapCoreExOperations();   // Maps the tracked operation status, result and cancel endpoints (GET /operations/{id}, GET /operations/{id}/result, POST /operations/{id}/cancel); owner-scoped.
         app.MapCoreExGraphQLLite("/api/query" /* , configure: rb => rb.RequireAuthorization() */); // Additive GraphQL-lite bridge alongside the existing REST endpoints; unlike the REST
                                                                                                      // controllers above, this endpoint has no authorization applied by default - it can reach
                                                                                                      // the same underlying data, so uncomment 'configure' once an authentication scheme is

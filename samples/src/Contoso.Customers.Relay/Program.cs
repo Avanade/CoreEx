@@ -57,8 +57,8 @@ public class Program
 
         var app = builder.Build();
         app.UseCoreExExceptionHandler();
-        app.UseExecutionContext();
         app.UseHttpsRedirection();
+        app.UseExecutionContext();
         app.MapHealthChecks();
         app.MapHostedServices(/* groupConfigure: g => g.RequireAuthorization() */);
         app.Run();

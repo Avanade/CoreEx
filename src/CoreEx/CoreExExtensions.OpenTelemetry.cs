@@ -42,7 +42,7 @@ public static class CoreExExtensions
     /// <param name="builder">The <see cref="OpenTelemetryBuilder"/>.</param>
     /// <returns>The <paramref name="builder"/> to support fluent-style method-chaining.</returns>
     public static TracerProviderBuilder WithCoreExSources(this TracerProviderBuilder builder) => builder.ThrowIfNull()
-        .AddInvokerAsSource<CoreEx.Hosting.Work.WorkOrchestratorInvoker>()
+        .AddInvokerAsSource<CoreEx.Operations.OperationStoreInvoker>()
         .AddInvokerAsSource<CoreEx.Hosting.HostedServiceInvoker>()
         .AddInvokerAsSource<CoreEx.RefData.ReferenceDataOrchestratorInvoker>();
 

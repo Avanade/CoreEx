@@ -96,6 +96,42 @@ public static partial class Extensions
     }
 
     /// <summary>
+    /// Adds the <see cref="HttpNames.PreferHeaderName"/> <c>wait</c> preference (<see href="https://www.rfc-editor.org/rfc/rfc7240#section-4.3">RFC 7240</see>) requesting that the server wait up to the specified duration for a tracked operation to finish before responding.
+    /// </summary>
+    /// <param name="request">The <see cref="HttpRequestMessage"/>.</param>
+    /// <param name="wait">The requested wait; sent as whole seconds, rounded up.</param>
+    /// <returns>The <paramref name="request"/> to support fluent-style method-chaining.</returns>
+    /// <remarks>Any existing <c>wait</c> preference is replaced; other preferences are retained. The preference is advisory: the server may cap or ignore it and respond with <c>202 Accepted</c> and an <see cref="HttpNames.OperationLocationHeaderName"/> to poll. The applied wait is indicated by the <see cref="HttpNames.PreferenceAppliedHeaderName"/> response header.</remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The <paramref name="wait"/> is not greater than zero.</exception>
+    public static HttpRequestMessage WithPreferWait(this HttpRequestMessage request, TimeSpan wait)
+    {
+        request.ThrowIfNull();
+        if (wait <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(wait), wait, "The wait must be greater than zero.");
+
+        var seconds = (long)Math.Min(Math.Ceiling(wait.TotalSeconds), uint.MaxValue);
+        var preferences = request.Headers.TryGetValues(HttpNames.PreferHeaderName, out var values) ? values.Where(v => !IsWaitPreference(v)).ToArray() : [];
+        request.Headers.Remove(HttpNames.PreferHeaderName);
+        foreach (var preference in preferences)
+        {
+            request.Headers.TryAddWithoutValidation(HttpNames.PreferHeaderName, preference);
+        }
+
+        request.Headers.TryAddWithoutValidation(HttpNames.PreferHeaderName, $"wait={seconds.ToString(CultureInfo.InvariantCulture)}");
+        return request;
+    }
+
+    /// <summary>
+    /// Determines whether a single <see cref="HttpNames.PreferHeaderName"/> value is a <c>wait</c> preference.
+    /// </summary>
+    private static bool IsWaitPreference(string preference)
+    {
+        var value = preference.AsSpan().Trim();
+        var end = value.IndexOfAny("=; \t");
+        return (end < 0 ? value : value[..end]).Equals("wait", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Adds <see cref="PagingArgs"/> to the <see cref="HttpRequestMessage"/> <see cref="HttpRequestMessage.RequestUri"/> by adding to the <see cref="Uri.Query"/>.
     /// </summary>
     /// <param name="request">The <see cref="HttpRequestMessage"/>.</param>

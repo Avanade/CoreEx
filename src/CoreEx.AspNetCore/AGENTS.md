@@ -79,13 +79,14 @@ public Task<IActionResult> GetAllAsync() =>
 
 `UseExecutionContext()` captures/validates `X-Correlation-Id` before its configuration callback and echoes the final `ExecutionContext.CorrelationId` through `OnStarting`; null means no header. Malformed HTTP correlation returns safe 400 before endpoint work, without requiring WebApi usage. Idempotency defaults exclude correlation from fingerprints/cache; explicit header configuration is honored. The execution boundary overrides cached correlation during replay, including legacy entries. Place exception handling before execution so configuration failures receive standard error conversion; the registered response callback still echoes correlation on handled errors. Framework exception logs are outside the execution's correlation scope; exception rendering has no correlation-specific responsibilities. Earlier short-circuits are outside coverage. Browser callers need CORS request allowance and response-header exposure. See [HTTP correlation](./README.md#http-correlation).
 
-Order matters — follow this sequence in `Program.cs`:
+Order matters — follow this sequence in `Program.cs` (rationale: [execution context placement](./README.md#execution-context-placement)):
 
 ```csharp
-app.UseCoreExExceptionHandler();   // translates IExtendedException → ProblemDetails
+app.UseCoreExExceptionHandler();   // translates IExtendedException → ProblemDetails, including callback failures
 app.UseHttpsRedirection();
+app.UseAuthentication();           // populates HttpContext.User (comment out until a scheme is registered)
+app.UseExecutionContext();         // AFTER authentication (callback can map the user), BEFORE authorization (401/403 keep correlation)
 app.UseAuthorization();
-app.UseExecutionContext();         // scopes ExecutionContext per request
 app.UseIdempotencyKey();           // must come AFTER UseExecutionContext
 app.MapControllers();
 app.MapHealthChecks();
@@ -100,7 +101,7 @@ builder.Services
     .AddHttpWebApi();     // registers Http.WebApi for Minimal API
 ```
 
-HTTP idempotency is registered separately from storage: use `AddIdempotencyProvider()` with `AddRedisCoordination()` for multi-instance hosts, or `AddInMemoryCoordination()` only for a deliberately single-instance host. See the [idempotency guide](./Idempotency/README.md) and [CoreEx.Redis guide](../CoreEx.Redis/README.md).
+HTTP idempotency is registered separately from storage: use `AddIdempotencyProvider()` with `AddRedisCoordination()` for multi-instance hosts, or `AddInMemoryCoordination()` only for a deliberately single-instance host. It uses a caller-scoped key that the store qualifies by host domain and ambient `ExecutionContext.TenantId`; establish a trusted tenant before the idempotency boundary when requests are tenant-scoped. See the [idempotency guide](./Idempotency/README.md) and [CoreEx.Redis guide](../CoreEx.Redis/README.md).
 
 ## Specialized JSON and Error Representations
 
@@ -119,6 +120,7 @@ For a different error representation, subclass `Mvc.WebApi` or `Http.WebApi` and
 - Do not inject `IUnitOfWork` into controllers — it belongs in the application service.
 - Do not put business logic in controllers — delegate immediately to the application service.
 - Do not call `UseIdempotencyKey()` before `UseExecutionContext()`.
+- Do not place `UseExecutionContext()` before `UseAuthentication()` (the callback cannot see the authenticated user) or after `UseAuthorization()` (401/403 responses lose correlation).
 - Do not assume detailed health-check endpoints (`/health/*/detailed`) are enabled — `HealthCheckOptions.AreDetailedEndpointsEnabled` defaults to `false` (secure by default); pass `new HealthCheckOptions { AreDetailedEndpointsEnabled = true }` to `MapHealthChecks(...)` to opt in, and secure it via `detailedGroupConfigure` once an auth scheme is registered.
 
 ## Further Reading

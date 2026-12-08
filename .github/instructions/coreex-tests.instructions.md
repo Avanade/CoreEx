@@ -872,7 +872,7 @@ Add as many `[Test]` methods as needed for meaningful coverage — confirm both 
 
 ## Subscribe Host Tests
 
-Subscribe test classes extend `WithApiTester<Program>` over the subscriber host. The `[OneTimeSetUp]` migrates/seeds the domain DB and clears FusionCache, just like an API test. Subscribe hosts **do** have FusionCache — they are full application-layer consumers that need caching for reference data and idempotency.
+Subscribe test classes extend `WithApiTester<Program>` over the subscriber host. The `[OneTimeSetUp]` migrates/seeds the domain DB and clears FusionCache, just like an API test. Subscribe hosts **do** have FusionCache for reference data and ordinary caching; idempotency uses separate coordination storage.
 
 ```csharp
 public class ProductModifySubscriberTests : WithApiTester<YourDomain.Subscribe.Program>
@@ -887,6 +887,8 @@ public class ProductModifySubscriberTests : WithApiTester<YourDomain.Subscribe.P
     }
 }
 ```
+
+**Tracked operation commands** (`DatabaseOperationSubscriberBehavior`): arrange the operation through `IOperationStore.CreateAsync(name, key, initiatedBy)` in the test scope, copy its `OperationId`/`OperationName` onto the `EventData`, and receive via the keyed command subscriber. Assert the stored operation status (`Succeeded` plus result data), the business rows and the outbox events together; also test that an untracked message to a tracked-only handler is rejected without persisting anything. Use `args.EnsureTrackedOperation()` before business work in tracked-only handlers; test that missing metadata dead-letters and metadata without an active operation requests redelivery. On the API side, the `[PublishTracking]` endpoint is asserted with `AssertAccepted()`, the `Operation-Location` header, the outboxed command's `operationid`/`operationname` attributes, and owner-scoped status reads; when the host has no authentication scheme, a test-assembly `[assembly: OneOffTestSetUp(...)]` can set `TestSetUp.Default.OnBeforeHttpRequestMessageSendAsync` to send the UnitTestEx user (`WithUser(...)`, otherwise `DefaultUserName`) as a header, and register (via a `TesterExtensionsConfig`) a test-only `IStartupFilter` that turns it into `HttpContext.User`. Use the one-off set-up because testers clone `TestSetUp.Default` when created; `OnBeforeHttpRequestSendAsync` does not apply to `Test.Http()` requests. See the [Products tracked tests (CoreEx sample — illustrative)](https://github.com/Avanade/CoreEx/blob/main/samples/tests/Contoso.Products.Test.Subscribe/SubscriberTests.InventoryAdjust.cs).
 
 ---
 

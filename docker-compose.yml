@@ -73,9 +73,11 @@ services:
   # The health probe defaults to 8080 which clashes with dts-emulator, so it is moved to 8083 (/ready).
   # Host networking is used because rootless Podman on Windows (WSL) does not forward the TLS gateway port
   # correctly via published ports (the TLS handshake is aborted); it also works as-is with Docker on Linux (CI).
+  # This multi-architecture build fixes duplicate creates returning 500 instead of 409 (Azure/azure-cosmos-db-emulator-docker#391).
+  # Keep package updates disabled to avoid incompatible Postgres upgrades (Azure/azure-cosmos-db-emulator-docker#390).
   cosmos-emulator:
-    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest
-    command: ["--protocol", "https", "--health-port", "8083"]
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator@sha256:c274ac17c19a5f74dbadbc99f259bc49a8640a03f6789f54d7f76cbfc33ff6b6
+    command: ["--protocol", "https", "--health-port", "8083", "--enable-package-update", "false"]
     network_mode: host
 
 volumes:

@@ -64,6 +64,22 @@ and is not a substitute for SQL Server `Snapshot`.
 Read-only callbacks need not enqueue events. At the root boundary, a configured outbox publishes any queued
 events before commit; nested calls leave publication to their parent.
 
+## Tracked relational subscribers
+
+Register the relational operation store, `IDatabaseUnitOfWork` and transactional outbox with the same scoped database instance. Add `DatabaseOperationSubscriberBehavior` from `CoreEx.Database.Operations` to the existing subscriber's `Behaviors` so it wraps the handler and any transaction-sensitive behaviors and owns the outer transaction. Purely observational behaviors may wrap it outside; no preceding behavior may start the unit-of-work transaction or perform business writes that must be atomic with operation completion. The generic subscriber pipeline does not enforce registration or ordering; if the behavior is omitted or bypassed, the handler may commit business effects without completing the operation, which remains unfinished until its deadline or recovery. For example, after configuring the receiver and `SubscribedManager`:
+
+```csharp
+builder.Services.AzureServiceBusReceiving()
+    .WithReceiver(_ => ServiceBusReceiverOptions.CreateForQueue("orders-domain"))
+    .WithSubscribedSubscriber((_, subscriber) => subscriber.Behaviors.Add(new DatabaseOperationSubscriberBehavior()))
+    .WithHostedService()
+    .Build();
+```
+
+The behavior checks the stored operation ID, name, domain and tenant, claims independently, and owns the outermost business transaction. Success requires conditional fenced completion before the same unit of work flushes its outbox and commits. Failure, cancellation or a lost fence rolls back that transaction; retry/failure status is recorded independently afterward. Retryable tracked outcomes request broker redelivery rather than an in-process retry, ensuring the next attempt starts with a fresh delivery and scope. Custom store or outbox decorators must forward `IDatabaseBound.Database` to the actual database; a matching connection string is not sufficient. Once invoked, the behavior does not fall back to untracked execution when state is unavailable or missing.
+
+At the start of a tracked-only handler, call `args.EnsureTrackedOperation()` before business work. It dead-letters messages without tracking metadata and requests broker redelivery when tracking metadata exists but no active operation was established. Inside a tracked handler, `args.SetOperationProgressAsync(...)` records user-safe progress independently; `args.SetOperationResultLocation(...)` supplies an application-owned link, or `args.SetOperationResultData<T>(...)` supplies a bounded JSON result for `/result`. Set at most one result form; it is persisted only with successful fenced completion. The result setters return `Result.Success` when the value is captured, so they can be returned as the handler's final statement; this does not mean the operation has completed. Invalid use is thrown, never returned as a failed `Result`. Result/progress setters recheck for an active operation and direct developers to the guard and behavior registration. The guarantee excludes independent connections, preprocessing and other behavior writes, external effects and previous commits; a handler's work must actually enlist in the verified unit of work. Existing routing selects the handler, so trust the producer and do not infer handler CLR type from the operation name. See [the relational design and proof](../../docs/design/async-operations-design.md#1310-relational-subscriber-integration-and-proof).
+
 ## SQL statement source
 
 Prefer the EF Core / `EfDb` model APIs for ordinary CRUD and LINQ queries. When application code needs custom

@@ -207,6 +207,9 @@
   <Folder Name="/tests/aspire/">
     <Project Path="tests/aspire/CoreEx.Azure.Functions.Test.AppHost/CoreEx.Azure.Functions.Test.AppHost.csproj" />
     <Project Path="tests/aspire/CoreEx.Azure.Functions.Test.Aspire/CoreEx.Azure.Functions.Test.Aspire.csproj" />
+    <Project Path="tests/aspire/CoreEx.Operations.Test.AppHost/CoreEx.Operations.Test.AppHost.csproj" />
+    <Project Path="tests/aspire/CoreEx.Operations.Test.Aspire/CoreEx.Operations.Test.Aspire.csproj" />
+    <Project Path="tests/aspire/CoreEx.Operations.Test.Host/CoreEx.Operations.Test.Host.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <File Path="tools/clean-build-outputs.ps1" />

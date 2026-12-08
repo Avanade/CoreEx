@@ -3,7 +3,7 @@ namespace CoreEx.Database;
 /// <summary>
 /// Enables database (relational) access.
 /// </summary>
-public interface IDatabase
+public interface IDatabase : ITransactionState
 {
     /// <summary>
     /// Gets the <see cref="ILogger"/>.
@@ -66,7 +66,7 @@ public interface IDatabase
     /// Indicates whether a transaction is currently in progress.
     /// </summary>
     /// <remarks>See <see cref="CurrentTransaction"/>.</remarks>
-    bool IsInTransaction { get; }
+    new bool IsInTransaction { get; }
 
     /// <summary>
     /// Uses (overrides/resets) the <see cref="IDatabase.CurrentTransaction"/>.
@@ -121,6 +121,14 @@ public interface IDatabase
     /// </summary>
     /// <returns>The <see cref="DbParameter"/>.</returns>
     DbParameter CreateParameter();
+
+    /// <summary>
+    /// Quotes (delimits) the <paramref name="identifier"/>, such as a schema, table or column name, for safe inclusion in SQL text.
+    /// </summary>
+    /// <param name="identifier">The unquoted identifier.</param>
+    /// <returns>The quoted identifier.</returns>
+    /// <remarks>Defaults to the ANSI SQL double-quote delimiter, escaping any embedded double quote by doubling it. Providers with a different delimiter override.</remarks>
+    string QuoteIdentifier(string identifier) => $"\"{identifier.ThrowIfNullOrEmpty().Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
 
     /// <summary>
     /// Gets the next (monotonic counter) save-point name used for nested transactions.

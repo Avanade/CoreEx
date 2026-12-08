@@ -35,7 +35,7 @@ To consolidate, register the Relay's and/or Subscribe's `Program.cs` wiring dire
 
 ### Workflow correlation at host boundaries
 
-The existing `UseExecutionContext()` and `UseCoreExExecutionContext()` boundaries capture optional `X-Correlation-Id`, return the final context value and open structured worker/request logging scopes. CoreEx named/typed clients propagate it; newly created events snapshot it; Service Bus consumers restore authoritative message correlation during processing. Null stays absent, malformed HTTP headers return 400, and malformed received message correlation warns/clears without rejecting the payload. Sample API/Relay/Subscribe hosts enable console formatter and OpenTelemetry logging scopes by default, with exception handling before the execution boundary so configuration failures receive standard error conversion. The execution boundary precedes HTTPS redirection and authorization for early-exit coverage, and its registered response callback echoes correlation on handled errors. Framework exception logs are outside the execution's correlation scope. Browser CORS header allowance/exposure remains an explicit application decision. Idempotency defaults omit correlation from fingerprints/cache, explicit header lists are honored, and the execution boundary applies current correlation on replay. See [shared correlation semantics](../../src/CoreEx/README.md#workflow-correlation) and [HTTP coverage](../../src/CoreEx.AspNetCore/README.md#http-correlation).
+The existing `UseExecutionContext()` and `UseCoreExExecutionContext()` boundaries capture optional `X-Correlation-Id`, return the final context value and open structured worker/request logging scopes. CoreEx named/typed clients propagate it; newly created events snapshot it; Service Bus consumers restore authoritative message correlation during processing. Null stays absent, malformed HTTP headers return 400, and malformed received message correlation warns/clears without rejecting the payload. Sample API/Relay/Subscribe hosts enable console formatter and OpenTelemetry logging scopes by default, with exception handling before the execution boundary so configuration failures receive standard error conversion. The execution boundary sits after authentication (so the user can be mapped) and before authorization (so 401/403 responses keep correlation), and its registered response callback echoes correlation on handled errors. Framework exception logs are outside the execution's correlation scope. Browser CORS header allowance/exposure remains an explicit application decision. Idempotency defaults omit correlation from fingerprints/cache, explicit header lists are honored, and the execution boundary applies current correlation on replay. See [shared correlation semantics](../../src/CoreEx/README.md#workflow-correlation) and [HTTP coverage](../../src/CoreEx.AspNetCore/README.md#http-correlation).
 
 The API host exposes the domain's capabilities as HTTP endpoints. Controllers delegate immediately to Application-layer services via the CoreEx `WebApi` helper — they contain no business logic.
 
@@ -82,6 +82,34 @@ The HTTP integration is registered with `AddIdempotencyProvider()` and an explic
 > **Read vs write split**: Products separates read and write operations into distinct controllers (`ProductController` / `ProductReadController`, `MovementController` / `MovementReadController`). This keeps each controller focused and mirrors the CQRS-style split at the service level. There is no framework requirement to do this — it is a developer organizational choice.
 
 > **See also**: [`WebApi`](../../src/CoreEx.AspNetCore/WebApis/WebApi.cs) · [`[IdempotencyKey]`](../../src/CoreEx.AspNetCore/Http/IdempotencyKeyAttribute.cs) · [Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis)
+
+### Tracked asynchronous commands (operations)
+
+Products demonstrates the asynchronous request-reply pattern alongside its synchronous `POST /api/inventory/adjust`: `POST /api/inventory/adjust/async` validates the request, then creates an operation and writes its self-addressed `inventory.adjust` command to the outbox in one PostgreSQL transaction, and returns `202 Accepted` with an `OperationStatus` body and an `Operation-Location` header. The Subscribe host performs the adjustment and completes the operation; the caller polls the owner-scoped operations resource (or opts in to a bounded `Prefer: wait=N`).
+
+```csharp
+// MovementController (API host).
+[HttpPost("adjust/async")]
+[Accepts<MovementRequest>]
+[PublishTracking]                                   // Tracked: 202 + OperationStatus + Operation-Location (and OpenAPI metadata).
+[IdempotencyKey]
+public Task<IActionResult> AdjustTrackedAsync([FromServices] MovementRequestValidator validator, CancellationToken cancellationToken = default) => _webApi.PublishAsync(Request, WebApiPublishOptions.Create<MovementRequest>()
+    .WithValidator(validator)                              // [ScopedService] validator injected into this action only; the controller takes no repository dependency.
+    .WithOperationKey((_, v) => v.Id)                    // Implicit CompositeKey; resubmitting the same request id reconciles to the existing operation.
+    .WithEvent(e => e.WithEntity("inventory").WithAction("adjust")), cancellationToken);   // Transforms the default self-addressed command (request as value; Key from Id).
+
+// Program.cs (API host).
+builder.Services.AddPostgresUnitOfWork().AddPostgresOutboxPublisher().AddPostgresOperationStore();   // Same scoped database: operation + outbox commit together.
+builder.Services.AddCoreExOperationType<MovementRequest>(MovementController.AdjustOperationName, o => o.WithPreferWait().AllowAnonymous(true));   // AllowAnonymous only because the sample has no authentication.
+app.UseExecutionContext((http, ec) => ec.User = http.User.Identity is { IsAuthenticated: true, Name: { } name }
+    ? new AuthenticationUser { Type = AuthenticationType.AccountUser, Id = name, UserName = name }
+    : AuthenticationUser.Anonymous);                 // Operations are owned by the caller; anonymous callers share one owner because of AllowAnonymous(true) (otherwise 401 publish / 404 status).
+app.MapCoreExOperations();                           // GET /operations/{id}, GET /operations/{id}/result, POST /operations/{id}/cancel.
+```
+
+The operation table is added by a normal migration exported with `dotnet run -- script operations` from the Database project (`20261204-221154-create-products-operation-table.pgsql`). The sample registers no authentication scheme, so it opts the operation type in to anonymous ownership: every anonymous caller shares one owner and the random operation id acts as a bearer capability. A real host must authenticate callers so `HttpContext.User` is populated, and should remove `AllowAnonymous(true)`. Clients use `HttpRequestBuilder.WithPreferWait(TimeSpan)` (or `HttpRequestMessage.WithPreferWait`) to send `Prefer: wait=N`; a response without `Preference-Applied` means the server did not wait. Use `.OnResponse(r => location = r.GetOperationLocation())` to capture the `Operation-Location` while keeping an auto-disposing terminal.
+
+This is at-least-once processing with a fenced, idempotent completion — not exactly-once. Status-endpoint long polling and Cosmos-backed operation tracking are not provided. See [CoreEx.AspNetCore](../../src/CoreEx.AspNetCore/README.md#asynchronous-publishing-and-operation-resources) and [CoreEx.Database](../../src/CoreEx.Database/README.md) for the full semantics.
 
 ### GraphQL-lite query bridge
 
@@ -143,7 +171,7 @@ way as any other CoreEx invoker.
 5. `PostConfigureAllHealthChecks()` — adds standard health-check tags.
 6. OpenAPI — NSwag document with `AddCoreExConfiguration()`.
 7. OpenTelemetry — `WithCoreExTelemetry()`, provider-specific extensions (e.g. `WithCoreExPostgresTelemetry()`), and `WithCoreExGraphQLTelemetry()` where the GraphQL-lite bridge is mapped.
-8. Middleware pipeline — `UseCoreExExceptionHandler()` → `UseExecutionContext()` → HTTPS redirection/authorization → `UseIdempotencyKey()` → `MapControllers()` → health checks. Console formatter and OpenTelemetry logging scopes are enabled by default.
+8. Middleware pipeline — `UseCoreExExceptionHandler()` → HTTPS redirection → authentication → `UseExecutionContext()` → authorization → `UseIdempotencyKey()` → `MapControllers()` → health checks. Console formatter and OpenTelemetry logging scopes are enabled by default.
 
 ```csharp
 // samples/src/Contoso.Products.Api/Program.cs  (abridged)
@@ -158,7 +186,10 @@ builder.Services.AddDynamicServicesUsing<ReferenceDataService, ReferenceDataRepo
 // ...database, caching, outbox...
 
 app.UseCoreExExceptionHandler();
-app.UseExecutionContext();
+app.UseHttpsRedirection();
+// app.UseAuthentication();
+app.UseExecutionContext(/* map the authenticated user; see Tracked operations */);
+app.UseAuthorization();
 app.UseIdempotencyKey();
 app.MapControllers();
 app.MapHealthChecks();
@@ -330,6 +361,28 @@ app.MapHostedServices();  // Exposes pause/resume management endpoints.
 A single host can consume both a topic subscription and a command queue; each receiver, subscriber and hosted service needs its own service key (the optional `serviceKey` on `WithReceiver`/`WithSessionReceiver`). Publishing hosts register `AddNamedDestinationProvider()` so events go to the shared topic and commands to `{topic}-{domain}` queues; relay hosts need no provider as the destination is persisted in the outbox.
 
 `AddSubscribersUsing<T>()` scans the assembly containing `T` and auto-registers every class decorated with `[Subscribe]`, so adding a new subscriber requires only creating the class — no `Program.cs` edits are needed.
+
+**Tracked commands.** The command receiver adds `DatabaseOperationSubscriberBehavior` so it wraps the handler and any transaction-sensitive behaviors; purely observational behaviors may wrap it outside. The host registers `AddPostgresOperationStore()` on the same scoped `PostgresDatabase` as the unit of work and outbox. For a tracked command the behavior claims the operation, runs the handler inside the outermost unit-of-work transaction, and completes the operation in that transaction. The business changes, the handler's outbox events and the result data therefore commit or roll back together; untracked messages pass through unchanged. The pipeline does not enforce the registration, its ordering or the shared database. A tracked-only handler should call `args.EnsureTrackedOperation()` before business work.
+
+```csharp
+// Program.cs (Subscribe host) — the existing command receiver; no separate host or pipeline.
+.WithKeyedSubscribedSubscriber("subscriber-commands", (_, s) => s.Behaviors.Add(new DatabaseOperationSubscriberBehavior()))
+
+// InventoryAdjustSubscriber — an ordinary SubscribedBase<T>; the versioned title matches the payload-carrying command.
+[ScopedService, Subscribe("contoso.products.inventory.adjust.v1")]
+public class InventoryAdjustSubscriber(IMovementService service) : SubscribedBase<MovementRequest>
+{
+    protected async override Task<Result> OnReceiveAsync(MovementRequest value, EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default)
+    {
+        args.EnsureTrackedOperation();                  // Tracked-only: reject before any work rather than commit and then fail.
+
+        var movements = await _service.AdjustAsync(value, cancellationToken).ConfigureAwait(false);
+        return args.SetOperationResultData(movements);  // Returned by GET /operations/{id}/result once succeeded.
+    }
+}
+```
+
+`SetOperationResultData`, `SetOperationResultLocation` and `SetOperationProgressAsync` throw when no tracked operation is active, so a handler that also accepts untracked messages must not call them for those messages. The two result setters return `Result.Success` so they can be the handler's final `return`; that means the result was captured for this attempt, not that the operation completed, and invalid use is thrown rather than returned as a failure. Work on other connections or external systems is not made atomic by the behavior.
 
 > **See also**: [`SubscribedBase`](../../src/CoreEx.Events/Subscribing/SubscribedBase.cs) · [`SubscribedBase<T>`](../../src/CoreEx.Events/Subscribing/SubscribedBase.cs) · [`ErrorHandler`](../../src/CoreEx.Events/Subscribing/ErrorHandler.cs) · [`AddSubscribedManager`](../../src/CoreEx.Azure.Messaging.ServiceBus) · [Competing Consumers pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers)
 

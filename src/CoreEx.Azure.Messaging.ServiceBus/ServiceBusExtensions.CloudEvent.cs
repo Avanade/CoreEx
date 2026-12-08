@@ -61,7 +61,7 @@ public static partial class ServiceBusExtensions
     /// <param name="contentMode">The <see cref="ContentMode"/> to use for standard CloudEvents; defaults to <see cref="ContentMode.Structured"/>. Ignored for native messages, whose payload is sent directly.</param>
     /// <param name="includeAttributes">Indicates whether to include all <see cref="CloudEvent.GetPopulatedAttributes"/> as <see cref="ServiceBusMessage.ApplicationProperties"/>; defaults to <see langword="true"/>.</param>
     /// <returns>The <see cref="ServiceBusMessage"/>.</returns>
-    /// <remarks>The <see cref="ServiceBusMessage.Subject"/> is set to the <see cref="CloudEvent.Type"/>.</remarks>
+    /// <remarks>The <see cref="ServiceBusMessage.Subject"/> is set to the <see cref="CloudEvent.Type"/>. <see cref="ContentMode.Binary"/> messages always include all attributes because they form the envelope; <paramref name="includeAttributes"/> applies to <see cref="ContentMode.Structured"/> messages only.</remarks>
     public static ServiceBusMessage ToServiceBusMessage(this CloudEvent cloudEvent, ContentMode contentMode = ContentMode.Structured, bool includeAttributes = true)
         => ToServiceBusMessage(cloudEvent, contentMode, includeAttributes, null);
 
@@ -73,7 +73,7 @@ public static partial class ServiceBusExtensions
     /// <param name="includeAttributes">Indicates whether to include all <see cref="CloudEvent.GetPopulatedAttributes"/> as <see cref="ServiceBusMessage.ApplicationProperties"/>.</param>
     /// <param name="formatter">The optional formatter used to map native CloudEvent metadata to <see cref="EventData"/>.</param>
     /// <returns>The <see cref="ServiceBusMessage"/>.</returns>
-    /// <remarks>The <see cref="ServiceBusMessage.Subject"/> is set to the <see cref="CloudEvent.Type"/>.</remarks>
+    /// <remarks>The <see cref="ServiceBusMessage.Subject"/> is set to the <see cref="CloudEvent.Type"/>. <see cref="ContentMode.Binary"/> messages always include all attributes because they form the envelope; <paramref name="includeAttributes"/> applies to <see cref="ContentMode.Structured"/> messages only.</remarks>
     public static ServiceBusMessage ToServiceBusMessage(this CloudEvent cloudEvent, ContentMode contentMode, bool includeAttributes, IEventFormatter? formatter)
     {
         cloudEvent.ThrowIfNull().Validate();
@@ -144,7 +144,9 @@ public static partial class ServiceBusExtensions
         if (cloudEventCorrelationId is not null)
             msg.ApplicationProperties.TryAdd(CloudEventPrefix + "correlationid", cloudEventCorrelationId);
 
-        // Single pass: the bulk ce_-prefixed attributes are gated by includeAttributes, but trace context is always propagated regardless.
+        // Binary-mode attributes are the envelope, so they are always included; otherwise they are structured-body duplicates gated by includeAttributes.
+        includeAttributes |= contentMode == ContentMode.Binary;
+
         foreach (var attr in cloudEvent.GetPopulatedAttributes())
         {
             if (includeAttributes)

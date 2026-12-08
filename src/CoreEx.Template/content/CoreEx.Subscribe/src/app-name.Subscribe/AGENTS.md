@@ -26,7 +26,7 @@ Read `.github/docs/coreex/hosts-layer.md` for the full host-layer guide.
 
 ## Workflow Correlation
 
-`UseCoreExExceptionHandler()` runs before `UseExecutionContext()` so configuration failures receive standard error conversion. Execution precedes HTTPS redirection and authorization for optional HTTP `X-Correlation-Id` capture and response echo, including handled errors. Framework exception logs are outside the execution's correlation scope. Console formatter scopes are enabled in `appsettings.json`, and OpenTelemetry logging is configured to include scopes. Service Bus processing imports authoritative message correlation inside its receive boundary; absence clears correlation, and invalid legacy metadata warns/clears without rejecting otherwise processable messages. Newly created events snapshot the processing context. Do not use correlation for authentication, session routing or metric labels.
+`UseCoreExExceptionHandler()` runs before `UseExecutionContext()` so configuration failures receive standard error conversion. Execution sits after authentication (so the callback can map the user) and before authorization for optional HTTP `X-Correlation-Id` capture and response echo, including handled errors. Framework exception logs are outside the execution's correlation scope. Console formatter scopes are enabled in `appsettings.json`, and OpenTelemetry logging is configured to include scopes. Service Bus processing imports authoritative message correlation inside its receive boundary; absence clears correlation, and invalid legacy metadata warns/clears without rejecting otherwise processable messages. Newly created events snapshot the processing context. Do not use correlation for authentication, session routing or metric labels.
 
 ---
 
@@ -69,7 +69,7 @@ When this host publishes to multiple session-enabled destinations, set any desti
 
 ## Caching
 
-The subscriber wires FusionCache with both in-memory (L1) and Redis distributed (L2) backing for ordinary cache and reference-data use. Redis coordination is separate: `AddRedisCoordination()` stores synchronization and idempotency state across instances, while `AddIdempotencyProvider()` supplies the HTTP integration. Preserve the configured `ICacheKeyProvider` for domain/tenant scope.
+The subscriber wires FusionCache with both in-memory (L1) and Redis distributed (L2) backing for ordinary cache and reference-data use. Redis coordination is separate: `AddRedisCoordination()` stores synchronization and idempotency state across instances using name-and-key identities qualified by host domain and ambient tenant, while `AddIdempotencyProvider()` supplies the HTTP integration. Preserve the configured `ICacheKeyProvider` for ordinary caching.
 
 ---
 
