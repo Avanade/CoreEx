@@ -1,8 +1,3 @@
-using CoreEx.Database;
-using CoreEx.Database.SqlServer;
-using DbEx.Migration;
-using DbEx.SqlServer.Console;
-
 namespace Contoso.Shopping.Database;
 
 /// <summary>
@@ -26,7 +21,7 @@ public class Program
     /// <returns>The <see cref="MigrationArgs"/>.</returns>
     public static MigrationArgs ConfigureMigrationArgs(MigrationArgs args)
     {
-        args.AddAssembly<SqlStatement>().AddAssembly<SqlServerDatabase>().AddAssembly<Program>()
+        args.AddCoreExAssemblies<Program>()
             .IncludeExtendedSchemaScripts()
             .DataParserArgs
                 .RefDataColumnDefault("SortOrder", _ => 0)

@@ -3,7 +3,7 @@ namespace CoreEx.Database.SqlServer.Operations;
 /// <summary>
 /// Provides the <see href="https://learn.microsoft.com/en-us/sql/sql-server/">SQL Server</see> <see cref="IOperationStore"/> backed by a single operations table.
 /// </summary>
-/// <remarks>The schema defaults to the <see cref="IHostSettings.DomainName"/> (consistent with the outbox convention) and the table to <see cref="DefaultTableName"/>; provision the table using the exported <c>ScriptOperations_sql</c> migration.
+/// <remarks>The schema defaults to the <see cref="IHostSettings.DomainName"/> (consistent with the outbox convention) and the table to <see cref="DefaultTableName"/>; provision it using <c>operations: true</c> in the CoreEx.CodeGen <c>dbex.yaml</c> configuration.
 /// <para>The independent claim scope uses a clone of the ambient <see cref="SqlConnection"/> (preserving its connection string and credentials) unless an <see cref="DatabaseOperationStoreBase{TDatabase}.OperationDatabaseFactory"/> is specified.</para></remarks>
 /// <param name="database">The ambient <see cref="SqlServerDatabase"/>.</param>
 /// <param name="logger">The <see cref="ILogger{TCategoryName}"/>; required so that every expired operation is reported.</param>

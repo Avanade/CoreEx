@@ -7,10 +7,10 @@ The `Property` object supports a number of properties that control the generated
 
 Category | Description
 -|-
-[`Primary`](#Primary) | Source field and generated property identity.
-[`Csv`](#Csv) | CSV selector and conversion.
-[`Mapping`](#Mapping) | Typed value conversion.
-[`Validation`](#Validation) | Pure typed validation.
+[`Primary`](#primary) | Source field and generated property identity.
+[`Csv`](#csv) | CSV selector and conversion.
+[`Mapping`](#mapping) | Typed value conversion.
+[`Validation`](#validation) | Pure typed validation.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

@@ -7,8 +7,8 @@ The `Csv` object supports a number of properties that control the generated code
 
 Category | Description
 -|-
-[`Dialect`](#Dialect) | CSV dialect and explicit encoding.
-[`Routing`](#Routing) | CSV routing and hierarchy.
+[`Dialect`](#dialect) | CSV dialect and explicit encoding.
+[`Routing`](#routing) | CSV routing and hierarchy.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

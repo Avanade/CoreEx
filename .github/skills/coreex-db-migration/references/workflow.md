@@ -372,22 +372,14 @@ This runs: Create → Migrate → CodeGen → Schema → Data.
 
 ## Outbox provisioning
 
-Provision the transactional outbox table(s) when the domain publishes events via the outbox — i.e. `outbox-enabled`
-in the solution-root `AGENTS.md` Feature Configuration, and only for a `data-provider` other than `None`. The outbox
-table(s) are created by a DbEx-generated migration script — never hand-authored.
+For SQL Server and PostgreSQL domains with `outbox-enabled`, provision through CoreEx.CodeGen's DbEx integration, not a hand-authored create script. Cosmos keeps its existing provisioning flow.
 
-1. **Validate `dbex.yaml`** — all three must hold; if any is missing, stop and state which:
-   - `outbox: true`
-   - root-level `schema:` has a value (call it `xxx`)
-   - root-level `outboxName:` has a value (call it `yyy`)
-2. **Check for an existing create script** under `Migrations/` (`*-create-*-outbox-tables.{sql,pgsql}`). The `coreex`
-   template ships one when outbox was enabled at scaffold time — if present, **do not scaffold another**; skip to step 4.
-3. **Scaffold only when none exists:** `dotnet run -- script outbox xxx yyy`.
-4. **Apply** (on confirmation): `dotnet run -- CreateMigrateAndCodeGen`. On failure, surface the verbatim output.
+1. Verify the relational Database project references CoreEx.CodeGen at the runtime CoreEx version and calls `AddCoreExAssemblies<Program>()` (equivalent to `AddCoreExAssemblies()` followed by `AddAssembly<Program>()`) in `ConfigureMigrationArgs`. This also registers CoreEx's EF model templates; no CoreEx runtime/provider assembly markers are needed, and `dbex.yaml` controls feature enablement.
+2. Set `outbox: true` in `dbex.yaml`. The root `schema` supplies the outbox schema unless `outboxSchema` is set; `outboxName` optionally overrides the provider default (`Outbox` for SQL Server, `outbox` for PostgreSQL). Keep non-default schema and name values aligned with publisher/relay runtime configuration. Set `operations: true` separately when the relational operations table is needed, with `operationsSchema` and `operationsName` for non-default values.
+3. Do not edit or export the generated CoreEx migration. Existing applications retain their already-journaled migrations; the idempotent CoreEx migration is generated under a distinct filename and safely coexists with the existing table. CoreEx no longer infers legacy custom names from old migration filenames, so configure those names explicitly.
+4. Run `dotnet run -- All`. If CodeGen creates a migration, DbEx stops and reports that it must be embedded before application. A rerun without rebuilding fails during `Migrate` and lists the scripts missing from the embedded resources; DbEx does not apply them from disk. Rebuild the Database project, then rerun `dotnet run -- All`; DbEx applies and journals the migration before generating/deploying the six outbox routines. Surface failures verbatim.
 
-The outbox create script is immutable once applied — a later shape change (e.g. a DbEx version bump) needs a **new**
-`ALTER` migration, never an edit to the original. The generated outbox schema objects (stored procedures / functions)
-are owned by DbEx; see [`/.github/instructions/coreex-tooling.instructions.md`](/.github/instructions/coreex-tooling.instructions.md).
+CoreEx migrations use timestamp-prefixed filenames with a descriptive suffix and OnRamp's gen-once pattern; subsequent table changes use new distinct suffixes rather than version-numbered names. Routine templates belong to CoreEx.CodeGen and deploy through DbEx Schema. See [`coreex-tooling.instructions.md`](/.github/instructions/coreex-tooling.instructions.md) and the cached `.github/docs/coreex/database/README.md` guide and `CodeGeneration.md` configuration reference.
 
 ---
 

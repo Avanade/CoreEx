@@ -1,6 +1,10 @@
 global using AwesomeAssertions;
 global using CoreEx.CodeGen;
+global using CoreEx.CodeGen.Database;
 global using CoreEx.CodeGen.Files;
+global using DbEx;
+global using DbEx.Migration;
+global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Logging.Abstractions;
 global using NUnit.Framework;
 global using OnRamp;

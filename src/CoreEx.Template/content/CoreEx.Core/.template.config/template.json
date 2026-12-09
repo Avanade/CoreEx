@@ -232,10 +232,6 @@
           "exclude": [ "tools/app-name.Database/Migrations/*.sql" ]
         },
         {
-          "condition": "(!outbox-enabled)",
-          "exclude": [ "tools/app-name.Database/Migrations/*outbox-tables.*" ]
-        },
-        {
           "condition": "(!implement-servicebus)",
           "exclude": [ "servicebus/**", "tests/app-name.Test.Common/ServiceBus.cs", "tests/app-name.Test.Common/GlobalUsing.cs" ]
         }

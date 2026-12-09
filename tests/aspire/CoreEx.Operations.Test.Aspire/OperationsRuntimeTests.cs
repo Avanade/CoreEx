@@ -51,9 +51,13 @@ public sealed class OperationsRuntimeTests : WithAspireTester<Projects.CoreEx_Op
 
         await ExecuteAsync($"CREATE SCHEMA \"{Schema}\"").ConfigureAwait(false);
         _schemaCreated = true;
-        var operations = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.Postgres.Test.Console.Program), OperationScriptTestHelper.PostgresOfflineConnection, Schema, "operation").ConfigureAwait(false);
-        await ExecuteAsync(operations).ConfigureAwait(false);
-        foreach (var resource in new[] { "OutboxTables.pgsql", "OutboxEnqueue.pgsql", "OutboxLeaseAcquire.pgsql", "OutboxLeaseRelease.pgsql", "OutboxBatchClaim.pgsql", "OutboxBatchComplete.pgsql", "OutboxBatchCancel.pgsql" })
+        foreach (var batch in await CoreExMigrationTestHelper.GetPostgresOperationsAsync(Schema, "operation").ConfigureAwait(false))
+            await ExecuteAsync(batch).ConfigureAwait(false);
+
+        foreach (var batch in await CoreExMigrationTestHelper.GetPostgresOutboxAsync(Schema).ConfigureAwait(false))
+            await ExecuteAsync(batch).ConfigureAwait(false);
+
+        foreach (var resource in new[] { "OutboxEnqueue.pgsql", "OutboxLeaseAcquire.pgsql", "OutboxLeaseRelease.pgsql", "OutboxBatchClaim.pgsql", "OutboxBatchComplete.pgsql", "OutboxBatchCancel.pgsql" })
             await ExecuteAsync((await ReadResourceAsync(resource).ConfigureAwait(false)).Replace("products", Schema, StringComparison.Ordinal)).ConfigureAwait(false);
 
         await ExecuteAsync($"CREATE TABLE \"{Schema}\".\"business\" (id uuid PRIMARY KEY)").ConfigureAwait(false);

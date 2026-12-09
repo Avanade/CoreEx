@@ -298,7 +298,7 @@ app.UseExecutionContext((http, ec) => ec.User = http.User.Identity is { IsAuthen
 app.MapCoreExOperations();          // GET /operations/{id}, GET /operations/{id}/result, POST /operations/{id}/cancel.
 ```
 
-- Add the operation table via `dotnet run -- script operations <schema> <table>` in the `*.Database` project (see [tooling](/.github/instructions/coreex-tooling.instructions.md)); review and check in the export rather than hand-authoring it.
+- Add the operation table by setting `operations: true` in the `*.Database` project's `dbex.yaml` (see [tooling](/.github/instructions/coreex-tooling.instructions.md)); never hand-author or export it.
 - Map caller identity from the host's real authentication scheme; do not fall back to a development or environment user for ownership. Use `AllowAnonymous(true)` on an operation type only when the host intentionally has no authentication (e.g. a demo); every anonymous caller then shares ownership and the operation id becomes a bearer capability.
 - The Subscribe host registers the same store and `DatabaseOperationSubscriberBehavior` on its existing command receiver — see [Subscribe host](#subscribe-host) and [subscriber guidance](/.github/instructions/coreex-event-subscribers.instructions.md#tracked-operations-relational).
 

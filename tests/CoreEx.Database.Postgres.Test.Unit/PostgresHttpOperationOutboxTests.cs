@@ -15,9 +15,8 @@ public sealed class PostgresHttpOperationOutboxTests : HttpOperationOutboxTestsB
         _dataSource = NpgsqlDataSource.Create(_connectionString);
         await ExecuteAsync($"CREATE SCHEMA \"{_schema}\"");
         _schemaCreated = true;
-        var operations = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.Postgres.Test.Console.Program), OperationScriptTestHelper.PostgresOfflineConnection, _schema, "operation");
-        await ExecuteAsync(operations);
-        await ExecuteAsync((await ReadResourceAsync("OutboxTables.pgsql")).Replace("products", _schema, StringComparison.Ordinal));
+        foreach (var batch in await CoreExMigrationTestHelper.GetPostgresOperationsAsync(_schema, "operation")) await ExecuteAsync(batch);
+        foreach (var batch in await CoreExMigrationTestHelper.GetPostgresOutboxAsync(_schema)) await ExecuteAsync(batch);
         await ExecuteAsync((await ReadResourceAsync("OutboxEnqueue.pgsql")).Replace("products", _schema, StringComparison.Ordinal));
     }
 

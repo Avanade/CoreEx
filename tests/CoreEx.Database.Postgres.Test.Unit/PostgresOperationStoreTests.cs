@@ -28,8 +28,7 @@ public class PostgresOperationStoreTests : OperationStoreTestsBase
 
         _dataSource = NpgsqlDataSource.Create(_connectionString);
 
-        var script = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.Postgres.Test.Console.Program), OperationScriptTestHelper.PostgresOfflineConnection, Schema, PostgresOperationStore.DefaultTableName);
-        await ExecuteAsync(_connectionString, script);
+        foreach (var batch in await CoreExMigrationTestHelper.GetPostgresOperationsAsync(Schema, PostgresOperationStore.DefaultTableName)) await ExecuteAsync(_connectionString, batch);
         await ExecuteAsync(_connectionString, $"CREATE TABLE \"{Schema}\".\"{_businessTable}\" (id uuid PRIMARY KEY)");
         _businessTableCreated = true;
     }
@@ -112,8 +111,7 @@ public class PostgresOperationStoreTests : OperationStoreTestsBase
     public async Task Migration_Script_Is_Idempotent_For_Schema_And_Creates_Distinct_Tables()
     {
         await ExecuteAsync(_connectionString, $"DROP TABLE IF EXISTS \"{Schema}\".\"operation_alt\"");
-        var script = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.Postgres.Test.Console.Program), OperationScriptTestHelper.PostgresOfflineConnection, Schema, "operation_alt");
-        await ExecuteAsync(_connectionString, script);
+        foreach (var batch in await CoreExMigrationTestHelper.GetPostgresOperationsAsync(Schema, "operation_alt")) await ExecuteAsync(_connectionString, batch);
 
         var store = CreateStore(SuiteOptions(), CreateDatabase());
         store.TableName = "operation_alt";
@@ -182,8 +180,7 @@ public class PostgresOperationStoreTests : OperationStoreTestsBase
     public async Task Create_Rolls_Back_When_Timestamp_Finalization_Fails()
     {
         var tableName = $"atomic_{Guid.NewGuid():N}";
-        var script = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.Postgres.Test.Console.Program), OperationScriptTestHelper.PostgresOfflineConnection, Schema, tableName);
-        await ExecuteAsync(_connectionString, script);
+        foreach (var batch in await CoreExMigrationTestHelper.GetPostgresOperationsAsync(Schema, tableName)) await ExecuteAsync(_connectionString, batch);
         try
         {
             await ExecuteAsync(_connectionString, $"ALTER TABLE \"{Schema}\".\"{tableName}\" ADD COLUMN initial_created_on timestamptz NOT NULL DEFAULT statement_timestamp(), ADD CONSTRAINT create_time_guard CHECK (created_on = initial_created_on)");

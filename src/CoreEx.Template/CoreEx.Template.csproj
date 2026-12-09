@@ -292,6 +292,11 @@
       <_AiDocFile Include="$(_RepoRoot)src/CoreEx.CodeGen/Files/docs/Unit.md" DestSubPath=".github/docs/coreex/files/Unit.md" />
       <_AiDocFile Include="$(_RepoRoot)src/CoreEx.CodeGen/Files/README.md" DestSubPath=".github/docs/coreex/files/README.md" />
       <_AiDocFile Include="$(_RepoRoot)schema/coreex-files.json" DestSubPath=".github/docs/coreex/schema/coreex-files.json" />
+      <_AiDocFile Include="$(_RepoRoot)schema/coreex-dbex.json" DestSubPath=".github/docs/coreex/schema/coreex-dbex.json" />
+      <_AiDocFile Include="$(_RepoRoot)src/CoreEx.CodeGen/Database/README.md" DestSubPath=".github/docs/coreex/database/README.md" />
+      <_AiDocFile Include="$(_RepoRoot)src/CoreEx.CodeGen/Database/docs/CodeGeneration.md" DestSubPath=".github/docs/coreex/database/CodeGeneration.md" />
+      <_AiDocFile Include="$(_RepoRoot)src/CoreEx.CodeGen/Database/docs/Table.md" DestSubPath=".github/docs/coreex/database/Table.md" />
+      <_AiDocFile Include="$(_RepoRoot)src/CoreEx.CodeGen/Database/docs/Column.md" DestSubPath=".github/docs/coreex/database/Column.md" />
       <_AiDocFile Include="$(_RepoRoot)src/CoreEx.RefData/AGENTS.md" DestSubPath=".github/docs/coreex/agents/CoreEx.RefData.md" />
       <_AiDocFile Include="$(_RepoRoot)src/CoreEx.Redis/AGENTS.md" DestSubPath=".github/docs/coreex/agents/CoreEx.Redis.md" />
       <_AiDocFile Include="$(_RepoRoot)src/CoreEx.UnitTesting/AGENTS.md" DestSubPath=".github/docs/coreex/agents/CoreEx.UnitTesting.md" />

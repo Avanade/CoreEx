@@ -1,0 +1,52 @@
+-- CoreEx operations: create [{{OperationsSchema}}].[{{OperationsName}}] and its indexes where they do not already exist.
+-- CoreEx migrations are generated once and immutable. Deliver later table changes as a new migration.
+
+IF SCHEMA_ID(N'{{OperationsSchema}}') IS NULL
+  EXEC(N'CREATE SCHEMA [{{OperationsSchema}}]');
+
+GO
+
+IF OBJECT_ID(N'[{{OperationsSchema}}].[{{OperationsName}}]', N'U') IS NULL
+BEGIN
+  CREATE TABLE [{{OperationsSchema}}].[{{OperationsName}}] (
+    [KeyHash] BINARY(32) NOT NULL,
+    [OperationId] UNIQUEIDENTIFIER NOT NULL,
+    [DomainName] NVARCHAR(MAX) NOT NULL,
+    [TenantId] NVARCHAR(MAX) NULL,
+    [OperationName] NVARCHAR(MAX) NOT NULL,
+    [InstanceId] NVARCHAR(MAX) NOT NULL,
+    [Status] TINYINT NOT NULL,
+    [InitiatedBy] NVARCHAR(256) NULL,
+    [Attempt] INT NOT NULL CONSTRAINT [DF_{{OperationsName}}_Attempt] DEFAULT (0),
+    [ClaimOwner] NVARCHAR(128) NULL,
+    [ClaimExpiresOn] DATETIME2(7) NULL,
+    [CancelRequestedOn] DATETIME2(7) NULL,
+    [Progress] NVARCHAR(1000) NULL,
+    [ErrorCode] NVARCHAR(100) NULL,
+    [ErrorMessage] NVARCHAR(1000) NULL,
+    [ResultLocation] NVARCHAR(2000) NULL,
+    [ResultData] NVARCHAR(MAX) NULL,
+    [CreatedOn] DATETIME2(7) NOT NULL,
+    [UpdatedOn] DATETIME2(7) NOT NULL,
+    [StartedOn] DATETIME2(7) NULL,
+    [CompletedOn] DATETIME2(7) NULL,
+    [AbandonAfter] DATETIME2(7) NULL,
+    [PurgeAfter] DATETIME2(7) NULL,
+    [InactivityMs] BIGINT NOT NULL,
+    [RetentionMs] BIGINT NOT NULL,
+    [RowVersion] ROWVERSION NOT NULL,
+    CONSTRAINT [PK_{{OperationsName}}] PRIMARY KEY CLUSTERED ([KeyHash]),
+    CONSTRAINT [UQ_{{OperationsName}}_OperationId] UNIQUE ([OperationId]),
+    CONSTRAINT [CK_{{OperationsName}}_Status] CHECK ([Status] BETWEEN 1 AND 7),
+    CONSTRAINT [CK_{{OperationsName}}_Attempt] CHECK ([Attempt] >= 0),
+    CONSTRAINT [CK_{{OperationsName}}_Durations] CHECK ([InactivityMs] > 0 AND [RetentionMs] > 0)
+  );
+END
+
+GO
+
+IF INDEXPROPERTY(OBJECT_ID(N'[{{OperationsSchema}}].[{{OperationsName}}]'), N'IX_{{OperationsName}}_AbandonAfter', 'IndexID') IS NULL
+  CREATE INDEX [IX_{{OperationsName}}_AbandonAfter] ON [{{OperationsSchema}}].[{{OperationsName}}] ([AbandonAfter]) WHERE [Status] IN (1, 2, 3);
+
+IF INDEXPROPERTY(OBJECT_ID(N'[{{OperationsSchema}}].[{{OperationsName}}]'), N'IX_{{OperationsName}}_PurgeAfter', 'IndexID') IS NULL
+  CREATE INDEX [IX_{{OperationsName}}_PurgeAfter] ON [{{OperationsSchema}}].[{{OperationsName}}] ([PurgeAfter]) WHERE [Status] IN (4, 5, 6, 7);

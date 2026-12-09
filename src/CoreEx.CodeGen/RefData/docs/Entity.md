@@ -7,13 +7,13 @@ The `Entity` object supports a number of properties that control the generated c
 
 Category | Description
 -|-
-[`Primary`](#Primary) | Provides the _primary_ configuration.
-[`API`](#API) | Provides the configuration for the generated API code.
-[`Repository`](#Repository) | Provides the configuration for the generated repository code.
-[`Mapping`](#Mapping) | Provides the configuration for the generated mapping code.
-[`Mutable`](#Mutable) | Provides the configuration for the generated mutability code.
-[`Exclude`](#Exclude) | Provides the configuration for code generation exclusion.
-[`Collections`](#Collections) | Provides the collections configuration.
+[`Primary`](#primary) | Provides the _primary_ configuration.
+[`API`](#api) | Provides the configuration for the generated API code.
+[`Repository`](#repository) | Provides the configuration for the generated repository code.
+[`Mapping`](#mapping) | Provides the configuration for the generated mapping code.
+[`Mutable`](#mutable) | Provides the configuration for the generated mutability code.
+[`Exclude`](#exclude) | Provides the configuration for code generation exclusion.
+[`Collections`](#collections) | Provides the collections configuration.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

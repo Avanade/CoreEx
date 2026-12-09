@@ -1,8 +1,3 @@
-using CoreEx.Database;
-using CoreEx.Database.Postgres;
-using DbEx.Migration;
-using DbEx.Postgres.Console;
-
 namespace Contoso.Products.Database;
 
 /// <summary>
@@ -26,7 +21,7 @@ public class Program
     /// <returns>The <see cref="MigrationArgs"/>.</returns>
     public static MigrationArgs ConfigureMigrationArgs(MigrationArgs args)
     {
-        args.AddAssembly<SqlStatement>().AddAssembly<PostgresDatabase>().AddAssembly<Program>()
+        args.AddCoreExAssemblies<Program>()
             .IncludeExtendedSchemaScripts()
             .DataParserArgs
                 .RefDataColumnDefault("SortOrder", _ => 0)

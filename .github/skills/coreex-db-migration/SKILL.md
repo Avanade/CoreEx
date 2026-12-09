@@ -1,6 +1,6 @@
 ---
 name: coreex-db-migration
-description: "Add or change relational database schema or Cosmos container provisioning for a CoreEx domain. USE FOR: new transactional table, new reference-data table, altering an existing table (columns, indexes, constraints), Cosmos container/provisioning changes, or any other persistence-shape change that must flow through Infrastructure access. For relational domains this scaffolds the correct migration script, updates dbex.yaml, applies the migration, and regenerates EF persistence models; for Cosmos domains it updates ConfigureProvisionArgs/seed data and the typed accessor expectations. DO NOT USE FOR: outbox provisioning in relational domains (use dotnet run -- script outbox directly), seed data only changes (dotnet run -- Data), or CoreEx contract/service generation (that is *.CodeGen, not *.Database)."
+description: "Add or change relational database schema or Cosmos container provisioning for a CoreEx domain. USE FOR: new transactional table, new reference-data table, altering an existing table (columns, indexes, constraints), relational outbox provisioning through CoreEx.CodeGen, Cosmos container/provisioning changes, or any other persistence-shape change that must flow through Infrastructure access. For relational domains this scaffolds the correct migration script, updates dbex.yaml, applies the migration, and regenerates EF persistence models; for Cosmos domains it updates ConfigureProvisionArgs/seed data and the typed accessor expectations. DO NOT USE FOR: seed data only changes (dotnet run -- Data), or CoreEx contract/service generation (that is *.CodeGen, not *.Database)."
 argument-hint: "Optional: entity/table/container name, schema or database id, SQL Server vs PostgreSQL vs Cosmos, nature of change"
 tags: ["database", "migration", "dbex", "schema", "efcore", "coreex"]
 ---
@@ -24,10 +24,10 @@ Guides you through any persistence-shape change for a CoreEx domain — relation
 - Adding or changing a Cosmos container declaration, partition-key shape, or seed-data import for a CoreEx entity
 - Any other persistence-shape change that needs to flow through to regenerated `*.g.cs` Infrastructure files or typed accessors
 - Non-entity relational schema changes (adding an index, a unique constraint, a function)
+- Provisioning the relational transactional outbox through the dedicated [outbox workflow](./references/workflow.md#outbox-provisioning)
 
 ## When Not to Use
 
-- Provisioning the transactional outbox — run `dotnet run -- script outbox <schema> <name>` directly; see `coreex-tooling.instructions.md`
 - Changing reference-data seed rows only — edit `Data/ref-data.seed.yaml` and run `dotnet run -- Data`
 - Generating CoreEx contracts/services/repositories — that is `*.CodeGen`, not `*.Database`
 - Runtime or deployment issues

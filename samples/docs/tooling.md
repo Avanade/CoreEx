@@ -48,7 +48,7 @@ entities:
     type: int
 ```
 
-The full schema reference is available in [`docs/CodeGeneration.md`](../../src/CoreEx.CodeGen/docs/CodeGeneration.md), [`docs/Entity.md`](../../src/CoreEx.CodeGen/docs/Entity.md), and [`docs/Property.md`](../../src/CoreEx.CodeGen/docs/Property.md).
+The full schema reference is available in [`docs/CodeGeneration.md`](../../src/CoreEx.CodeGen/RefData/docs/CodeGeneration.md), [`docs/Entity.md`](../../src/CoreEx.CodeGen/RefData/docs/Entity.md), and [`docs/Property.md`](../../src/CoreEx.CodeGen/RefData/docs/Property.md).
 
 ### Code-count reporting
 
@@ -102,7 +102,7 @@ Migration scripts live under `Migrations/` as embedded resources and follow a ti
 
 Scripts are **immutable once applied** — subsequent schema changes require new scripts (e.g. `ALTER TABLE`). DbEx tracks applied scripts in a journal table, so only new scripts are run. Scripts can include moustache-style parameter substitution (`{{Company}}`) resolved from `MigrationArgs.Parameters`.
 
-The relational Database projects register their CoreEx provider assemblies with DbEx, so `dotnet run -- --help` discovers `script operations`. This optional command exports an application-owned operations migration; it does not enable tracked HTTP processing. The schema defaults to `dbex.yaml`'s top-level `schema`, or the literal `Schema` when absent; explicitly pass the store's schema and table where needed. Use simple identifiers because substitution does not escape SQL delimiters. Review and check in the export, then rebuild so `Migrate` can discover it as an embedded resource.
+Relational Database projects that use tracked operations set `operations: true` in `dbex.yaml`; DbEx applies and journals the generated CoreEx operations-table migration. This does not enable tracked HTTP processing. The schema and optional table name must match the store configuration.
 
 ### Schema — idempotent objects
 
@@ -142,12 +142,12 @@ These are the only `.g.cs` files produced by `*.Database`; all other generated C
 
 ### `dbex.yaml` structure
 
-`dbex.yaml` is the configuration entry point, declaring the schema, which tables to include in code generation, and whether to provision outbox infrastructure:
+`dbex.yaml` is the code-generation entry point, declaring the schema, which tables to include in code generation, and whether to provision CoreEx relational infrastructure:
 
 ```yaml
 schema: products        # schema (namespace) for all tables
-outbox: true            # generate transactional outbox tables + stored procs/functions
-outboxName: outbox      # prefix for outbox table and procedure names
+outbox: true            # create the outbox/lease migration and generate stored procedures/functions
+operations: true        # create the asynchronous operations table migration (only when used)
 tables:
 - name: brand           # reference-data tables (also seeded via Data/ref-data.yaml)
 - name: category
@@ -155,7 +155,9 @@ tables:
 - name: inventory
 ```
 
-When `outbox: true` is set, DbEx generates the full outbox infrastructure — tables (via a `Migrate` script) and stored procedures / functions (via `Schema`) — with no hand-authored DDL required.
+For SQL Server and PostgreSQL, the Database project references CoreEx.CodeGen and calls `AddCoreExAssemblies<Program>()` (equivalent to `AddCoreExAssemblies()` followed by `AddAssembly<Program>()`) in `ConfigureMigrationArgs`; this registers CoreEx's EF model templates and migration generators, while the feature switches and schema remain in `dbex.yaml`. No CoreEx runtime provider assembly registration is needed. The `outbox` switch generates its timestamped outbox/lease migration and the six provider routines; `operations` generates the operations-table migration. If CodeGen creates a migration, DbEx stops the run before applying it. Rebuild the Database project to embed the new file, then rerun `dotnet run -- All`. The root `schema` is the default for both features; `outboxSchema` and `operationsSchema` optionally override it, while `outboxName` and `operationsName` override the table names. Keep these values aligned with runtime configuration. Use [`coreex-dbex.json`](../../schema/coreex-dbex.json) for YAML completion; the full configuration reference is in [`Database/docs/CodeGeneration.md`](../../src/CoreEx.CodeGen/Database/docs/CodeGeneration.md). Cosmos is unchanged.
+
+The CoreEx create migrations are idempotent, so the samples' previously applied outbox/operations migrations remain valid alongside them and retain their DbEx journal history. Never edit an applied CoreEx migration; later table changes arrive as new timestamped scripts with distinct descriptive suffixes. Existing non-default table names or schemas must be stated explicitly in `dbex.yaml`; CoreEx no longer resolves legacy names from filenames. See the [Database extension guide](../../src/CoreEx.CodeGen/Database/README.md) for the two-run first-generation lifecycle and runtime naming constraints.
 
 ---
 

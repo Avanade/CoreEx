@@ -7,10 +7,10 @@ The `Record` object supports a number of properties that control the generated c
 
 Category | Description
 -|-
-[`Primary`](#Primary) | Record identity.
-[`Csv`](#Csv) | CSV routing.
-[`Jsonl`](#Jsonl) | JSONL routing.
-[`Collections`](#Collections) | Mapped properties.
+[`Primary`](#primary) | Record identity.
+[`Csv`](#csv) | CSV routing.
+[`Jsonl`](#jsonl) | JSONL routing.
+[`Collections`](#collections) | Mapped properties.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

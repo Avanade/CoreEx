@@ -7,14 +7,14 @@ The `CodeGeneration` object supports a number of properties that control the gen
 
 Category | Description
 -|-
-[`Primary`](#Primary) | Definition identity.
-[`Format`](#Format) | Input format.
-[`Processing`](#Processing) | Default invocation policy.
-[`Csv`](#Csv) | CSV parser, routing, and assembly settings.
-[`Json`](#Json) | JSON mapping, document selection, and JSONL framing.
-[`Paths`](#Paths) | Destination project and subfolder.
-[`Namespaces`](#Namespaces) | Explicit generated namespace.
-[`Collections`](#Collections) | Typed wire records.
+[`Primary`](#primary) | Definition identity.
+[`Format`](#format) | Input format.
+[`Processing`](#processing) | Default invocation policy.
+[`Csv`](#csv) | CSV parser, routing, and assembly settings.
+[`Json`](#json) | JSON mapping, document selection, and JSONL framing.
+[`Paths`](#paths) | Destination project and subfolder.
+[`Namespaces`](#namespaces) | Explicit generated namespace.
+[`Collections`](#collections) | Typed wire records.
 
 The properties with a bold name are those that are more typically used (considered more important).
 
