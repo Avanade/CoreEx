@@ -358,10 +358,10 @@ $testScenarios = @(
                 "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.CodeGen"'
                 "tools/App.Database/Program.cs" = ".AddCoreExAssemblies<Program>()"
                 "tools/App.Database/GlobalUsing.cs" = "global using DbEx.Postgres.Console;"
+                "tests/Directory.Build.props" = "IDE1006"
             }
             FileNotContains = @{
                 "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.Database.Postgres"'
-                "tests/Directory.Build.props" = "IDE1006"
             }
         }
         Build      = $true

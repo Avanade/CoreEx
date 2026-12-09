@@ -18,7 +18,7 @@ public abstract class CoreExMigrationTestsBase
     {
         var directory = Directory.CreateTempSubdirectory("coreex-migration-");
         Directory.CreateDirectory(Path.Combine(directory.FullName, "Infrastructure"));
-        await File.WriteAllTextAsync(Path.Combine(directory.FullName, "dbex.yaml"), $"schema: {Schema}\ndotNetDataProjectPath: ./Infrastructure\noutbox: true\noperations: true\n");
+        await File.WriteAllTextAsync(Path.Combine(directory.FullName, "dbex.yaml"), $"domain: CoreEx.Migration\nschema: {Schema}\ndotNetDataProjectPath: ./Infrastructure\noutbox: true\noperations: true\n");
         var connectionString = GetConnectionString($"coreex_mig_{Guid.NewGuid():N}");
         var created = false;
         try
