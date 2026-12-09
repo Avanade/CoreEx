@@ -237,6 +237,8 @@ See the [full skill catalog](./.github/coreex-ai-workflows.md#prompts-skills-and
 
 **Instructions** — 12 scoped instruction files are injected automatically when editing matching file types (contracts, services, repositories, controllers, tests, etc.). No action required.
 
+**Customising** — the installed `coreex*` assets are overwritten on refresh, so never edit them; extend or override them with your own prefixed instruction files and wrapping skills. See [Customising CoreEx AI assets](./.github/coreex-ai-workflows.md#customising-coreex-ai-assets).
+
 → **[Full AI workflow overview](./.github/coreex-ai-workflows.md)**
 
 ## License

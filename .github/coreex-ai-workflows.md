@@ -121,3 +121,85 @@ Four skills orchestrate a complete vertical slice by gathering all context upfro
 | [`coreex-subscriber-e2e`](./skills/coreex-subscriber-e2e/) | New event subscriber (data-sync / business-process; for **commands** use the two command skills below) — contract (if new) → migration + repository (if new entity) → app-service (if needed) → subscriber handler → integration tests |
 | [`coreex-command-publish-e2e`](./skills/coreex-command-publish-e2e/) | Send a **command** to another domain — adapter → transactional call site (outbox vs direct) → `NamedDestinationProvider` queue routing → Test.Common `ServiceBus` queue → API + Relay tests → Aspire E2E |
 | [`coreex-command-subscribe-e2e`](./skills/coreex-command-subscribe-e2e/) | Handle a **command** addressed to this domain — contract (if payload) → migration + repository (if new state) → app-service → subscriber → dedicated keyed command-queue receiver → `ServiceBus` queue → Subscribe tests → Aspire E2E |
+
+## Customising CoreEx AI assets
+
+The CoreEx bundle is **template-owned**: `/coreex-docs-sync` (`dotnet new coreex-ai --force`) overwrites every file it emits, so hand-edits to those files are silently lost on the next refresh. Customise by adding files the template never writes, not by editing the ones it does.
+
+### Ownership
+
+| Owned by `CoreEx.Template` (never edit) | Owned by the consumer (safe to edit) |
+|---|---|
+| `.github/instructions/coreex*.instructions.md` | `.github/copilot-instructions.md`, root `AGENTS.md`, root `CLAUDE.md` |
+| `.github/skills/coreex-*/`, `.github/prompts/coreex-*.prompt.md` | Any other `.github/instructions/*.instructions.md` (e.g. `acme-*.instructions.md`) |
+| `.github/agents/coreex-expert.agent.md`, `.claude/commands/coreex-*.md` | Any other `.github/skills/*/`, `.github/prompts/*.prompt.md`, `.claude/commands/*.md` |
+| `.github/coreex-ai-workflows.md`, `.github/docs/coreex/**` | Any other `.github/agents/*.agent.md` |
+
+Use your own prefix (an organisation or product name such as `acme-`) for consumer-owned assets. Never use the `coreex-` prefix: the template may emit a file with the same name in a later release, and `/coreex-docs-sync` treats unknown `coreex-*` skill folders as orphans.
+
+### Extension points
+
+| You want to… | Do this |
+|---|---|
+| Add a repository-wide rule | Add it to `.github/copilot-instructions.md` (Copilot) and root `AGENTS.md` / `CLAUDE.md` (other agents). |
+| Add or override a rule for a file type | Add `.github/instructions/<prefix>-<area>.instructions.md` with the same `applyTo` glob as the CoreEx file it extends. Both are injected; state any override explicitly. |
+| Add steps to a CoreEx workflow | Add a wrapping skill `.github/skills/<prefix>-<name>/` that follows the CoreEx skill and then applies your extra steps. |
+| Add an entirely new workflow | Add your own skill (plus an optional prompt and Claude command). |
+| Fix incorrect CoreEx guidance | Raise an issue or PR against [Avanade/CoreEx](https://github.com/Avanade/CoreEx), then refresh once released. Use a temporary local override meanwhile, and delete it after refreshing. |
+
+The distinction in the last row matters: a **house preference** (naming, extra audit steps, team conventions) belongs in consumer-owned files permanently, while a **defect** in CoreEx guidance (wrong command, stale API, pattern that does not compile against the installed version) should be fixed upstream so every consumer benefits.
+
+### Precedence
+
+`coreex.instructions.md` states that repository-specific instructions take precedence over CoreEx instructions where they conflict. Instruction files are additive and the AI client does not formally rank them, so make overrides explicit — name the CoreEx rule being replaced rather than relying on the model to infer which conflicting rule wins.
+
+### Example 1 — extend and override a file-type rule
+
+`.github/instructions/acme-repositories.instructions.md`, using the same `applyTo` as `coreex-repositories.instructions.md`:
+
+````markdown
+---
+applyTo: "**/Infrastructure/**/*.cs,**/*.Infrastructure/**/*.cs"
+description: "Acme repository conventions layered over the CoreEx repository instructions"
+---
+
+# Acme Repository Conventions
+
+These rules extend `coreex-repositories.instructions.md`. Where they conflict, these rules take precedence.
+
+- Every mutating repository method calls `IAcmeAuditTrail.RecordAsync(...)` after the persistence call succeeds.
+- **Override:** name repository classes `*Store` (e.g. `ProductStore`), not `*Repository`. Interfaces follow suit (`IProductStore`).
+````
+
+Claude Code does not auto-inject `.github/instructions/`; add the file to the consumer-owned root `CLAUDE.md` after the CoreEx imports:
+
+```markdown
+@.github/instructions/coreex-repositories.instructions.md
+@.github/instructions/acme-repositories.instructions.md
+```
+
+### Example 2 — wrap a CoreEx workflow skill
+
+`.github/skills/acme-api-e2e/SKILL.md`:
+
+````markdown
+---
+name: acme-api-e2e
+description: "Acme variant of coreex-api-e2e: creates a complete CRUD entity using the CoreEx workflow, then applies Acme audit, API versioning and ownership registration. USE FOR: any new Acme API entity. DO NOT USE FOR: modifying existing entities (use the targeted coreex-* L1 skill)."
+---
+
+# Acme: API E2E
+
+1. Read `.github/skills/coreex-api-e2e/SKILL.md` and complete that workflow in full, applying `.github/instructions/acme-*.instructions.md` throughout.
+2. Add the controller to the `v1` route group in `Acme.Api/ApiVersions.cs`.
+3. Register the entity owner in `docs/ownership.yaml` (ask the user for the owning team).
+4. Run `dotnet test` for the affected test projects and report results.
+````
+
+For Claude Code, add a matching thin wrapper `.claude/commands/acme-api-e2e.md`:
+
+```markdown
+Read `.github/skills/acme-api-e2e/SKILL.md` and follow the instructions in that file.
+```
+
+The wrapper delegates to the CoreEx skill rather than copying it, so a refresh updates the CoreEx steps while the Acme additions remain intact. After adding or renaming a skill folder, restart the AI client so its skill catalog is reloaded.
