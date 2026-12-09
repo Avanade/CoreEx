@@ -1,20 +1,20 @@
 # File processing code-generation
 
-
+The `CodeGeneration` object defines the root of a `*-file.yaml` configuration; it describes one host-neutral CSV, JSON document, or JSONL integration, its typed wire `records`, optional file-level `metadata`, and the destination project, folder and namespace for the generated wire, mapping, validation, context and processor code. Scoped handlers are generated once and remain handwritten thereafter.
 
 ## Property categories
 The `CodeGeneration` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.
 
 Category | Description
 -|-
-[`Primary`](#Primary) | Definition identity.
-[`Format`](#Format) | Input format.
-[`Processing`](#Processing) | Default invocation policy.
-[`Csv`](#Csv) | CSV parser, routing, and assembly settings.
-[`Json`](#Json) | JSON mapping, document selection, and JSONL framing.
-[`Paths`](#Paths) | Destination project and subfolder.
-[`Namespaces`](#Namespaces) | Explicit generated namespace.
-[`Collections`](#Collections) | Typed wire records.
+[`Primary`](#primary) | Definition identity.
+[`Format`](#format) | Input format.
+[`Processing`](#processing) | Default invocation policy.
+[`Csv`](#csv) | CSV parser, routing, and assembly settings.
+[`Json`](#json) | JSON mapping, document selection, and JSONL framing.
+[`Paths`](#paths) | Destination project and subfolder.
+[`Namespaces`](#namespaces) | Explicit generated namespace.
+[`Collections`](#collections) | Typed wire records.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

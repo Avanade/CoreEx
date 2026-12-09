@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines JSONL-only framing and opt-in metadata routing.</summary>
-[CodeGenClass("Jsonl", Title = "JSONL framing and routing.")]
+[CodeGenClass("Jsonl", Title = "JSONL framing and routing.", Description = "The `Jsonl` object defines JSONL-only framing and opt-in routing; the blank-line policy governs empty lines, and the optional `discriminator` names the exact direct string member used to route each line to a `Record`.")]
 [CodeGenCategory("Primary", Title = "Line framing and explicit discriminator.")]
 public class JsonLinesConfig : ConfigBase<CodeGenConfig, CodeGenConfig>
 {

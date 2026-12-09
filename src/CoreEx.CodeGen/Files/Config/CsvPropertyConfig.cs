@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines the CSV-specific positional selector for one source field.</summary>
-[CodeGenClass("CsvProperty", Title = "CSV property selector.")]
+[CodeGenClass("CsvProperty", Title = "CSV property selector.", Description = "The `CsvProperty` object defines the CSV-specific positional selector for one `Property`; the zero-based `index` identifies the source field within the record.")]
 [CodeGenCategory("Primary", Title = "Source field selection.")]
 public class CsvPropertyConfig : ConfigBase<CodeGenConfig, PropertyConfig>
 {

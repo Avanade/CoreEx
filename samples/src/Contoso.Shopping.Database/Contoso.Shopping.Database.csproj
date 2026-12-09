@@ -19,8 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\CoreEx.Database\CoreEx.Database.csproj" />
-    <ProjectReference Include="..\..\..\src\CoreEx.Database.SqlServer\CoreEx.Database.SqlServer.csproj" />
+    <ProjectReference Include="..\..\..\src\CoreEx.CodeGen\CoreEx.CodeGen.csproj" />
   </ItemGroup>
 
 </Project>

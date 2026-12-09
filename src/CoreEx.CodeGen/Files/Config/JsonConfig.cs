@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines shared JSON mapping and syntax settings.</summary>
-[CodeGenClass("Json", Title = "Shared JSON mapping settings.")]
+[CodeGenClass("Json", Title = "Shared JSON mapping settings.", Description = "The `Json` object defines shared JSON mapping settings applicable to both JSON documents and JSONL; the unknown-member policy determines whether unmapped members are ignored or rejected, and the maximum depth bounds parser nesting.")]
 [CodeGenCategory("Primary", Title = "Member handling and parser depth.")]
 public class JsonConfig : ConfigBase<CodeGenConfig, CodeGenConfig>
 {

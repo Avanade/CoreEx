@@ -27,14 +27,17 @@ Copilot applies the global instructions to every chat interaction and injects th
 
 ```markdown
 @.github/copilot-instructions.md
+@.github/instructions/coreex-conventions.instructions.md
 @.github/instructions/coreex-api-controllers.instructions.md
 @.github/instructions/coreex-application-services.instructions.md
 @.github/instructions/coreex-repositories.instructions.md
 @.github/instructions/coreex-validators.instructions.md
 @.github/instructions/coreex-host-setup.instructions.md
+@.github/instructions/coreex-functions.instructions.md
+@.github/instructions/coreex-files.instructions.md
 ```
 
-Add or remove `@` import lines to match which instruction files you copied. Claude Code reads `CLAUDE.md` on startup and follows the imports — no content duplication needed.
+Add or remove `@` import lines to match which instruction files you copied. Claude Code reads `CLAUDE.md` on startup and follows the imports — no content duplication needed. Repository-specific guidance in the root `AGENTS.md`/`CLAUDE.md` and consumer-owned imported instruction files takes precedence over CoreEx defaults where they conflict; keep local rules in those files rather than editing `coreex-*` assets.
 
 If you copied the greenfield scaffold prompt and skill, also copy [`.claude/commands/coreex-scaffold.md`](../.claude/commands/coreex-scaffold.md) into your project's `.claude/commands/` folder to invoke it as `/coreex-scaffold` directly in Claude Code as well — without this file, the skill still exists but has no slash-command alias registered for Claude Code.
 
@@ -53,6 +56,8 @@ Copy only the files that match what your project contains. Add more as you intro
 | `coreex-event-subscribers.instructions.md` | A Subscribe host consuming Azure Service Bus messages |
 | `coreex-domain.instructions.md` | A Domain layer with aggregates, entities, value objects |
 | `coreex-tests.instructions.md` | Test projects using `CoreEx.UnitTesting` |
+| `coreex-functions.instructions.md` | An Azure Functions isolated-worker host or its invocation tests |
+| `coreex-files.instructions.md` | CoreEx.IO file ingestion definitions or generated file-processing code |
 | `coreex-tooling.instructions.md` | `*.CodeGen` or `*.Database` design-time tooling projects |
 
 ## Further Reading

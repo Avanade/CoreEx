@@ -6,12 +6,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="DbEx" />
     <PackageReference Include="OnRamp" />
   </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Scripts\**\*" />
     <EmbeddedResource Include="**\Templates\**\*" />
+    <None Include="..\..\LICENCE" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

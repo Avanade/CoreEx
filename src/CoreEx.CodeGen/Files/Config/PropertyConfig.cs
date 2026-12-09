@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Declares a scalar or nested wire occurrence, source member, and pure validation.</summary>
-[CodeGenClass("Property", Title = "File record property.")]
+[CodeGenClass("Property", Title = "File record property.", Description = "The `Property` object declares one mapped field of a `Record`: either a scalar value, a nested object `record`, or a nested `collection`. It defines the source field name, the generated C# property name and logical type, CSV positional selection and conversion, optional reference-data code validation, and pure (side-effect free) typed validation rules.")]
 [CodeGenCategory("Primary", Title = "Source field and generated property identity.")]
 [CodeGenCategory("Csv", Title = "CSV selector and conversion.")]
 [CodeGenCategory("Mapping", Title = "Typed value conversion.")]

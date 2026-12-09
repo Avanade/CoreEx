@@ -19,8 +19,7 @@ public class SqlServerOperationStoreTests : OperationStoreTestsBase
         csb.InitialCatalog = "master";
         await ExecuteAsync(csb.ConnectionString, $"IF DB_ID(N'{dbName}') IS NULL CREATE DATABASE [{dbName}]");
 
-        var script = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.SqlServer.Test.Console.Program), OperationScriptTestHelper.SqlServerOfflineConnection, Schema, SqlServerOperationStore.DefaultTableName);
-        await ExecuteAsync(_connectionString, script);
+        foreach (var batch in await CoreExMigrationTestHelper.GetSqlServerOperationsAsync(Schema, SqlServerOperationStore.DefaultTableName)) await ExecuteAsync(_connectionString, batch);
         await ExecuteAsync(_connectionString, $"CREATE TABLE [{Schema}].[{_businessTable}] ([Id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY)");
         _businessTableCreated = true;
     }
@@ -113,8 +112,7 @@ public class SqlServerOperationStoreTests : OperationStoreTestsBase
     public async Task Migration_Script_Is_Idempotent_For_Schema_And_Creates_Distinct_Tables()
     {
         await ExecuteAsync(_connectionString, $"DROP TABLE IF EXISTS [{Schema}].[OperationAlt]");
-        var script = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.SqlServer.Test.Console.Program), OperationScriptTestHelper.SqlServerOfflineConnection, Schema, "OperationAlt");
-        await ExecuteAsync(_connectionString, script);
+        foreach (var batch in await CoreExMigrationTestHelper.GetSqlServerOperationsAsync(Schema, "OperationAlt")) await ExecuteAsync(_connectionString, batch);
 
         var store = CreateStore(SuiteOptions(), CreateDatabase());
         store.TableName = "OperationAlt";

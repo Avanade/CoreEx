@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Identifies the single JSON/JSONL business record and its selection and occurrence requirements.</summary>
-[CodeGenClass("Unit", Title = "Business unit selection.")]
+[CodeGenClass("Unit", Title = "Business unit selection.", Description = "The `Unit` object identifies the single business-root `record` for a JSON document or JSONL integration; it defines the expected number of units per file, and for JSON documents the selected value kind (array or object) and the literal-member JSON Pointer locating the business value. Selected objects are streamed without materializing a full document model.")]
 [CodeGenCategory("Primary", Title = "Business record, selection, and cardinality.")]
 public class UnitConfig : ConfigBase<CodeGenConfig, CodeGenConfig>
 {

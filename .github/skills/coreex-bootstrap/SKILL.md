@@ -97,7 +97,11 @@ Use `/coreex-expert` when you need CoreEx architecture guidance before choosing 
 @.github/instructions/coreex-host-setup.instructions.md
 @.github/instructions/coreex-domain.instructions.md
 @.github/instructions/coreex-tests.instructions.md
+@.github/instructions/coreex-functions.instructions.md
+@.github/instructions/coreex-files.instructions.md
 @.github/instructions/coreex-tooling.instructions.md
+
+Repository-specific guidance in the root `AGENTS.md`/`CLAUDE.md` and consumer-owned imported instruction files takes precedence over CoreEx defaults where they conflict. Keep local rules in those files; do not edit `coreex-*` assets.
 
 ## Slash commands
 

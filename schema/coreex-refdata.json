@@ -138,6 +138,7 @@
     "Entity": {
       "type": "object",
       "title": "Reference-data entity configuration.",
+      "description": "The \u0060Entity\u0060 object defines a reference-data type within the \u0060entities\u0060 collection; the standard \u0060Id\u0060, \u0060Code\u0060, \u0060Text\u0060, \u0060Description\u0060, \u0060SortOrder\u0060, \u0060IsActive\u0060, \u0060StartsOn\u0060, \u0060EndsOn\u0060 and \u0060ETag\u0060 members are inherited, with additional members declared via \u0060properties\u0060. It drives the generated contract, API controller, service, repository, persistence model accessor and mapper, each of which can be selectively excluded.",
       "properties": {
         "name": {
           "type": "string",
@@ -269,6 +270,7 @@
     "Property": {
       "type": "object",
       "title": "Reference-data property configuration.",
+      "description": "The \u0060Property\u0060 object defines an additional property for a reference-data \u0060Entity\u0060, beyond the inherited standard reference-data members; it controls the generated contract property and its mapping to the corresponding data model property.",
       "properties": {
         "name": {
           "type": "string",

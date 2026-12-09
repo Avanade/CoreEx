@@ -1,14 +1,14 @@
 # CSV parser and assembly settings
 
-
+The `Csv` object defines the CSV dialect (delimiter, quote, comment marker and explicit encoding), the named-header policy for flat files, and the discriminator field index used to route mixed record types. An optional `structure` assembles contiguous routed records into a business-root hierarchy.
 
 ## Property categories
 The `Csv` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.
 
 Category | Description
 -|-
-[`Dialect`](#Dialect) | CSV dialect and explicit encoding.
-[`Routing`](#Routing) | CSV routing and hierarchy.
+[`Dialect`](#dialect) | CSV dialect and explicit encoding.
+[`Routing`](#routing) | CSV routing and hierarchy.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

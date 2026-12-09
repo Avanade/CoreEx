@@ -1,3 +1,3 @@
 -- Create schema: "test"
 
-CREATE SCHEMA "test";
+CREATE SCHEMA IF NOT EXISTS "test";

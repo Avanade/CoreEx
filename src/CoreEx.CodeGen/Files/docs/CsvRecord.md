@@ -1,6 +1,6 @@
 # CSV record routing
 
-
+The `CsvRecord` object defines CSV-specific routing for one `Record`; the exact discriminator `match` value selects the record type, and for unordered routes the `cardinality` and optional first/last `position` constrain its occurrences per file.
 
 ## Properties
 The `CsvRecord` object supports a number of properties that control the generated code output. The following properties with a bold name are those that are more typically used (considered more important).

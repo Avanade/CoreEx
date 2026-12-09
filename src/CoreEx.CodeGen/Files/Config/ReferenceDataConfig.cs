@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Declares validation of a CSV string code against an existing reference-data collection.</summary>
-[CodeGenClass("ReferenceData", Title = "Reference-data code validation.")]
+[CodeGenClass("ReferenceData", Title = "Reference-data code validation.", Description = "The `ReferenceData` object declares that a string `Property` value is a code that must be validated against an existing reference-data collection of the specified CLR type; inactive codes are rejected unless explicitly allowed.")]
 [CodeGenCategory("Validation", Title = "Typed code lookup.")]
 public class ReferenceDataConfig : ConfigBase<CodeGenConfig, PropertyConfig>
 {

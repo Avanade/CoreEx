@@ -3,7 +3,7 @@ namespace CoreEx.CodeGen.RefData.Config;
 /// <summary>
 /// Provides the property code-generation configuration.
 /// </summary>
-[CodeGenClass("Property", Title = "Reference-data property configuration.")]
+[CodeGenClass("Property", Title = "Reference-data property configuration.", Description = "The `Property` object defines an additional property for a reference-data `Entity`, beyond the inherited standard reference-data members; it controls the generated contract property and its mapping to the corresponding data model property.")]
 [CodeGenCategory("Primary", Title = "Provides the _primary_ configuration.")]
 [CodeGenCategory("Repository", Title = "Provides the configuration for the generated repository code.")]
 [CodeGenCategory("Exclude", Title = "Provides the configuration for code generation exclusion.")]

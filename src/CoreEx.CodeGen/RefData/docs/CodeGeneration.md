@@ -7,11 +7,11 @@ The `CodeGeneration` object supports a number of properties that control the gen
 
 Category | Description
 -|-
-[`Primary`](#Primary) | Provides the _primary_ configuration.
-[`API`](#API) | Provides the configuration for the generated API code.
-[`Repository`](#Repository) | Provides the configuration for the generated repository code.
-[`Paths`](#Paths) | Provides the configuration for the paths used in code generation.
-[`Collections`](#Collections) | Provides the collections configuration.
+[`Primary`](#primary) | Provides the _primary_ configuration.
+[`API`](#api) | Provides the configuration for the generated API code.
+[`Repository`](#repository) | Provides the configuration for the generated repository code.
+[`Paths`](#paths) | Provides the configuration for the paths used in code generation.
+[`Collections`](#collections) | Provides the collections configuration.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

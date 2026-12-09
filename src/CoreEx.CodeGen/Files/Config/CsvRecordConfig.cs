@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines CSV-specific routing for one record type.</summary>
-[CodeGenClass("CsvRecord", Title = "CSV record routing.")]
+[CodeGenClass("CsvRecord", Title = "CSV record routing.", Description = "The `CsvRecord` object defines CSV-specific routing for one `Record`; the exact discriminator `match` value selects the record type, and for unordered routes the `cardinality` and optional first/last `position` constrain its occurrences per file.")]
 [CodeGenCategory("Primary", Title = "Discriminator and record occurrences.")]
 public class CsvRecordConfig : ConfigBase<CodeGenConfig, RecordConfig>
 {

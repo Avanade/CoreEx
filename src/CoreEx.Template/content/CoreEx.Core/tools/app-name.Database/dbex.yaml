@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/DbEx/refs/heads/main/schema/dbex.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/CoreEx/refs/heads/main/schema/coreex-dbex.json
 dotNetDataProjectPath: ../../src/app-name.Infrastructure
 # #if implement-postgres
 schema: pg-schema
@@ -7,13 +7,6 @@ schema: domain-name
 # #endif
 # #if outbox-enabled
 outbox: true
-# #if implement-postgres
-outboxName: outbox
-# #elseif (implement-sqlserver)
-outboxName: Outbox
-# #endif
-# #else
-outbox: false
 # #endif
 tables:
 # Reference-data

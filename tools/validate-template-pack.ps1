@@ -165,6 +165,9 @@ $testScenarios = @(
                 ".github/docs/coreex/files/Metadata.md"
                 ".github/docs/coreex/files/Unit.md"
                 ".github/docs/coreex/schema/coreex-files.json"
+                ".github/docs/coreex/schema/coreex-dbex.json"
+                ".github/docs/coreex/database/README.md"
+                ".github/docs/coreex/database/CodeGeneration.md"
                 ".github/instructions/coreex-functions.instructions.md"
                 ".github/skills/coreex-functions/SKILL.md"
                 ".github/skills/coreex-functions/references/workflow.md"
@@ -239,6 +242,9 @@ $testScenarios = @(
                 ".github/docs/coreex/files/MIGRATION.md"                       = "CoreEx.IO 4.3 to 4.4 migration"
                 ".github/skills/coreex-file/SKILL.md"                          = "/.github/docs/coreex/files/MIGRATION.md"
                 ".github/docs/coreex/schema/coreex-files.json"                 = '"discriminatorIndex"'
+                ".github/docs/coreex/schema/coreex-dbex.json"                  = '"outboxName"'
+                ".github/docs/coreex/database/README.md"                      = "outbox: true"
+                ".github/docs/coreex/database/CodeGeneration.md"              = "operationsSchema"
                 ".github/skills/coreex-scaffold/SKILL.md"                      = "coreex-solution"
                 ".github/skills/coreex-scaffold/references/workflow.md"        = "preserve it exactly"
                 ".github/skills/coreex-scaffold/references/local-infrastructure.md" = "CoreExInfrastructureSetup"
@@ -272,6 +278,9 @@ $testScenarios = @(
                 ".github/docs/coreex/files/Metadata.md"
                 ".github/docs/coreex/files/Unit.md"
                 ".github/docs/coreex/schema/coreex-files.json"
+                ".github/docs/coreex/schema/coreex-dbex.json"
+                ".github/docs/coreex/database/README.md"
+                ".github/docs/coreex/database/CodeGeneration.md"
                 ".github/instructions/coreex.instructions.md"
                 ".github/instructions/coreex-validators.instructions.md"
                 ".github/skills/coreex-docs-sync/SKILL.md"
@@ -346,9 +355,13 @@ $testScenarios = @(
             )
             FileContains = @{
                 "src/App.Infrastructure/App.Infrastructure.csproj" = "CoreEx.Database.Postgres"
-                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.Database.Postgres"'
-                "tools/App.Database/Program.cs" = "AddAssembly<SqlStatement>().AddAssembly<PostgresDatabase>().AddAssembly<Program>()"
+                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.CodeGen"'
+                "tools/App.Database/Program.cs" = ".AddCoreExAssemblies<Program>()"
+                "tools/App.Database/GlobalUsing.cs" = "global using DbEx.Postgres.Console;"
                 "tests/Directory.Build.props" = "IDE1006"
+            }
+            FileNotContains = @{
+                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.Database.Postgres"'
             }
         }
         Build      = $true
@@ -375,8 +388,12 @@ $testScenarios = @(
             )
             FileContains = @{
                 "src/App.Infrastructure/App.Infrastructure.csproj" = "CoreEx.Database.SqlServer"
+                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.CodeGen"'
+                "tools/App.Database/Program.cs" = ".AddCoreExAssemblies<Program>()"
+                "tools/App.Database/GlobalUsing.cs" = "global using DbEx.SqlServer.Console;"
+            }
+            FileNotContains = @{
                 "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.Database.SqlServer"'
-                "tools/App.Database/Program.cs" = "AddAssembly<SqlStatement>().AddAssembly<SqlServerDatabase>().AddAssembly<Program>()"
             }
         }
         Build      = $true
@@ -397,18 +414,18 @@ $testScenarios = @(
             # Migration filenames must be kebab-case; schema identifiers inside must be snake_case.
             FilesPresent     = @(
                 "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-schema.pgsql"
-                "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-outbox-tables.pgsql"
             )
+            FilesAbsent      = @("tools/Contoso.ProductCatalog.Database/Migrations/*-outbox-tables.pgsql")
             FileContains     = @{
                 "tools/Contoso.ProductCatalog.Database/dbex.yaml"               = "schema: product_catalog"
                 "tools/Contoso.ProductCatalog.Database/Program.cs"              = '"product_catalog"'
                 "tools/Contoso.ProductCatalog.Database/Data/ref-data.seed.yaml" = "product_catalog:"
+                "README.md"                                                   = "CoreEx outbox migrations"
                 # docker-compose project names reject dots (e.g. podman) - must be fully kebab-case, not just lower-cased.
                 "docker-compose.yml"                                            = "name: contoso-product-catalog"
             }
             GlobFileContains = @{
                 "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-schema.pgsql"        = '"product_catalog"'
-                "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-outbox-tables.pgsql" = '"product_catalog"."outbox"'
             }
         }
         Build       = $false
@@ -429,20 +446,66 @@ $testScenarios = @(
             # Migration filenames must be kebab-case; schema identifiers inside must be PascalCase.
             FilesPresent     = @(
                 "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-schema.sql"
-                "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-outbox-tables.sql"
             )
+            FilesAbsent      = @("tools/Contoso.ProductCatalog.Database/Migrations/*-outbox-tables.sql")
             FileContains     = @{
                 "tools/Contoso.ProductCatalog.Database/dbex.yaml"  = "schema: ProductCatalog"
                 "tools/Contoso.ProductCatalog.Database/Program.cs" = '"ProductCatalog"'
+                "README.md"                                       = "CoreEx outbox migrations"
                 # docker-compose project names reject dots (e.g. podman) - must be fully kebab-case, not just lower-cased.
                 "docker-compose.yml"                                = "name: contoso-product-catalog"
             }
             GlobFileContains = @{
                 "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-schema.sql"        = "[ProductCatalog]"
-                "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-outbox-tables.sql" = "[ProductCatalog].[Outbox]"
             }
         }
         Build       = $false
+    },
+    @{
+        Name       = "coreex-postgres-no-outbox"
+        Template   = "coreex"
+        Parameters = @{
+            "data-provider"      = "Postgres"
+            "messaging-provider" = "None"
+            "refdata-enabled"    = "false"
+            "outbox-enabled"     = "false"
+        }
+        TestPath   = "test-coreex-postgres-no-outbox"
+        Verify     = @{
+            FileNotContains = @{
+                "tools/App.Database/dbex.yaml" = "outbox"
+            }
+            FileContains = @{
+                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.CodeGen"'
+                "tools/App.Database/Program.cs" = ".AddCoreExAssemblies<Program>()"
+                "tools/App.Database/GlobalUsing.cs" = "global using CoreEx.CodeGen.Database;"
+            }
+            FilesAbsent = @("tools/App.Database/Migrations/*-outbox-tables.pgsql")
+        }
+        Build      = $true
+    },
+    @{
+        Name       = "coreex-sqlserver-no-outbox"
+        Template   = "coreex"
+        Parameters = @{
+            "data-provider"      = "SqlServer"
+            "messaging-provider" = "None"
+            "refdata-enabled"    = "false"
+            "outbox-enabled"     = "false"
+        }
+        TestPath   = "test-coreex-sqlserver-no-outbox"
+        Verify     = @{
+            FileNotContains = @{
+                "tools/App.Database/dbex.yaml" = "outbox"
+            }
+            FileContains = @{
+                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.CodeGen"'
+                "tools/App.Database/Program.cs" = ".AddCoreExAssemblies<Program>()"
+                "tools/App.Database/GlobalUsing.cs" = "global using CoreEx.CodeGen.Database;"
+            }
+            FilesAbsent = @("tools/App.Database/Migrations/*-outbox-tables.sql")
+        }
+        Build      = $true
     },
     @{
         Name       = "coreex-no-data-provider"

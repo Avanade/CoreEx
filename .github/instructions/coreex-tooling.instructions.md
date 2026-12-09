@@ -235,40 +235,42 @@ ref-data:
 |---|---|
 | `DbEx.SqlServer` | SQL Server domains; `SqlServerMigrationConsole` |
 | `DbEx.Postgres` | PostgreSQL domains; `PostgresMigrationConsole` |
-| `CoreEx.Database` | `SqlStatement` type — add its assembly to the migration runner for extended schema scripts |
-| `CoreEx.Database.SqlServer` / `CoreEx.Database.Postgres` | Provider-specific operation script resources |
+| `CoreEx.CodeGen` | CoreEx EF model templates and YAML-driven outbox/operations migrations and outbox routine templates; development-time only, same version as CoreEx runtime packages |
+| `CoreEx.Database` | Runtime ADO.NET abstractions and `SqlStatement`; not required by the Database project solely for DbEx code generation |
+| `CoreEx.Database.SqlServer` / `CoreEx.Database.Postgres` | Provider-specific runtime implementations; not required by the Database project solely for DbEx code generation |
 
 > **Polyglot**: Use `PostgresMigrationConsole` with `.pgsql` scripts and PostgreSQL functions for PostgreSQL domains. Use `SqlServerMigrationConsole` with `.sql` scripts and stored procedures for SQL Server domains. Choose the correct package per domain.
 
 ### `Program.cs` pattern
 
-The generated baseline has these common calls (PostgreSQL example; for SQL Server use `SqlServerMigrationConsole`, `SqlServerDatabase`, and the `CoreEx.Database.SqlServer` / `DbEx.SqlServer.Console` namespaces):
+The generated baseline has these common calls (PostgreSQL example; for SQL Server use `SqlServerMigrationConsole` and `DbEx.SqlServer.Console`):
 
 ```csharp
-using CoreEx.Database;
-using CoreEx.Database.Postgres;
-using DbEx.Migration;
-using DbEx.Postgres.Console;
+// GlobalUsing.cs.
+global using CoreEx.CodeGen.Database;
+global using DbEx.Migration;
+global using DbEx.Postgres.Console;
 
+// Program.cs.
 public static Task<int> Main(string[] args) => new PostgresMigrationConsole("Server=127.0.0.1;Database=mydb;Username=postgres;Password=...")
     .Configure(c => ConfigureMigrationArgs(c.Args))
     .RunAsync(args);
 
 public static MigrationArgs ConfigureMigrationArgs(MigrationArgs args)
 {
-    args.AddAssembly<SqlStatement>().AddAssembly<PostgresDatabase>().AddAssembly<Program>();
+    args.AddCoreExAssemblies<Program>();
     args.DataResetFilterPredicate = ts => ts.Schema == "{domain-schema}";   // Only reset data for this domain's schema.
     return args;
 }
 ```
 
-**Keep all three registrations in `ConfigureMigrationArgs`, with `Program` last.** `SqlStatement` supplies the CoreEx EF code-generation templates; the provider's `PostgresDatabase` or `SqlServerDatabase` assembly supplies `script operations` to DbEx 3.5.0; `Program` supplies the application's embedded `Migrations/`, `Schema/`, and `Data/` resources. API integration tests call `ConfigureMigrationArgs` directly (e.g. `MigrateXxxDataAsync<TestData>(…, DbMigration.ConfigureMigrationArgs)`), so registering the application only in `Main` leaves those tests without migrations or seed data.
+**Keep registrations in `ConfigureMigrationArgs`, with `Program` last.** `AddCoreExAssemblies<Program>()` registers CoreEx's EF templates and migration generators (the exact CoreEx assemblies are an internal detail), then `Program`, which supplies the application's embedded `Migrations/`, `Schema/`, and `Data/` resources. The provider console package already supplies its DbEx provider assembly, so do not register the CoreEx runtime provider assembly. This registers generators only; `dbex.yaml` remains the feature switch. API integration tests call `ConfigureMigrationArgs` directly (e.g. `MigrateXxxDataAsync<TestData>(…, DbMigration.ConfigureMigrationArgs)`), so registering the application only in `Main` leaves those tests without migrations or seed data.
 
-Construct the migration console directly, not with `Create<Program>()`: DbEx probes in reverse registration order and ignores duplicate registrations, so pre-registering `Program` prevents the later call from giving application resources precedence. Use database types as provider assembly markers, not operation-store types. Existing projects need the matching provider package and registration.
+Construct the migration console directly, not with `Create<Program>()`: DbEx probes in reverse registration order and ignores duplicate registrations, so pre-registering `Program` prevents the later call from giving application resources precedence.
 
 **Optional additions** (only when the domain needs them — not in the baseline):
 - `.DataParserArgs.RefDataColumnDefault("<Column>", _ => <value>)` — default a **domain-specific** ref-data seed column when the YAML omits it (e.g. `Scale` for a `UnitOfMeasure`). Add one per such column; omit entirely if not needed. (Do **not** do this for `SortOrder` — it is auto-assigned, see below.)
-- `.IncludeExtendedSchemaScripts()` — enable the extended `SqlStatement`-based schema scripting when the domain uses it.
+- `.IncludeExtendedSchemaScripts()` — enable the DbEx provider's extended schema scripting when the domain uses it.
 
 ### DbEx commands
 
@@ -282,7 +284,7 @@ Run with `dotnet run -- <command>`. Default (no arguments) runs `All`.
 | `Schema` | Drops and re-creates idempotent schema objects from `Schema/` on every run (stored procs, functions) |
 | `Data` | Applies YAML/JSON seed data with INSERT or MERGE semantics |
 | `Reset` | Deletes all data from the database (scoped by `DataResetFilterPredicate`) |
-| `Script` | Exports a timestamped migration; `--help` discovers registered templates, including `operations` when the CoreEx provider assembly is registered. Export does not execute or overwrite SQL |
+| `Script` | Exports a timestamped migration; `--help` discovers registered templates. Export does not execute or overwrite SQL |
 | `Drop` | Drops the database |
 | `Inspect` | Read-only; reports existence and current column schema (type, nullability, default, PK, identity, computed, unique, and whether it is reference data) for one or more tables in a schema, as markdown. Safe to run freely |
 
@@ -299,17 +301,13 @@ Composite commands for common scenarios:
 
 ### Provisioning the Transactional Outbox
 
-The outbox table(s) are created via a DbEx-generated migration script — never hand-authored. This applies only to domains that have a `*.Database` project (i.e. a `data-provider` other than `None`).
+For SQL Server and PostgreSQL only, CoreEx.CodeGen owns relational outbox provisioning; Cosmos provisioning is unchanged. Set `outbox: true` in `dbex.yaml` to generate the outbox/lease migration and the six provider routines; set `operations: true` to generate the asynchronous operations table migration. The root `schema` supplies the default schema, while `outboxSchema` / `operationsSchema` optionally override it; `outboxName` / `operationsName` optionally override provider defaults. Keep these values aligned with runtime configuration. DbEx `Migrate` applies and journals the generated files. When CodeGen creates a migration, the command stops before schema deployment; rebuild the Database project and rerun `dotnet run -- All` so DbEx can embed and apply the migration. Never hand-author these CoreEx migrations. Later table changes arrive as new, timestamped CoreEx migrations with distinct descriptive suffixes; do not edit an applied file.
 
-When a solution is scaffolded with outbox enabled, the `coreex` template **already ships the outbox create migration script** (`*-create-<schema>-outbox-tables.{sql,pgsql}`) under `Migrations/`. In that case nothing needs scaffolding — the script just needs to be applied via `Migrate`. Only scaffold a new create script when one does **not** already exist (e.g. outbox was enabled after the solution was generated).
+Defaults are `Outbox`/`OutboxLease` (SQL Server) and `outbox`/`outbox_lease` (PostgreSQL); custom names also require matching publisher/relay statement overrides. Existing applications retain their journaled migrations; generated CoreEx create scripts check for existing objects so legacy and new scripts can coexist. For existing non-default names or schemas, specify `outboxName` / `outboxSchema` or `operationsName` / `operationsSchema` explicitly; CoreEx does not infer names from old migration filenames.
 
-> **Migration scripts are immutable once applied.** A create script runs exactly once and is never re-run, regenerated, or edited. If the outbox schema later needs to change (e.g. a DbEx version bump alters its shape), author a **new** timestamped `ALTER` migration script for the delta — do not modify or re-scaffold the original create script.
+The operations table defaults to `Operation`/`operation`; set `operationsName` or `operationsSchema` to non-default values and configure the same values on the store with `Add{Provider}OperationStore(schema: "...", configure: (_, s) => s.TableName = "...")`.
 
-> **Creation procedure → skill.** To provision the outbox table(s), invoke the
-> [`coreex-db-migration`](/.github/skills/coreex-db-migration/SKILL.md) skill (its **Outbox provisioning** section).
-> It validates `dbex.yaml` (`outbox: true`, plus `schema:` and `outboxName:` values), reuses the template-shipped
-> create script when present or scaffolds `dotnet run -- script outbox <schema> <name>` when absent, and applies via
-> `dotnet run -- CreateMigrateAndCodeGen`. The immutability invariant above still holds.
+Use the [`coreex-db-migration`](/.github/skills/coreex-db-migration/SKILL.md) skill's **Outbox provisioning** flow. DbEx 3.6.0 no longer exports an outbox Script command. Local `Scripts/Database.yaml` overrides must inherit `Database.yaml` to retain provider/CoreEx generators; a non-inheriting script intentionally replaces them. See the [Database guide](/src/CoreEx.CodeGen/Database/README.md) (consumer cache: `.github/docs/coreex/database/README.md`) and its generated `dbex.yaml` configuration reference (consumer cache: `.github/docs/coreex/database/CodeGeneration.md`, `Table.md`, `Column.md`).
 
 ### `dbex.yaml` structure
 
@@ -319,10 +317,10 @@ Schema, table, and column names follow the casing convention of the target datab
 
 ```yaml
 # PostgreSQL example
-# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/DbEx/refs/heads/main/schema/dbex.json
-schema: products        # snake_case schema name
-outbox: true            # generate full transactional outbox infrastructure
-outboxName: outbox      # prefix for outbox tables and functions
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/CoreEx/refs/heads/main/schema/coreex-dbex.json
+schema: products        # snake_case schema name shared by outbox and operations objects
+outbox: true
+operations: true
 tables:
 # Reference-data tables
 - name: brand
@@ -335,10 +333,9 @@ tables:
 
 ```yaml
 # SQL Server example
-# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/DbEx/refs/heads/main/schema/dbex.json
-schema: Products        # PascalCase schema name
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/CoreEx/refs/heads/main/schema/coreex-dbex.json
+schema: Products        # PascalCase schema name shared by outbox and operations objects
 outbox: true
-outboxName: Outbox      # prefix for outbox tables and stored procedures
 tables:
 # Reference-data tables
 - name: Brand
@@ -453,11 +450,9 @@ dotnet run -- script schema <schema>            # new schema (rarely needed — 
 dotnet run -- script create <schema> <table>    # new table
 dotnet run -- script alter  <schema> <table>    # alter an existing table
 dotnet run -- script refdata <schema> <table>   # new reference-data table
-dotnet run -- script outbox <schema> <name>     # transactional outbox table(s)
-dotnet run -- script operations <schema> <table> # operations table (provider assembly registered)
 ```
 
-`script operations` defaults its schema from top-level `dbex.yaml` `schema`, falling back to the literal `Schema`, and its table to `Operation` (SQL Server) or `operation` (PostgreSQL). Explicit arguments or `-p Param1=... -p Param2=...` override defaults; a non-default table name must also be set on the store via `Add{Provider}OperationStore((_, s) => s.TableName = "...")`. Use simple identifiers; template substitution does not escape SQL delimiters. Review and check in the snapshot, then rebuild the Database project so `Migrate` can read it as an embedded resource.
+CoreEx outbox and operations tables are generated as timestamped, gen-once migrations by the `outbox` and `operations` settings in `dbex.yaml` (see [Provisioning the Transactional Outbox](#provisioning-the-transactional-outbox)).
 
 **Naming convention** (what `Script` produces, and what any hand-named file must match): `yyyyMMdd-HHmmss-<kebab-description>.{sql|pgsql}`.
 - The leading segment is the **current UTC date *and* time** (`yyyyMMdd-HHmmss`) at the moment of creation — **not** a placeholder date (e.g. `20250101`) and **not** a per-day incrementing index (e.g. `000001`). The time component provides natural ordering and uniqueness without tracking indices.
@@ -579,12 +574,14 @@ When asked to create or change a database table for a .NET entity (e.g. *"create
 >   default to `{Name}Id` + `REFERENCES`; use an Id reference only when the user explicitly asks.
 > - Logical (soft) delete on root/aggregate tables is `[IsDeleted] BIT NOT NULL DEFAULT (0)` /
 >   `is_deleted BOOLEAN NOT NULL DEFAULT FALSE` — **NOT NULL**, defaults false, no contract property (default yes; confirm).
-> - **Never** add `IF NOT EXISTS` / `IF OBJECT_ID(...)` guards to make a failing script "pass" — re-inspect and author
->   an `ALTER` for a real delta instead.
+> - For application-owned table migrations, do not add `IF NOT EXISTS` / `IF OBJECT_ID(...)` guards to make a failing
+>   script "pass" — re-inspect and author an `ALTER` for a real delta instead. CoreEx-owned outbox/operations baseline
+>   migrations are the deliberate exception: they use object-existence guards so they can coexist with consumers'
+>   already-journaled legacy migrations.
 
 ### `Schema` — idempotent objects
 
-Objects under `Schema/` are dropped and re-created on every `Schema` run, making them safely idempotent. When `outbox: true` is set in `dbex.yaml`, DbEx generates the full outbox schema objects here:
+Objects under `Schema/` are dropped and re-created on every `Schema` run, making them safely idempotent. When `outbox: true` is set in `dbex.yaml`, the registered CoreEx.CodeGen extension generates the outbox routines here:
 
 | SQL Server | PostgreSQL |
 |---|---|
@@ -710,7 +707,7 @@ What the gate does not cover:
 - Do not edit `*.g.cs`, `*.g.sql`, or `*.g.pgsql` files directly — they are owned by `*.CodeGen` or `*.Database` tooling.
 - Do not use SQL Server packages (`DbEx.SqlServer`) in PostgreSQL domains or vice versa.
 - Do not alter applied migration scripts — subsequent schema changes require new scripts.
-- Do not hand-author the outbox stored procedures or functions — set `outbox: true` in `dbex.yaml` and let DbEx generate them.
+- Do not hand-author the outbox stored procedures or functions — register the CoreEx.CodeGen Database extension and set `outbox: true` in `dbex.yaml`. Do not hand-author or export the outbox or operations tables either; use `outbox: true` or `operations: true` so CoreEx generates the timestamped, gen-once migration.
 - Do not write persistence models or `DbContext` partials by hand — run `dotnet run -- CodeGen` (or `dotnet run -- All`) to regenerate.
 - Do not hand-create or hand-name migration script files — scaffold via `dotnet run -- script <type> ...`; names must be `yyyyMMdd-HHmmss-<kebab-name>` using the current date+time (never a placeholder date or a per-day index) and be fully kebab-lower-case.
 - Do not author a schema-create script — the template already provides the default schema; only create one if the user explicitly asks for an additional schema.
@@ -736,5 +733,6 @@ What the gate does not cover:
 
 - [Tooling Guide](https://github.com/Avanade/CoreEx/blob/main/samples/docs/tooling.md) — full `*.CodeGen` and `*.Database` walkthrough with command reference.
 - [CodeGen Schema Docs](https://github.com/Avanade/CoreEx/tree/main/src/CoreEx.CodeGen/RefData/docs) — `ref-data.yaml` schema: `CodeGeneration.md`, `Entity.md`, `Property.md`.
+- [Database Config Docs](https://github.com/Avanade/CoreEx/tree/main/src/CoreEx.CodeGen/Database/docs) — `dbex.yaml` schema (CoreEx outbox/operations plus inherited DbEx settings): `CodeGeneration.md`, `Table.md`, `Column.md`.
 - [DbEx on GitHub](https://github.com/Avanade/DbEx) — DbEx command reference, YAML schema, and migration script conventions.
 - [OnRamp on GitHub](https://github.com/Avanade/OnRamp) — Handlebars-based code generation engine used by `*.CodeGen`.

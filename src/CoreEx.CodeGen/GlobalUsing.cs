@@ -1,10 +1,14 @@
 global using CoreEx.CodeGen.RefData.Config;
+global using DbEx;
+global using DbEx.Migration;
 global using McMaster.Extensions.CommandLineUtils;
 global using Microsoft.Extensions.Logging;
 global using OnRamp;
 global using OnRamp.Config;
 global using OnRamp.Generators;
 global using System.Diagnostics;
+global using System.Diagnostics.CodeAnalysis;
+global using System.Globalization;
 global using System.Reflection;
 global using System.Text.Json;
 global using System.Text.Json.Serialization;

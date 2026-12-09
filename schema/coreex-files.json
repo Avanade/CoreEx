@@ -5,6 +5,7 @@
     "CodeGeneration": {
       "type": "object",
       "title": "File processing code-generation.",
+      "description": "The \u0060CodeGeneration\u0060 object defines the root of a \u0060*-file.yaml\u0060 configuration; it describes one host-neutral CSV, JSON document, or JSONL integration, its typed wire \u0060records\u0060, optional file-level \u0060metadata\u0060, and the destination project, folder and namespace for the generated wire, mapping, validation, context and processor code. Scoped handlers are generated once and remain handwritten thereafter.",
       "properties": {
         "name": {
           "type": "string",
@@ -125,6 +126,7 @@
     "Csv": {
       "type": "object",
       "title": "CSV parser and assembly settings.",
+      "description": "The \u0060Csv\u0060 object defines the CSV dialect (delimiter, quote, comment marker and explicit encoding), the named-header policy for flat files, and the discriminator field index used to route mixed record types. An optional \u0060structure\u0060 assembles contiguous routed records into a business-root hierarchy.",
       "properties": {
         "delimiter": {
           "type": "string",
@@ -181,6 +183,7 @@
     "Structure": {
       "type": "object",
       "title": "Hierarchical file structure.",
+      "description": "The \u0060Structure\u0060 object declares the CSV business-root hierarchy; the \u0060root\u0060 node and its ordered descendants describe how contiguous routed records are assembled into a single business unit.",
       "properties": {
         "root": {
           "title": "Business root.",
@@ -198,6 +201,7 @@
     "Node": {
       "type": "object",
       "title": "Hierarchy position.",
+      "description": "The \u0060Node\u0060 object declares one contiguous position within a CSV \u0060Structure\u0060 hierarchy; it references a declared \u0060record\u0060, its occurrences per parent (or per file for the root), and any ordered \u0060children\u0060. A node with children produces an assembled group type; a leaf node projects the record directly.",
       "properties": {
         "record": {
           "type": "string",
@@ -233,6 +237,7 @@
     "Json": {
       "type": "object",
       "title": "Shared JSON mapping settings.",
+      "description": "The \u0060Json\u0060 object defines shared JSON mapping settings applicable to both JSON documents and JSONL; the unknown-member policy determines whether unmapped members are ignored or rejected, and the maximum depth bounds parser nesting.",
       "properties": {
         "unknownMemberPolicy": {
           "type": "string",
@@ -253,6 +258,7 @@
     "Jsonl": {
       "type": "object",
       "title": "JSONL framing and routing.",
+      "description": "The \u0060Jsonl\u0060 object defines JSONL-only framing and opt-in routing; the blank-line policy governs empty lines, and the optional \u0060discriminator\u0060 names the exact direct string member used to route each line to a \u0060Record\u0060.",
       "properties": {
         "discriminator": {
           "type": "string",
@@ -273,6 +279,7 @@
     "Unit": {
       "type": "object",
       "title": "Business unit selection.",
+      "description": "The \u0060Unit\u0060 object identifies the single business-root \u0060record\u0060 for a JSON document or JSONL integration; it defines the expected number of units per file, and for JSON documents the selected value kind (array or object) and the literal-member JSON Pointer locating the business value. Selected objects are streamed without materializing a full document model.",
       "properties": {
         "record": {
           "type": "string",
@@ -309,6 +316,7 @@
     "Metadata": {
       "type": "object",
       "title": "File metadata.",
+      "description": "The \u0060Metadata\u0060 object declares one file-level metadata record (for example a header or trailer) by its logical name and declared wire-record type. Format-specific settings control where the metadata occurs: CSV and JSONL by position, and JSON documents by JSON Pointer.",
       "properties": {
         "name": {
           "type": "string",
@@ -356,6 +364,7 @@
     "CsvMetadata": {
       "type": "object",
       "title": "CSV metadata settings.",
+      "description": "The \u0060CsvMetadata\u0060 object defines CSV-specific placement for one file-level \u0060Metadata\u0060 record; the optional \u0060position\u0060 restricts it to the first or last record of the file.",
       "properties": {
         "position": {
           "type": "string",
@@ -372,6 +381,7 @@
     "JsonlMetadata": {
       "type": "object",
       "title": "JSONL metadata placement.",
+      "description": "The \u0060JsonlMetadata\u0060 object defines JSONL-specific placement for one file-level \u0060Metadata\u0060 record; the \u0060position\u0060 restricts its source order among all non-skipped lines.",
       "properties": {
         "position": {
           "type": "string",
@@ -388,6 +398,7 @@
     "JsonDocumentMetadata": {
       "type": "object",
       "title": "JSON document metadata selector.",
+      "description": "The \u0060JsonDocumentMetadata\u0060 object defines the JSON document selector for one file-level \u0060Metadata\u0060 record; the \u0060path\u0060 is a JSON Pointer identifying the metadata object within the document.",
       "properties": {
         "path": {
           "type": "string",
@@ -401,6 +412,7 @@
     "Record": {
       "type": "object",
       "title": "File record.",
+      "description": "The \u0060Record\u0060 object declares one typed wire record within the \u0060records\u0060 collection; its \u0060name\u0060 is the logical record key and is suffixed to the definition \u0060name\u0060 to form the generated type name. CSV and JSONL routing settings select which source records or lines map to it, and \u0060properties\u0060 define its mapped fields.",
       "properties": {
         "name": {
           "type": "string",
@@ -442,6 +454,7 @@
     "CsvRecord": {
       "type": "object",
       "title": "CSV record routing.",
+      "description": "The \u0060CsvRecord\u0060 object defines CSV-specific routing for one \u0060Record\u0060; the exact discriminator \u0060match\u0060 value selects the record type, and for unordered routes the \u0060cardinality\u0060 and optional first/last \u0060position\u0060 constrain its occurrences per file.",
       "properties": {
         "match": {
           "type": "string",
@@ -474,6 +487,7 @@
     "JsonlRecord": {
       "type": "object",
       "title": "JSONL record route.",
+      "description": "The \u0060JsonlRecord\u0060 object defines one explicit JSONL route for a \u0060Record\u0060; the case-sensitive \u0060match\u0060 value is compared to the configured discriminator member, independent of any nested type occurrences.",
       "properties": {
         "match": {
           "type": "string",
@@ -487,6 +501,7 @@
     "Property": {
       "type": "object",
       "title": "File record property.",
+      "description": "The \u0060Property\u0060 object declares one mapped field of a \u0060Record\u0060: either a scalar value, a nested object \u0060record\u0060, or a nested \u0060collection\u0060. It defines the source field name, the generated C# property name and logical type, CSV positional selection and conversion, optional reference-data code validation, and pure (side-effect free) typed validation rules.",
       "properties": {
         "name": {
           "type": "string",
@@ -631,6 +646,7 @@
     "Collection": {
       "type": "object",
       "title": "Nested collection occurrence.",
+      "description": "The \u0060Collection\u0060 object declares a nested collection occurrence for a \u0060Property\u0060; the elements are either a referenced nested \u0060record\u0060 or a scalar \u0060type\u0060. The \u0060cardinality\u0060 and optional \u0060maxItems\u0060 constrain the number of elements, and are enforced by the generated validator after deserialization.",
       "properties": {
         "record": {
           "type": "string",
@@ -675,6 +691,7 @@
     "CsvProperty": {
       "type": "object",
       "title": "CSV property selector.",
+      "description": "The \u0060CsvProperty\u0060 object defines the CSV-specific positional selector for one \u0060Property\u0060; the zero-based \u0060index\u0060 identifies the source field within the record.",
       "properties": {
         "index": {
           "type": "integer",
@@ -686,6 +703,7 @@
     "ReferenceData": {
       "type": "object",
       "title": "Reference-data code validation.",
+      "description": "The \u0060ReferenceData\u0060 object declares that a string \u0060Property\u0060 value is a code that must be validated against an existing reference-data collection of the specified CLR type; inactive codes are rejected unless explicitly allowed.",
       "properties": {
         "type": {
           "type": "string",

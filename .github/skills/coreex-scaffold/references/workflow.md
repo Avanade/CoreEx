@@ -414,7 +414,7 @@ For local development there are two validation modes:
 - For Functions Blob/Service Bus local setup, prefer the focused [local infrastructure recipe](local-infrastructure.md) over copying the full fallback stack. Keep test-owned entities in C# rather than adding them to emulator JSON.
 - If the generated shape includes SQL Server, Postgres, the Cosmos emulator, Redis, or Service Bus and the repo lacks a root `docker-compose.yml`, create one before trying to run broader tests.
 - If Service Bus emulator wiring is needed and the repo lacks `servicebus/Config.json`, create it before starting the dependency stack.
-- For `tools/[solution].Database`, run from that directory. In relational domains this ensures `dbex.yaml` is discovered correctly; in Cosmos domains it keeps the provisioning console aligned with its embedded `Data/*` resources. Prefer `dotnet run -- All` for first-run local setup and `dotnet run -- CodeGen` or `dotnet run -- Database` for narrower relational follow-up work.
+- For `tools/[solution].Database`, run from that directory. In relational domains this ensures `dbex.yaml` is discovered correctly; in Cosmos domains it keeps the provisioning console aligned with its embedded `Data/*` resources. Prefer `dotnet run -- All` for first-run local setup and `dotnet run -- CodeGen` or `dotnet run -- Database` for narrower relational follow-up work. When CoreEx.CodeGen creates a new relational outbox or operations migration, DbEx stops after generation; rebuild the Database project to embed the migration, then rerun `dotnet run -- All` to apply and journal it. Do not rerun before rebuilding: DbEx rejects migrations missing from the assembly's embedded resources. See the outbox workflow in `coreex-db-migration`.
 - For `tools/[solution].CodeGen`, run from that directory so `ref-data.yaml` is discovered correctly.
 - If `refdata-enabled` is `true`, call out `tools/[solution].CodeGen` as the next step, or run it only when the user wants the repo left in a fully generated state.
 - If `data-provider != None`, call out `tools/[solution].Database` as the next step, or run it only when the user wants local persistence setup as part of scaffolding. Relational domains create schema/migrations; Cosmos domains provision containers and seed data.
@@ -429,7 +429,7 @@ When the user explicitly asks for successful local build and test, use this orde
 1. Ensure the solution and host/test projects are wired into the `.slnx`.
 2. Create any missing local dependency assets such as `docker-compose.yml` and `servicebus/Config.json`.
 3. Start the local dependency stack.
-4. Run `tools/[solution].Database` from its own directory.
+4. Run `tools/[solution].Database` from its own directory. If `dotnet run -- All` creates a new CoreEx outbox or operations migration and stops, rebuild the Database project, then rerun `dotnet run -- All` to apply and journal it before continuing.
 5. Run `tools/[solution].CodeGen` from its own directory when reference data is enabled.
 6. Run `dotnet build` on the solution.
 7. Run the unit test project.

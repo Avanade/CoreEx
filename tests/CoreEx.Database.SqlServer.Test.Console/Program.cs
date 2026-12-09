@@ -1,7 +1,3 @@
-using CoreEx.Database.SqlServer;
-using DbEx.Migration;
-using DbEx.SqlServer.Console;
-
 namespace CoreEx.Database.SqlServer.Test.Console;
 
 /// <summary>
@@ -23,5 +19,5 @@ public class Program
     /// </summary>
     /// <param name="args">The <see cref="MigrationArgs"/>.</param>
     /// <returns>The <see cref="MigrationArgs"/>.</returns>
-    public static MigrationArgs ConfigureMigrationArgs(MigrationArgs args) => args.AddAssembly<SqlServerDatabase>().AddAssembly<Program>().IncludeExtendedSchemaScripts();
+    public static MigrationArgs ConfigureMigrationArgs(MigrationArgs args) => args.AddCoreExAssemblies<Program>().IncludeExtendedSchemaScripts();
 }

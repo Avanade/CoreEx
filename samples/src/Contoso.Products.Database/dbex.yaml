@@ -1,7 +1,6 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/DbEx/refs/heads/main/schema/dbex.json
-schema: products
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Avanade/CoreEx/refs/heads/main/schema/coreex-dbex.json
 outbox: true
-outboxName: outbox
+operations: true
 tables:
 # Reference-data
 - name: brand

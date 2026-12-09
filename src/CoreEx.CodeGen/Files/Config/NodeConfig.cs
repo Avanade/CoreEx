@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Declares one contiguous hierarchy position.</summary>
-[CodeGenClass("Node", Title = "Hierarchy position.")]
+[CodeGenClass("Node", Title = "Hierarchy position.", Description = "The `Node` object declares one contiguous position within a CSV `Structure` hierarchy; it references a declared `record`, its occurrences per parent (or per file for the root), and any ordered `children`. A node with children produces an assembled group type; a leaf node projects the record directly.")]
 [CodeGenCategory("Structure", Title = "Record ownership and occurrences.")]
 [CodeGenCategory("Collections", Title = "Ordered descendants.")]
 public class NodeConfig : ConfigBase<CodeGenConfig, ConfigBase>

@@ -3,7 +3,7 @@ namespace CoreEx.CodeGen.RefData.Config;
 /// <summary>
 /// Provides the entity code-generation configuration.
 /// </summary>
-[CodeGenClass("Entity", Title = "Reference-data entity configuration.")]
+[CodeGenClass("Entity", Title = "Reference-data entity configuration.", Description = "The `Entity` object defines a reference-data type within the `entities` collection; the standard `Id`, `Code`, `Text`, `Description`, `SortOrder`, `IsActive`, `StartsOn`, `EndsOn` and `ETag` members are inherited, with additional members declared via `properties`. It drives the generated contract, API controller, service, repository, persistence model accessor and mapper, each of which can be selectively excluded.")]
 [CodeGenCategory("Primary", Title = "Provides the _primary_ configuration.")]
 [CodeGenCategory("API", Title = "Provides the configuration for the generated API code.")]
 [CodeGenCategory("Repository", Title = "Provides the configuration for the generated repository code.")]

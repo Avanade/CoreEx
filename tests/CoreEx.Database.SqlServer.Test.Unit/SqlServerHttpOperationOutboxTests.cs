@@ -13,9 +13,8 @@ public sealed class SqlServerHttpOperationOutboxTests : HttpOperationOutboxTests
         _connectionString = new ConfigurationBuilder().AddJsonFile("appsettings.unittest.json").Build().GetValue<string>("Aspire:Microsoft:Data:SqlClient:ConnectionString")!;
         await ExecuteAsync($"CREATE SCHEMA [{_schema}]");
         _schemaCreated = true;
-        var operations = await OperationScriptTestHelper.ExportAsync(typeof(CoreEx.Database.SqlServer.Test.Console.Program), OperationScriptTestHelper.SqlServerOfflineConnection, _schema, "Operation");
-        await ExecuteAsync(operations);
-        await ExecuteAsync((await ReadResourceAsync("OutboxTables.sql")).Replace("Shopping", _schema, StringComparison.Ordinal));
+        foreach (var batch in await CoreExMigrationTestHelper.GetSqlServerOperationsAsync(_schema, "Operation")) await ExecuteAsync(batch);
+        foreach (var batch in await CoreExMigrationTestHelper.GetSqlServerOutboxAsync(_schema)) await ExecuteAsync(batch);
         await ExecuteAsync((await ReadResourceAsync("OutboxEnqueue.sql")).Replace("Shopping", _schema, StringComparison.Ordinal));
     }
 

@@ -9,8 +9,4 @@
     <ProjectReference Include="..\CoreEx\CoreEx.csproj" />
     <ProjectReference Include="..\CoreEx.Data\CoreEx.Data.csproj" />
   </ItemGroup>
-  
-  <ItemGroup>
-    <EmbeddedResource Include="Templates\**\*" />
-  </ItemGroup>
 </Project>

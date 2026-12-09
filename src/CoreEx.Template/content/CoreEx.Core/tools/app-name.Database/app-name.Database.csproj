@@ -6,14 +6,12 @@
     <!--#if implement-cosmos-->
     <PackageReference Include="CoreEx.Cosmos" />
     <!--#else-->
-    <PackageReference Include="CoreEx.Database" />
+    <PackageReference Include="CoreEx.CodeGen" />
     <!--#endif-->
     <!--#if implement-sqlserver-->
-    <PackageReference Include="CoreEx.Database.SqlServer" />
     <PackageReference Include="DbEx.SqlServer" />
     <!--#endif-->
     <!--#if implement-postgres-->
-    <PackageReference Include="CoreEx.Database.Postgres" />
     <PackageReference Include="DbEx.Postgres" />
     <!--#endif-->
   </ItemGroup>

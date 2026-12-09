@@ -60,15 +60,14 @@ public class PartitionPickerTests
     [Test]
     public void GetNextPartitions_ShouldChangeAcrossEpochs()
     {
-        // Epoch rotation changes selection
+        // Adjacent epochs can legitimately collide for a random worker-id, so sample enough epochs to verify rotation.
         var picker = new PartitionPicker(32, 6, 5);
-        var t1 = DateTimeOffset.FromUnixTimeSeconds(10_000);
-        var t2 = DateTimeOffset.FromUnixTimeSeconds(10_000 + 5);
+        var selections = Enumerable.Range(0, 100)
+            .Select(i => string.Join(',', picker.GetNextPartitions(DateTimeOffset.FromUnixTimeSeconds(10_000 + i * 5))))
+            .Distinct()
+            .Count();
 
-        var a = picker.GetNextPartitions(t1);
-        var b = picker.GetNextPartitions(t2);
-
-        a.Should().NotEqual(b);
+        selections.Should().BeGreaterThan(1);
     }
 
     [Test]

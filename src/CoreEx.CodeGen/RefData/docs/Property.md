@@ -1,15 +1,15 @@
 # Reference-data property configuration
 
-
+The `Property` object defines an additional property for a reference-data `Entity`, beyond the inherited standard reference-data members; it controls the generated contract property and its mapping to the corresponding data model property.
 
 ## Property categories
 The `Property` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.
 
 Category | Description
 -|-
-[`Primary`](#Primary) | Provides the _primary_ configuration.
-[`Repository`](#Repository) | Provides the configuration for the generated repository code.
-[`Exclude`](#Exclude) | Provides the configuration for code generation exclusion.
+[`Primary`](#primary) | Provides the _primary_ configuration.
+[`Repository`](#repository) | Provides the configuration for the generated repository code.
+[`Exclude`](#exclude) | Provides the configuration for code generation exclusion.
 
 The properties with a bold name are those that are more typically used (considered more important).
 

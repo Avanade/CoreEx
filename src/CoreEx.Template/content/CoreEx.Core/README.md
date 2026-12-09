@@ -184,12 +184,17 @@ Containers are declared in `tools/app-name.Database/Program.cs` (`ConfigureProvi
 <!-- #elif has-data-provider -->
 ## Database
 
-Migrate and seed — required once on first run and after any schema change:
+Migrate and seed from the Database project directory — required once on first run and after any schema change:
 
 ```bash
-dotnet run --project tools/app-name.Database -- all
+cd tools/app-name.Database
+dotnet run -- All
 ```
 
+<!-- #if outbox-enabled -->
+**CoreEx outbox migrations:** set `outbox: true` in the Database project's `dbex.yaml`. CoreEx.CodeGen generates the outbox/lease migration and six provider routines. If the migration is new, DbEx stops after CodeGen; rebuild the project to embed it, then rerun `dotnet run -- All` to apply and journal it before deploying the routines. Never edit an applied CoreEx migration; later table changes arrive as new timestamped scripts on package upgrade. Set `operations: true` to provision the asynchronous operations table in the same way.
+
+<!-- #endif -->
 | Command | Effect |
 |---|---|
 | `-- all` | Create schema, run migrations, seed reference data |

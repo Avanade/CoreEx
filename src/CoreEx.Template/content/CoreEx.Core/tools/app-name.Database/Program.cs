@@ -1,9 +1,4 @@
 // #if implement-sqlserver
-using CoreEx.Database;
-using CoreEx.Database.SqlServer;
-using DbEx.Migration;
-using DbEx.SqlServer.Console;
-
 namespace app-name.Database;
 
 /// <summary>Represents the <b>database utilities</b> program.</summary>
@@ -18,17 +13,12 @@ public class Program
     public static MigrationArgs ConfigureMigrationArgs(MigrationArgs args)
     {
         // Tests call ConfigureMigrationArgs without the console, so the project assembly must be registered here.
-        args.AddAssembly<SqlStatement>().AddAssembly<SqlServerDatabase>().AddAssembly<Program>();
+        args.AddCoreExAssemblies<Program>();
         args.DataResetFilterPredicate = ts => ts.Schema == "domain-name";   // Only reset data for the specified schema.
         return args;
     }
 }
 // #elif implement-postgres
-using CoreEx.Database;
-using CoreEx.Database.Postgres;
-using DbEx.Migration;
-using DbEx.Postgres.Console;
-
 namespace app-name.Database;
 
 /// <summary>Represents the <b>database utilities</b> program.</summary>
@@ -43,14 +33,12 @@ public class Program
     public static MigrationArgs ConfigureMigrationArgs(MigrationArgs args)
     {
         // Tests call ConfigureMigrationArgs without the console, so the project assembly must be registered here.
-        args.AddAssembly<SqlStatement>().AddAssembly<PostgresDatabase>().AddAssembly<Program>();
+        args.AddCoreExAssemblies<Program>();
         args.DataResetFilterPredicate = ts => ts.Schema == "pg-schema";   // Only reset data for the specified schema.
         return args;
     }
 }
 // #elif implement-cosmos
-using CoreEx.Cosmos.Provisioning;
-
 namespace app-name.Database;
 
 /// <summary>Represents the <b>database utilities</b> program; provisions the Cosmos DB database and containers, and imports the seed data (the Cosmos DB equivalent of a relational <b>DbEx</b> migration).</summary>

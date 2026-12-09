@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Declares one file-level metadata record by its logical name and wire-record type.</summary>
-[CodeGenClass("Metadata", Title = "File metadata.")]
+[CodeGenClass("Metadata", Title = "File metadata.", Description = "The `Metadata` object declares one file-level metadata record (for example a header or trailer) by its logical name and declared wire-record type. Format-specific settings control where the metadata occurs: CSV and JSONL by position, and JSON documents by JSON Pointer.")]
 [CodeGenCategory("Primary", Title = "Metadata identity and occurrence.")]
 public class MetadataConfig : ConfigBase<CodeGenConfig, CodeGenConfig>
 {

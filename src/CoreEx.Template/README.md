@@ -62,6 +62,8 @@ dotnet new uninstall CoreEx.Template
 
 The generic `acquire-codebase-knowledge` and `aspire` skills are framework-repository-only and are not emitted by `coreex-ai`. See the [full workflow inventory](../../.github/coreex-ai-workflows.md).
 
+**Customising the AI assets:** do not edit the generated `coreex*` files — `/coreex-docs-sync` overwrites them on every refresh. Add your own prefixed instruction files, wrapping skills and commands instead; repository-owned guidance takes precedence over CoreEx defaults. See [Customising CoreEx AI assets](../../.github/coreex-ai-workflows.md#customising-coreex-ai-assets) for the ownership rules and worked examples.
+
 **Recommended day-1 workflow:**
 
 ```sh

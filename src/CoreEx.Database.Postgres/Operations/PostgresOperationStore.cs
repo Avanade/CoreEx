@@ -3,7 +3,7 @@ namespace CoreEx.Database.Postgres.Operations;
 /// <summary>
 /// Provides the <see href="https://www.postgresql.org/docs/">PostgreSQL</see> <see cref="IOperationStore"/> backed by a single operations table.
 /// </summary>
-/// <remarks>The schema defaults to the <see cref="IHostSettings.DomainName"/> converted to <c>snake_case</c> (consistent with the outbox convention) and the table to <see cref="DefaultTableName"/>; provision the table using the exported <c>ScriptOperations_pgsql</c> migration.
+/// <remarks>The schema defaults to the <see cref="IHostSettings.DomainName"/> converted to <c>snake_case</c> (consistent with the outbox convention) and the table to <see cref="DefaultTableName"/>; provision it using <c>operations: true</c> in the CoreEx.CodeGen <c>dbex.yaml</c> configuration.
 /// <para>Fenced commands observe <c>clock_timestamp()</c> after acquiring the row lock; other statements use database time rather than transaction-start time. The ETag is the system <c>xmin</c> column (via the <see cref="PostgresDatabase.RowVersionConverter"/>). Writes within the same transaction can share it, and transaction IDs can wrap around; it is not guaranteed to change on every write or recreation. Use the operation identifier to distinguish incarnations and the claim fields for fencing.</para>
 /// <para>The independent claim scope opens its own connection from the <see cref="NpgsqlDataSource"/> unless an <see cref="DatabaseOperationStoreBase{TDatabase}.OperationDatabaseFactory"/> is specified.</para></remarks>
 /// <param name="database">The ambient <see cref="PostgresDatabase"/>.</param>
