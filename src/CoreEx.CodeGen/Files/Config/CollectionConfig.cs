@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines a nested collection occurrence and optional business count constraint.</summary>
-[CodeGenClass("Collection", Title = "Nested collection occurrence.")]
+[CodeGenClass("Collection", Title = "Nested collection occurrence.", Description = "The `Collection` object declares a nested collection occurrence for a `Property`; the elements are either a referenced nested `record` or a scalar `type`. The `cardinality` and optional `maxItems` constrain the number of elements, and are enforced by the generated validator after deserialization.")]
 [CodeGenCategory("Primary", Title = "Element type and occurrence bounds.")]
 public class CollectionConfig : ConfigBase<CodeGenConfig, PropertyConfig>
 {

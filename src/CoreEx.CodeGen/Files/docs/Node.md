@@ -1,6 +1,6 @@
 # Hierarchy position
 
-
+The `Node` object declares one contiguous position within a CSV `Structure` hierarchy; it references a declared `record`, its occurrences per parent (or per file for the root), and any ordered `children`. A node with children produces an assembled group type; a leaf node projects the record directly.
 
 ## Property categories
 The `Node` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.

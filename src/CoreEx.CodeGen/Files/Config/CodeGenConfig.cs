@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines one host-neutral CSV, JSON document, or JSONL integration.</summary>
-[CodeGenClass("CodeGeneration", Title = "File processing code-generation.")]
+[CodeGenClass("CodeGeneration", Title = "File processing code-generation.", Description = "The `CodeGeneration` object defines the root of a `*-file.yaml` configuration; it describes one host-neutral CSV, JSON document, or JSONL integration, its typed wire `records`, optional file-level `metadata`, and the destination project, folder and namespace for the generated wire, mapping, validation, context and processor code. Scoped handlers are generated once and remain handwritten thereafter.")]
 [CodeGenCategory("Primary", Title = "Definition identity.")]
 [CodeGenCategory("Format", Title = "Input format.")]
 [CodeGenCategory("Processing", Title = "Default invocation policy.")]

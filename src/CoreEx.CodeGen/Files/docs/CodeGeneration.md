@@ -1,6 +1,6 @@
 # File processing code-generation
 
-
+The `CodeGeneration` object defines the root of a `*-file.yaml` configuration; it describes one host-neutral CSV, JSON document, or JSONL integration, its typed wire `records`, optional file-level `metadata`, and the destination project, folder and namespace for the generated wire, mapping, validation, context and processor code. Scoped handlers are generated once and remain handwritten thereafter.
 
 ## Property categories
 The `CodeGeneration` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.

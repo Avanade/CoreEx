@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines one JSON document metadata selector.</summary>
-[CodeGenClass("JsonDocumentMetadata", Title = "JSON document metadata selector.")]
+[CodeGenClass("JsonDocumentMetadata", Title = "JSON document metadata selector.", Description = "The `JsonDocumentMetadata` object defines the JSON document selector for one file-level `Metadata` record; the `path` is a JSON Pointer identifying the metadata object within the document.")]
 [CodeGenCategory("Primary", Title = "JSON Pointer selector.")]
 public class JsonDocumentMetadataConfig : ConfigBase<CodeGenConfig, MetadataConfig>
 {

@@ -1,6 +1,6 @@
 # File record
 
-
+The `Record` object declares one typed wire record within the `records` collection; its `name` is the logical record key and is suffixed to the definition `name` to form the generated type name. CSV and JSONL routing settings select which source records or lines map to it, and `properties` define its mapped fields.
 
 ## Property categories
 The `Record` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.

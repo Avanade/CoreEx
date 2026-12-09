@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines CSV-specific placement for one file-level metadata record.</summary>
-[CodeGenClass("CsvMetadata", Title = "CSV metadata settings.")]
+[CodeGenClass("CsvMetadata", Title = "CSV metadata settings.", Description = "The `CsvMetadata` object defines CSV-specific placement for one file-level `Metadata` record; the optional `position` restricts it to the first or last record of the file.")]
 [CodeGenCategory("Primary", Title = "Metadata placement.")]
 public class CsvMetadataConfig : ConfigBase<CodeGenConfig, MetadataConfig>
 {

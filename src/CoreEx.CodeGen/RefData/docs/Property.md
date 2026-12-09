@@ -1,6 +1,6 @@
 # Reference-data property configuration
 
-
+The `Property` object defines an additional property for a reference-data `Entity`, beyond the inherited standard reference-data members; it controls the generated contract property and its mapping to the corresponding data model property.
 
 ## Property categories
 The `Property` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.

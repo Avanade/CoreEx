@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines JSONL metadata placement among all non-skipped lines.</summary>
-[CodeGenClass("JsonlMetadata", Title = "JSONL metadata placement.")]
+[CodeGenClass("JsonlMetadata", Title = "JSONL metadata placement.", Description = "The `JsonlMetadata` object defines JSONL-specific placement for one file-level `Metadata` record; the `position` restricts its source order among all non-skipped lines.")]
 [CodeGenCategory("Primary", Title = "Metadata placement.")]
 public class JsonLinesMetadataConfig : ConfigBase<CodeGenConfig, MetadataConfig>
 {

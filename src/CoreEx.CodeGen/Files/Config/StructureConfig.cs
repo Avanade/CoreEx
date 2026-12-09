@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Declares one business-root hierarchy.</summary>
-[CodeGenClass("Structure", Title = "Hierarchical file structure.")]
+[CodeGenClass("Structure", Title = "Hierarchical file structure.", Description = "The `Structure` object declares the CSV business-root hierarchy; the `root` node and its ordered descendants describe how contiguous routed records are assembled into a single business unit.")]
 [CodeGenCategory("Structure", Title = "Business root and descendants.")]
 public class StructureConfig : ConfigBase<CodeGenConfig, CodeGenConfig>
 {

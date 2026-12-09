@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines one explicit JSONL route match, independent of nested type occurrences.</summary>
-[CodeGenClass("JsonlRecord", Title = "JSONL record route.")]
+[CodeGenClass("JsonlRecord", Title = "JSONL record route.", Description = "The `JsonlRecord` object defines one explicit JSONL route for a `Record`; the case-sensitive `match` value is compared to the configured discriminator member, independent of any nested type occurrences.")]
 [CodeGenCategory("Primary", Title = "Exact discriminator match.")]
 public class JsonLinesRecordConfig : ConfigBase<CodeGenConfig, RecordConfig>
 {

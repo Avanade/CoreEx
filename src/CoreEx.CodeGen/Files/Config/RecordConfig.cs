@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Declares one typed wire record and optional exact discriminator route.</summary>
-[CodeGenClass("Record", Title = "File record.")]
+[CodeGenClass("Record", Title = "File record.", Description = "The `Record` object declares one typed wire record within the `records` collection; its `name` is the logical record key and is suffixed to the definition `name` to form the generated type name. CSV and JSONL routing settings select which source records or lines map to it, and `properties` define its mapped fields.")]
 [CodeGenCategory("Primary", Title = "Record identity.")]
 [CodeGenCategory("Csv", Title = "CSV routing.")]
 [CodeGenCategory("Jsonl", Title = "JSONL routing.")]

@@ -1,6 +1,6 @@
 # File record property
 
-
+The `Property` object declares one mapped field of a `Record`: either a scalar value, a nested object `record`, or a nested `collection`. It defines the source field name, the generated C# property name and logical type, CSV positional selection and conversion, optional reference-data code validation, and pure (side-effect free) typed validation rules.
 
 ## Property categories
 The `Property` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.

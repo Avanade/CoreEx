@@ -1,6 +1,6 @@
 # Reference-data entity configuration
 
-
+The `Entity` object defines a reference-data type within the `entities` collection; the standard `Id`, `Code`, `Text`, `Description`, `SortOrder`, `IsActive`, `StartsOn`, `EndsOn` and `ETag` members are inherited, with additional members declared via `properties`. It drives the generated contract, API controller, service, repository, persistence model accessor and mapper, each of which can be selectively excluded.
 
 ## Property categories
 The `Entity` object supports a number of properties that control the generated code output. These properties are separated into a series of logical categories.

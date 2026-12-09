@@ -1,7 +1,7 @@
 namespace CoreEx.CodeGen.Files.Config;
 
 /// <summary>Defines CSV syntax, routing, and hierarchy settings.</summary>
-[CodeGenClass("Csv", Title = "CSV parser and assembly settings.")]
+[CodeGenClass("Csv", Title = "CSV parser and assembly settings.", Description = "The `Csv` object defines the CSV dialect (delimiter, quote, comment marker and explicit encoding), the named-header policy for flat files, and the discriminator field index used to route mixed record types. An optional `structure` assembles contiguous routed records into a business-root hierarchy.")]
 [CodeGenCategory("Dialect", Title = "CSV dialect and explicit encoding.")]
 [CodeGenCategory("Routing", Title = "CSV routing and hierarchy.")]
 public class CsvDefinitionConfig : ConfigBase<CodeGenConfig, CodeGenConfig>
