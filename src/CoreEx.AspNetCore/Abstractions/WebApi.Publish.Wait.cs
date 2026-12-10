@@ -72,6 +72,10 @@ public abstract partial class WebApi<TResult>
         {
             while (true)
             {
+                waitToken.ThrowIfCancellationRequested();
+                if (TimeProvider.System.GetElapsedTime(started) >= budget)
+                    return AcceptedOperation(request, options, state, definition);
+
                 OperationState? current;
                 try
                 {
@@ -129,7 +133,8 @@ public abstract partial class WebApi<TResult>
                 if (remaining <= TimeSpan.Zero)
                     return AcceptedOperation(request, options, state, definition);
 
-                await Task.Delay(delay < remaining ? delay : remaining, TimeProvider.System, waitToken).ConfigureAwait(false);
+                // Let the deadline end the wait rather than shorten the final poll delay to a potentially immediate one.
+                await Task.Delay(delay < remaining ? delay : Timeout.InfiniteTimeSpan, TimeProvider.System, waitToken).ConfigureAwait(false);
                 delay = TimeSpan.FromTicks(Math.Min(settings.MaxPollDelay.Ticks, delay.Ticks * 2));
             }
         }
