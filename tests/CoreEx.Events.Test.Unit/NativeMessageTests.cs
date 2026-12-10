@@ -16,7 +16,7 @@ public class NativeMessageTests
         restored.DataRepresentation.Should().Be(MessageRepresentation.Native);
         restored.Data!.MediaType.Should().Be(contentType);
         restored.Data.ToString().Should().Be(value.Data.ToString());
-        restored.Attributes.Keys.Should().NotContain(NativeMessageEnvelopeCodec.NativeAttributeName);
+        restored.Attributes.Keys.Should().NotContain(CloudEventExtensionAttributes.NativeName);
     }
 
     [Test]
@@ -72,23 +72,23 @@ public class NativeMessageTests
         value.SetAttribute("revision", "1");
         var formatter = new EventFormatter();
         var stored = formatter.ConvertToCloudEvent(formatter.Format(value)).EncodeToJsonElement();
-        stored.GetProperty(NativeMessageEnvelopeCodec.NativeAttributeName).GetBoolean().Should().BeTrue();
+        stored.GetProperty(CloudEventExtensionAttributes.NativeName).GetBoolean().Should().BeTrue();
         stored.EnumerateObject().Select(x => x.Name).Where(x => x.StartsWith("coreex", StringComparison.Ordinal)).Should().ContainSingle()
-            .Which.Should().Be(NativeMessageEnvelopeCodec.NativeAttributeName);
+            .Which.Should().Be(CloudEventExtensionAttributes.NativeName);
         var restored = formatter.ConvertFromCloudEvent(stored.DecodeToCloudEvent());
         restored.MessageType.Should().Be(MessageType.Event);
         restored.ReplyTo.Should().Be("replies");
         restored.Attributes.Should().BeEquivalentTo(value.Attributes);
         var republished = formatter.ConvertToCloudEvent(restored);
         republished.Type.Should().Be("external");
-        NativeMessageEnvelopeCodec.ReadAttributes(republished).Should().BeEquivalentTo(value.Attributes);
+        republished.GetNativeAttributes().Should().BeEquivalentTo(value.Attributes);
     }
 
     [Test]
     public void NativeMarker_DoesNotRequireMessageType()
     {
-        var envelope = new CloudEvent([CloudEventAttribute.CreateExtension(NativeMessageEnvelopeCodec.NativeAttributeName, CloudEventAttributeType.Boolean)]) { Id = "id", Type = "test", Source = new Uri("urn:test") };
-        envelope[NativeMessageEnvelopeCodec.NativeAttributeName] = true;
+        var envelope = new CloudEvent([CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudEventAttributeType.Boolean)]) { Id = "id", Type = "test", Source = new Uri("urn:test") };
+        envelope[CloudEventExtensionAttributes.NativeName] = true;
 
         var restored = new EventFormatter().ConvertFromCloudEvent(envelope);
 
@@ -193,9 +193,9 @@ public class NativeMessageTests
     [Test]
     public void MalformedNativeMarker_IsRejected()
     {
-        var envelope = new CloudEvent([CloudEventAttribute.CreateExtension(NativeMessageEnvelopeCodec.NativeAttributeName, CloudEventAttributeType.String)]);
-        envelope[NativeMessageEnvelopeCodec.NativeAttributeName] = "native";
-        Action read = () => NativeMessageEnvelopeCodec.GetRepresentation(envelope);
+        var envelope = new CloudEvent([CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudEventAttributeType.String)]);
+        envelope[CloudEventExtensionAttributes.NativeName] = "native";
+        Action read = () => envelope.GetMessageRepresentation();
         read.Should().Throw<InvalidOperationException>();
     }
 
@@ -234,7 +234,7 @@ public class NativeMessageTests
         System.Runtime.InteropServices.MemoryMarshal.TryGetArray(queuedBytes, out var queuedBuffer).Should().BeTrue();
         queuedBuffer.Array.Should().BeSameAs(sourceBuffer.Array);
         queuedBuffer.Offset.Should().Be(sourceBuffer.Offset);
-        NativeMessageEnvelopeCodec.ReadAttributes(queued)["revision"].Should().Be("1");
+        queued.GetNativeAttributes()["revision"].Should().Be("1");
     }
 
     [Test]
@@ -245,18 +245,18 @@ public class NativeMessageTests
         var formatter = new EventFormatter();
         var stored = formatter.ConvertToCloudEvent(formatter.Format(value)).EncodeToJsonElement();
         stored.TryGetProperty("_secret", out _).Should().BeFalse();
-        var attributes = NativeMessageEnvelopeCodec.ReadAttributes(stored.DecodeToCloudEvent());
+        var attributes = stored.DecodeToCloudEvent().GetNativeAttributes();
         attributes.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, string>("partner", "abc"));
     }
 
     [Test]
     public void NativeMarker_IsTheOnlyRequiredProtocolMetadata()
     {
-        var envelope = new CloudEvent([CloudEventAttribute.CreateExtension(NativeMessageEnvelopeCodec.NativeAttributeName, CloudEventAttributeType.Boolean)]);
-        envelope[NativeMessageEnvelopeCodec.NativeAttributeName] = true;
-        NativeMessageEnvelopeCodec.GetRepresentation(envelope).Should().Be(MessageRepresentation.Native);
-        envelope[NativeMessageEnvelopeCodec.NativeAttributeName] = false;
-        NativeMessageEnvelopeCodec.GetRepresentation(envelope).Should().Be(MessageRepresentation.CloudEvent);
+        var envelope = new CloudEvent([CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudEventAttributeType.Boolean)]);
+        envelope[CloudEventExtensionAttributes.NativeName] = true;
+        envelope.GetMessageRepresentation().Should().Be(MessageRepresentation.Native);
+        envelope[CloudEventExtensionAttributes.NativeName] = false;
+        envelope.GetMessageRepresentation().Should().Be(MessageRepresentation.CloudEvent);
     }
 
     [Test]
@@ -268,7 +268,7 @@ public class NativeMessageTests
         envelope["frameworkextra"] = "external";
         var restored = formatter.ConvertFromCloudEvent(envelope.EncodeToJsonElement().DecodeToCloudEvent());
         restored.Attributes.Keys.Should().BeEquivalentTo("partner", "frameworkextra");
-        NativeMessageEnvelopeCodec.ReadAttributes(envelope).Keys.Should().BeEquivalentTo("partner", "frameworkextra");
+        envelope.GetNativeAttributes().Keys.Should().BeEquivalentTo("partner", "frameworkextra");
     }
 
     [Test]
@@ -308,7 +308,7 @@ public class NativeMessageTests
         restored.ReplyTo.Should().Be("replies");
         restored.CorrelationId.Should().Be("correlation");
         restored.CausationId.Should().Be("causation");
-        NativeMessageEnvelopeCodec.ReadAttributes(stored.DecodeToCloudEvent()).Should().BeEmpty();
+        stored.DecodeToCloudEvent().GetNativeAttributes().Should().BeEmpty();
     }
 
     [Test]

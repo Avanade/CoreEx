@@ -9,7 +9,6 @@ global using CoreEx.Cosmos.Outbox;
 global using CoreEx.Cosmos.Provisioning;
 global using CoreEx.Cosmos;
 global using CoreEx.Entities;
-global using CoreEx.Events.Native;
 global using CoreEx.Events.Publishing;
 global using CoreEx.Events;
 global using CoreEx.Json;

@@ -233,7 +233,7 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
             var message = received[EventKey(envelope)];
             message.MessageId.Should().Be(envelope.Id);
             message.SessionId.Should().Be(CoreEx.Data.PartitionKey.GetPartitionIdAsString(events.BusinessId));
-            if (NativeMessageEnvelopeCodec.GetRepresentation(envelope) == MessageRepresentation.Native)
+            if (envelope.GetMessageRepresentation() == MessageRepresentation.Native)
             {
                 message.ApplicationProperties.Keys.Should().NotContain(k => k.StartsWith("ce_", StringComparison.OrdinalIgnoreCase));
                 message.ContentType.Should().Be("application/json");
@@ -247,7 +247,7 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
                     message.CorrelationId.Should().Be("corr");
                     message.ReplyTo.Should().Be("partner-replies");
                     message.ApplicationProperties["count"].Should().Be("1");
-                    foreach (var property in NativeMessageEnvelopeCodec.ReadAttributes(envelope))
+                    foreach (var property in envelope.GetNativeAttributes())
                     {
                         message.ApplicationProperties[property.Key].Should().Be(property.Value);
                         message.ApplicationProperties[property.Key].Should().BeOfType<string>();

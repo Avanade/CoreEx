@@ -265,6 +265,91 @@ public class EventFormatterTests
     }
 
     [Test]
+    public void Convert_EventData_WithDataRef_ToCloudEvent_AndBack()
+    {
+        var dataRef = new Uri("https://storage.example/events/order-123.json");
+        var ed = new EventData
+        {
+            DataSchema = new Uri("https://schema.example/orders"),
+            DataSchemaVersion = new Version(2, 0)
+        }.WithDataRef(dataRef, "application/json");
+        var formatter = new EventFormatter();
+
+        var cloudEvent = formatter.ConvertToCloudEvent(ed);
+
+        cloudEvent[CloudEventExtensionAttributes.DataRefName].Should().Be(dataRef);
+        cloudEvent.Data.Should().BeNull();
+        cloudEvent.DataContentType.Should().Be("application/json");
+        cloudEvent.DataSchema.Should().Be(ed.DataSchema);
+        cloudEvent[formatter.DataSchemaVersionAttributeName].Should().Be("2.0");
+
+        var restored = formatter.ConvertFromCloudEvent(cloudEvent);
+
+        restored.DataRef.Should().Be(dataRef);
+        restored.DataRefContentType.Should().Be("application/json");
+        restored.Data.Should().BeNull();
+        restored.Attributes.Should().NotContainKey(CloudEventExtensionAttributes.DataRefName);
+        formatter.ConvertToCloudEvent(restored)[CloudEventExtensionAttributes.DataRefName].Should().Be(dataRef);
+    }
+
+    [Test]
+    public void Convert_EventData_WithDataAndDataRef_PreservesBoth()
+    {
+        var data = BinaryData.FromString("""{"id":"123"}""", "application/json");
+        var dataRef = new Uri("https://storage.example/events/order-123.json");
+        var formatter = new EventFormatter();
+
+        var cloudEvent = formatter.ConvertToCloudEvent(new EventData
+        {
+            Data = data,
+            DataRef = dataRef,
+            Title = "orders.created",
+            Source = new Uri("urn:orders")
+        });
+        var restored = formatter.ConvertFromCloudEvent(cloudEvent);
+
+        ((BinaryData)cloudEvent.Data!).ToArray().Should().Equal(data.ToArray());
+        cloudEvent[CloudEventExtensionAttributes.DataRefName].Should().Be(dataRef);
+        restored.Data!.ToArray().Should().Equal(data.ToArray());
+        restored.DataRef.Should().Be(dataRef);
+    }
+
+    [Test]
+    public void Convert_EventData_WithDataRef_AsNative_Throws()
+    {
+        var eventData = new EventData { DataRef = new Uri("https://storage.example/events/order-123.json") }.AsNative();
+
+        Action act = () => new EventFormatter().ConvertToCloudEvent(eventData);
+
+        act.Should().Throw<NotSupportedException>().WithMessage("*dataref*Native*");
+    }
+
+    [Test]
+    public void Convert_NativeCloudEvent_WithDataRef_Throws()
+    {
+        var cloudEvent = new CloudEvent([
+            CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudEventAttributeType.Boolean),
+            CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.DataRefName, CloudEventAttributeType.UriReference)]);
+        cloudEvent[CloudEventExtensionAttributes.NativeName] = true;
+        cloudEvent[CloudEventExtensionAttributes.DataRefName] = new Uri("https://storage.example/events/order-123.json");
+
+        Action act = () => new EventFormatter().ConvertFromCloudEvent(cloudEvent);
+
+        act.Should().Throw<NotSupportedException>().WithMessage("*dataref*Native*");
+    }
+
+    [Test]
+    public void Convert_EventData_DataRefCannotBeSetThroughCustomAttributes()
+    {
+        var eventData = new EventData();
+        eventData.SetAttribute(CloudEventExtensionAttributes.DataRefName, "https://storage.example/events/order-123.json");
+
+        Action act = () => new EventFormatter().ConvertToCloudEvent(eventData);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Test]
     public void Format_DataExcludePaths_RecursiveDescent_StripsEtagAtAnyDepth()
     {
         var ef = new EventFormatter { DataExcludePaths = ["$..etag"], PartitionKeyIsRequired = false };

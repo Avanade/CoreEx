@@ -222,4 +222,17 @@ public partial class EventData
         IsDataOpaque = true;
         return this;
     }
+
+    /// <summary>
+    /// Sets the CloudEvents <c>dataref</c> reference and its optional payload media type.
+    /// </summary>
+    /// <param name="dataRef">The URI reference to the event data.</param>
+    /// <param name="contentType">The optional media type of the referenced data.</param>
+    /// <returns>This message for fluent configuration.</returns>
+    public EventData WithDataRef(Uri dataRef, string? contentType = null)
+    {
+        DataRef = dataRef.ThrowIfNull();
+        DataRefContentType = contentType;
+        return this;
+    }
 }

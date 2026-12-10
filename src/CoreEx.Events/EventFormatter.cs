@@ -263,19 +263,23 @@ public class EventFormatter : IEventFormatter
     {
         @event.ThrowIfNull();
         InitializeNameArray();
-        if (@event.Attributes.Keys.Any(NativeMessageEnvelopeCodec.IsReserved)
-            || (@event.DataRepresentation == MessageRepresentation.Native && @event.Attributes.Keys.Any(x => !x.StartsWith('_') && (_nameArray.Contains(x, StringComparer.OrdinalIgnoreCase) || NativeMessageEnvelopeCodec.IsDefaultMappedAttributeName(x)))))
-            throw new InvalidOperationException("Native custom Attributes cannot override framework-owned metadata.");
+        if (@event.Attributes.Keys.Any(CloudEventExtensionAttributes.IsReserved)
+            || @event.Attributes.Keys.Any(x => x.Equals(CloudEventExtensionAttributes.DataRefName, StringComparison.OrdinalIgnoreCase))
+            || (@event.DataRepresentation == MessageRepresentation.Native && @event.Attributes.Keys.Any(x => !x.StartsWith('_') && (_nameArray.Contains(x, StringComparer.OrdinalIgnoreCase) || CloudEventExtensionAttributes.IsDefaultMappedAttributeName(x)))))
+            throw new InvalidOperationException("Event attributes cannot override framework-owned metadata.");
 
         var isNative = @event.DataRepresentation == MessageRepresentation.Native;
-        var ce = NativeMessageEnvelopeCodec.CreateCloudEvent();
+        if (isNative && @event.DataRef is not null)
+            throw new NotSupportedException("The dataref attribute is not supported for the Native representation.");
+
+        var ce = CloudEventExtensionAttributes.CreateCloudEvent();
         ce.Id = @event.ThrowIfNull().Id;
         ce.Type = @event.Title;
         ce.Source = @event.Source;
         ce.Subject = @event.Key;
         ce.Time = @event.Timestamp;
 
-        NativeMessageEnvelopeCodec.Write(@event, ce);
+        WriteRepresentation(@event, ce);
         ce.SetExtensionAttribute(GetAttributeName(isNative, TenantIdAttributeName, "tenantid"), @event.TenantId);
 
         var pk = @event.PartitionKey ?? @event.Key;
@@ -298,15 +302,21 @@ public class EventFormatter : IEventFormatter
             ce.SetExtensionAttribute(kvp.Key, kvp.Value);
         }
 
-        if (@event.Data is not null)
+        if (@event.Data is not null || @event.DataRef is not null)
         {
             ce.SetExtensionAttribute(GetAttributeName(isNative, DataSchemaVersionAttributeName, "dataschemaversion"), @event.DataSchemaVersion?.ToString());
             ce.DataSchema = @event.DataSchema;
-            ce.DataContentType = @event.Data.MediaType;
-            if (@event.IsDataOpaque)
-                ce.Data = @event.Data.ToMemory();
-            else
-                ce.Data = @event.Data;
+            ce.DataContentType = @event.Data?.MediaType ?? @event.DataRefContentType;
+            if (@event.DataRef is not null)
+                ce[CloudEventExtensionAttributes.DataRefName] = @event.DataRef;
+
+            if (@event.Data is not null)
+            {
+                if (@event.IsDataOpaque)
+                    ce.Data = @event.Data.ToMemory();
+                else
+                    ce.Data = @event.Data;
+            }
         }
 
         return ce;
@@ -316,7 +326,10 @@ public class EventFormatter : IEventFormatter
     /// <remarks>The <see cref="CloudEvent.Data"/> must be of type <see cref="BinaryData"/>, <see cref="ReadOnlyMemory{T}"/> or <see cref="byte"/> array otherwise a <see cref="NotSupportedException"/> will be thrown.</remarks>
     public virtual EventData ConvertFromCloudEvent(CloudEvent cloudEvent)
     {
-        var isNative = NativeMessageEnvelopeCodec.GetRepresentation(cloudEvent) == MessageRepresentation.Native;
+        var isNative = cloudEvent.GetMessageRepresentation() == MessageRepresentation.Native;
+        if (isNative && cloudEvent[CloudEventExtensionAttributes.DataRefName] is not null)
+            throw new NotSupportedException("The dataref attribute is not supported for the Native representation.");
+
         var @event = new EventData
         {
             Id = cloudEvent.ThrowIfNull().Id ?? string.Empty,
@@ -347,6 +360,17 @@ public class EventFormatter : IEventFormatter
         }
         else if (cloudEvent.Data is not null)
             throw new NotSupportedException($"The {nameof(CloudEvent)}.{nameof(CloudEvent.Data)} type must be {nameof(BinaryData)}, {nameof(ReadOnlyMemory<byte>)} or {nameof(Byte)}[]; not '{cloudEvent.Data.GetType().FullName}'.");
+
+        var dataRef = cloudEvent[CloudEventExtensionAttributes.DataRefName];
+        if (dataRef is Uri dataRefUri)
+            @event.DataRef = dataRefUri;
+        else if (dataRef is string dataRefString && Uri.TryCreate(dataRefString, UriKind.RelativeOrAbsolute, out var parsedDataRef))
+            @event.DataRef = parsedDataRef;
+        else if (dataRef is not null)
+            throw new InvalidOperationException($"The CloudEvent '{CloudEventExtensionAttributes.DataRefName}' attribute must be a URI reference.");
+
+        if (@event.DataRef is not null)
+            @event.DataRefContentType = cloudEvent.DataContentType;
 
         if (cloudEvent.TryGetExtensionAttribute(GetAttributeName(isNative, DataSchemaVersionAttributeName, "dataschemaversion"), out string? val))
             @event.DataSchemaVersion = Version.TryParse(val, out var ver) ? ver : null;
@@ -381,17 +405,36 @@ public class EventFormatter : IEventFormatter
         InitializeNameArray();
         if (isNative)
         {
-            foreach (var kvp in NativeMessageEnvelopeCodec.ReadAttributes(cloudEvent))
+            foreach (var kvp in cloudEvent.GetNativeAttributes())
                 @event.SetAttribute(kvp.Key, kvp.Value);
         }
         else
         {
-            foreach (var kvp in cloudEvent.GetPopulatedAttributes().Where(x => !_nameArray.Contains(x.Key.Name, StringComparer.OrdinalIgnoreCase) && !NativeMessageEnvelopeCodec.IsReserved(x.Key.Name)))
+            foreach (var kvp in cloudEvent.GetPopulatedAttributes().Where(x => !_nameArray.Contains(x.Key.Name, StringComparer.OrdinalIgnoreCase)
+                && !CloudEventExtensionAttributes.IsReserved(x.Key.Name)
+                && !x.Key.Name.Equals(CloudEventExtensionAttributes.DataRefName, StringComparison.OrdinalIgnoreCase)))
                 @event.SetAttribute(kvp.Key.Name, kvp.Value);
         }
 
-        NativeMessageEnvelopeCodec.Restore(cloudEvent, @event);
+        if (cloudEvent.GetMessageRepresentation() == MessageRepresentation.Native)
+            @event.DataRepresentation = MessageRepresentation.Native;
+
         return @event;
+    }
+
+    /// <summary>
+    /// Validates the requested representation and writes the native-representation marker; intentionally non-virtual as <see cref="Publishing.EventPublisherBase"/> uses it as the reference to verify custom formatters.
+    /// </summary>
+    internal static void WriteRepresentation(EventData source, CloudEvent destination)
+    {
+        if (!Enum.IsDefined(source.DataRepresentation))
+            throw new NotSupportedException("The message representation is not supported.");
+
+        if (source.Attributes.Keys.Any(CloudEventExtensionAttributes.IsReserved))
+            throw new InvalidOperationException("CoreEx-owned extension names cannot be supplied through Attributes.");
+
+        if (source.DataRepresentation == MessageRepresentation.Native)
+            destination[CloudEventExtensionAttributes.NativeName] = true;
     }
 
     /// <summary>
@@ -436,7 +479,7 @@ public class EventFormatter : IEventFormatter
     /// <inheritdoc/>
     public void AddTracing(CloudEvent @event, string? traceParent = null, string? traceState = null, IEnumerable<KeyValuePair<string, string?>>? traceBaggage = null)
     {
-        var isNative = NativeMessageEnvelopeCodec.GetRepresentation(@event) == MessageRepresentation.Native;
+        var isNative = @event.GetMessageRepresentation() == MessageRepresentation.Native;
         AddTracing(@event, traceParent, traceState, traceBaggage,
             GetAttributeName(isNative, TraceParentAttributeName, "traceparent"),
             GetAttributeName(isNative, TraceStateAttributeName, "tracestate"),

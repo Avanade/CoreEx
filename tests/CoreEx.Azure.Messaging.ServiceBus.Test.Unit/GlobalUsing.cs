@@ -1,6 +1,5 @@
 global using Azure.Messaging.ServiceBus;
 global using CoreEx.Azure.Messaging.ServiceBus.Abstractions;
-global using CoreEx.Events.Native;
 global using CoreEx.Events.Subscribing.Exceptions;
 global using CoreEx.Events.Subscribing;
 global using CoreEx.Events;
