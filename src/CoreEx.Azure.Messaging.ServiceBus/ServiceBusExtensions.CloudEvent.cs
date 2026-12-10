@@ -236,6 +236,10 @@ public static partial class ServiceBusExtensions
                     ce[MessageTraceBaggagePropertyName] = ap.Value;
             }
 
+            // An empty binary body with dataref represents a reference-only event; without dataref, preserve existing empty-body handling.
+            if (bd.Length == 0 && ce[CloudEventExtensionAttributes.DataRefName] is not null)
+                ce.Data = null;
+
             ce.Id = message.MessageId;
             ce.Type = message.Subject;
             if (ce.Subject is null && message.ApplicationProperties.TryGetValue(MessageKeyPropertyName, out var key) && key is string keyValue)
