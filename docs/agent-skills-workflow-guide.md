@@ -22,7 +22,7 @@ CoreEx now uses the `CoreEx.Template` `dotnet new` template pack for determinist
 | `/coreex-scaffold` | Skill | Choose and execute the appropriate template commands | Guided greenfield scaffolding |
 | `/coreex-docs-sync` | Skill | Refresh the whole version-pinned AI bundle | After a CoreEx package version change |
 
-The consumer bundle ships 23 CoreEx skills (16 L1, four L2, bootstrap, scaffold and docs-sync). Generic `/acquire-codebase-knowledge` and `/aspire` are available in this framework repository but are not installed by `coreex-ai`. See the [complete asset inventory](../.github/coreex-ai-workflows.md#command-catalog).
+The consumer bundle ships bootstrap, scaffold, docs-sync, and the L1/L2 skills in the [complete asset inventory](../.github/coreex-ai-workflows.md#command-catalog). Generic `/acquire-codebase-knowledge` and `/aspire` are available in this framework repository but are not installed by `coreex-ai`.
 
 ---
 

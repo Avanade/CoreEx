@@ -51,14 +51,14 @@ dotnet new uninstall CoreEx.Template
 
 `coreex-ai` is the primary way to install CoreEx AI workflow assets into any repository. It outputs only `.github/` and `.claude/` artefacts and is intentionally decoupled from the implementation scaffolding:
 
-- `.github/instructions/coreex.instructions.md` -- CoreEx coding context (replaces `copilot-instructions.md`)
+- `.github/instructions/coreex.instructions.md` -- CoreEx coding context, alongside any repository-owned `copilot-instructions.md`
 - `.github/instructions/*.instructions.md` -- scoped coding conventions per layer/file type
-- `.github/skills/` -- 24 CoreEx skills: bootstrap, scaffold, docs-sync, 17 per-capability (L1) skills, and four end-to-end (L2) workflows
-- `.github/prompts/` -- 23 wrappers for bootstrap, scaffold, and all L1/L2 skills; docs-sync is invoked directly as a skill
+- `.github/skills/` -- bootstrap, scaffold, docs-sync, and per-capability (L1) and end-to-end (L2) workflows
+- `.github/prompts/` -- wrappers for bootstrap, scaffold, and all L1/L2 skills; docs-sync is invoked directly as a skill
 - `.github/agents/coreex-expert.agent.md` -- `/coreex-expert`: architecture guidance
 - `.claude/commands/coreex-expert.md` -- `/coreex-expert` for Claude Code
-- `.claude/commands/` -- 25 commands: one per CoreEx skill plus expert guidance; `/coreex-docs-sync` refreshes the entire version-pinned bundle after a package version bump
-- `.github/docs/coreex/` -- 12 architecture/setup docs, 21 package guides, File configuration references/schema, and `manifest.txt` recording the installed `coreex-version`
+- `.claude/commands/` -- one wrapper per CoreEx skill plus expert guidance; `/coreex-docs-sync` refreshes the version-pinned bundle after a package version bump
+- `.github/docs/coreex/` -- architecture/setup docs, package guides, File and Database configuration references and schemas, and `manifest.txt` recording the installed `coreex-version`
 
 The generic `acquire-codebase-knowledge` and `aspire` skills are framework-repository-only and are not emitted by `coreex-ai`. See the [full workflow inventory](../../.github/coreex-ai-workflows.md).
 
@@ -162,10 +162,12 @@ This template emits nothing but `.github/` and `.claude/` artefacts: no `AGENTS.
   coreex-ai-workflows.md           # Command catalog and asset guidance
   docs/coreex/
     manifest.txt                  # Installed coreex-version
-    *.md                          # 12 architecture/setup docs
-    agents/*.md                   # 21 package guides
-    files/*.md                    # File CodeGen configuration references and usage
-    schema/coreex-files.json       # Release-matched File YAML schema
+    *.md                          # Architecture/setup docs
+    agents/*.md                   # Package guides
+    database/*.md                 # DbEx configuration and provisioning
+    files/*.md                    # File CodeGen configuration, usage and migration
+    schema/coreex-dbex.json       # Release-matched DbEx YAML schema
+    schema/coreex-files.json      # Release-matched File YAML schema
 .claude/
   commands/
     coreex-bootstrap.md            # /coreex-bootstrap blank-repo initialisation command
@@ -207,7 +209,7 @@ Run this **once per domain** from the solution root directory.
 | `-n` / `--name` | string | _(required)_ | Solution base name, e.g. `Avanade.Erp.Sales`. Drives all file names and namespaces. Format: `[Company].[Product].[Domain]`. |
 | `--refdata-enabled` | bool | `true` | Includes the reference-data pattern: `IReferenceDataRepository` (Application), `ReferenceDataProvider` (Application), `ReferenceDataRepository` (Infrastructure), and the `CodeGen` tool project. |
 | `--rop-enabled` | bool | `false` | Enables Railway-Oriented Programming -- `Result`/`Result<T>` return types throughout the solution. |
-| `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `SqlServer` | The data persistence technology. `SqlServer`/`Postgres` use EF Core (`DbContext`/`EfDb`) with a DbEx `Database` tool project; `Cosmos` (Azure Cosmos DB) uses `CoreEx.Cosmos` directly (a `[Domain]CosmosDb` class, no EF Core, no SQL migrations) and provisions containers code-first from the `Database` tool project (`ConfigureProvisionArgs` plus seed data) -- a fresh solution ships a single `ref-data` container (when `--refdata-enabled`), with entity containers added later. `None` is for facade scenarios (e.g. over Dynamics 365) where there is no local database -- the `Database` tool project, data-access packages and persistence classes are all omitted. |
+| `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `Postgres` | The data persistence technology. `SqlServer`/`Postgres` use EF Core (`DbContext`/`EfDb`) with a DbEx `Database` tool project; `Cosmos` (Azure Cosmos DB) uses `CoreEx.Cosmos` directly (a `[Domain]CosmosDb` class, no EF Core, no SQL migrations) and provisions containers code-first through `CoreEx.Cosmos`'s `CosmosDbConsole`, hosted by the `Database` tool project (`ConfigureProvisionArgs` plus seed data) -- a fresh solution ships a single `ref-data` container (when `--refdata-enabled`), with entity containers added later. `None` is for facade scenarios (e.g. over Dynamics 365) where there is no local database -- the `Database` tool project, data-access packages and persistence classes are all omitted. |
 | `--outbox-enabled` | bool | `true` | Includes transactional-outbox wiring in the Infrastructure project. Has no effect when `--data-provider None`. |
 | `--messaging-provider` | `ServiceBus` \| `None` | `ServiceBus` | The messaging technology. `None` omits all messaging configuration. |
 

@@ -104,9 +104,7 @@ none of which live under `skills/`:
    wrapper) to the `CopyTemplateAiContext` target's `SourceFiles`/`DestinationFiles` lists so `dotnet new coreex-ai`
    actually ships it. Add matching `FilesPresent` assertions to `tools/validate-template-pack.ps1`.
 
-A skill missing any of these three is invocable in this repo but silently absent, or Claude-Code-invisible, in every
-consumer repo — a gap this checklist exists to prevent recurring (see `coreex-scaffold` and the 17 L1/L2 skills that
-originally shipped without a `.claude/commands` wrapper).
+Keep the skill, wrappers and template copy entries together so the consumer bundle exposes the same workflow in Copilot and Claude Code.
 
 ## Frontmatter Requirements
 

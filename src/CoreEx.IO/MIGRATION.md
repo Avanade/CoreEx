@@ -1,6 +1,6 @@
 # CoreEx.IO 4.3 to 4.4 migration
 
-The multi-format release adds JSON documents and JSONL while moving CSV onto a shared lifecycle. Existing CSV integrations require source and configuration changes; updating NuGet packages alone is not sufficient. XML remains unimplemented.
+CoreEx v4.4.0 shares one lifecycle across CSV, JSON documents and JSONL. Existing CSV integrations require source and configuration changes; updating NuGet packages alone is not sufficient. XML is not supported.
 
 ## Upgrade sequence
 
@@ -124,6 +124,6 @@ Shared unit-validator findings now use `file.validation`; CSV route/metadata val
 
 CoreEx.IO and CoreEx.CodeGen target `net8.0;net9.0;net10.0;net11.0`. CoreEx.IO's .NET 8 package now requires System.Text.Json 9.0.21 or later because version 8 buffers complete ignored containers during asynchronous deserialization; update any consumer pin that forces an older serializer. This does not raise the .NET runtime floor or introduce a custom parser. JSONL duplicate rejection uses the built-in .NET 10 option and a DOM member-name check on .NET 8/9, with the same intended content contract. The native Functions examples target .NET 10; they do not raise the libraries' framework floor.
 
-Compatibility execution belongs to PR CI: the core job builds all supported frameworks and runs the multi-target runtime/CodeGen suites, the Functions runtime job covers native binding/Blob/SQL/report paths, and template validation packs and scaffolds the release-matched AI/assets and generated consumers. Local runtime proofs do not establish Azure Event Grid provisioning, authentication, or deployed delivery. JSON document streaming avoids a whole-file/per-object DOM, not the current typed graph, metadata, duplicate tracking, parser/serializer buffers, or scalar-collection converter buffering.
+The [Functions examples](https://github.com/Avanade/CoreEx/blob/main/tests/CoreEx.Azure.Functions.TestApp/InventoryImports/README.md) exercise local Blob, SQL and report paths; they do not establish Azure Event Grid provisioning, authentication or deployed delivery. JSON document streaming avoids a whole-file or per-object DOM, but still allocates the current typed graph, metadata, duplicate tracking, parser/serializer buffers and scalar-collection converter buffers.
 
 See the [runtime guide](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.IO/README.md), [File CodeGen](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.CodeGen/Files/README.md), and [six Functions examples](https://github.com/Avanade/CoreEx/blob/main/tests/CoreEx.Azure.Functions.TestApp/InventoryImports/README.md) for current composition and operating contracts.

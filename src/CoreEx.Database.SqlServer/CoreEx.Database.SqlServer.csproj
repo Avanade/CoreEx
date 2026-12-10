@@ -9,6 +9,10 @@
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Aspire.Microsoft.Data.SqlClient" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
+    <!-- Require patched Microsoft.Bcl.Cryptography (GHSA-jhxf-6qff-p2jg) over the vulnerable version required by Aspire.Microsoft.Data.SqlClient. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <!-- Require patched System.Text.Json (GHSA-jhxf-6qff-p2jg) over vulnerable transitive versions. -->
+    <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0'" />
   </ItemGroup>
   
   <ItemGroup>

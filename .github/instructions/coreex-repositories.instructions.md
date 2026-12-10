@@ -514,7 +514,7 @@ public async Task<Result<Uri?>> AdjustTrackedAsync(MovementRequest request, Canc
 
 `OnResponse` callbacks run for every status code, in order, before custom status results; they must only read status and headers, never the content, and must not dispose the response. `IsPreferenceApplied("wait")` reads `Preference-Applied`.
 
-CoreEx does not yet provide a typed operation-status client contract or polling helper; keep any such handling in the typed client.
+CoreEx does not provide a typed operation-status client contract or polling helper; keep any such handling in the typed client.
 
 Register typed HTTP clients in the host `Program.cs` via `builder.AddTypedHttpClient<ProductsHttpClient>("ProductsApi")` (or `builder.AddNamedHttpClient("ProductsApi")`). This automatically binds `BaseAddress` from configuration, adds `IdempotencyKeyHandler`, wires service discovery, and adds `Microsoft.Extensions.Http.Resilience` standard resilience handlers.
 

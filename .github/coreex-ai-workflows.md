@@ -28,7 +28,7 @@ This folder contains the AI artefacts that give GitHub Copilot and Claude Code a
 - Claude Code: `@coreex-expert`
 - Copilot Chat: switch to **Agent** mode and select **CoreEx Expert**
 
-The agent uses a local doc cache installed by `dotnet new coreex-ai` and refreshed by `/coreex-docs-sync` to avoid live GitHub fetches on every question. It covers all 21 CoreEx package guides, distinguishing packages referenced by the project from ones it could adopt. See the [agent README](./agents/README.md) for the resolution flowchart, cache structure, and adoption guide.
+The agent uses a local doc cache installed by `dotnet new coreex-ai` and refreshed by `/coreex-docs-sync` to avoid live GitHub fetches on every question. It includes all 22 CoreEx package guides, distinguishing packages referenced by the project from ones it could adopt. See the [agent README](./agents/README.md) for the resolution flowchart, cache structure, and adoption guide.
 
 ## Instructions
 
@@ -75,7 +75,7 @@ A version mismatch between the installed AI-asset bundle (`.github/docs/coreex/m
 
 ### Command catalog
 
-The consumer bundle contains **24 CoreEx skills** (17 L1, four L2, bootstrap, scaffold, and docs-sync), **23 prompt wrappers**, **25 Claude commands** (one per skill plus expert guidance), **13 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
+The consumer bundle contains **25 CoreEx skills** (18 L1, four L2, bootstrap, scaffold, and docs-sync), **24 prompt wrappers**, **26 Claude commands** (one per skill plus expert guidance), **14 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
 
 | Command | Type | What it does |
 |---------|------|-------------|
@@ -88,7 +88,7 @@ The consumer bundle contains **24 CoreEx skills** (17 L1, four L2, bootstrap, sc
 
 #### Per-capability skills (L1)
 
-Seventeen skills add or modify a single CoreEx capability on an existing solution. Each is invoked as `/coreex-<name>` in Claude Code (via its `.claude/commands/coreex-<name>.md` thin wrapper) or via the matching [`prompts/coreex-<name>.prompt.md`](./prompts/) in Copilot — 1:1 by name across all three (skill, prompt, Claude command). Skills resolve the solution-root `AGENTS.md` **Feature Configuration** before asking about shared features; standalone Functions apps instead use their host guidance and project configuration.
+Each skill adds or modifies one capability in an existing solution. Invoke it as `/coreex-<name>` in Claude Code or via the matching [prompt wrapper](./prompts/) in Copilot. Skills resolve the solution-root `AGENTS.md` **Feature Configuration** before asking about shared features; standalone Functions apps instead use their host guidance and project configuration.
 
 | Skill / prompt | Capability |
 |----------------|-----------|
@@ -104,7 +104,7 @@ Seventeen skills add or modify a single CoreEx capability on an existing solutio
 | [`coreex-api`](./skills/coreex-api/) | API controller / endpoint |
 | [`coreex-graphql`](./skills/coreex-graphql/) | GraphQL-lite query bridge (`CoreEx.Data.GraphQL`) on an API host |
 | [`coreex-functions`](./skills/coreex-functions/) | Native HTTP/Service Bus/Blob/Timer capabilities and UnitTestEx tests; shared-core or standalone Functions hosts |
-| [`coreex-file`](./skills/coreex-file/) | CSV flat/routed/hierarchical or nested JSONL definition, generated processor, scoped handler and immutable source adapter |
+| [`coreex-file`](./skills/coreex-file/) | CSV, JSON document or nested JSONL definition, generated processor, scoped handler, streamed reports and immutable source adapter |
 | [`coreex-subscriber`](./skills/coreex-subscriber/) | Event or command subscriber |
 | [`coreex-test-api`](./skills/coreex-test-api/) | API tests |
 | [`coreex-test-subscribe`](./skills/coreex-test-subscribe/) | Subscriber tests |

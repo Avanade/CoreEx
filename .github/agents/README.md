@@ -43,7 +43,7 @@ Use local cache (always preferred over live GitHub fetches)
    │
    ├── .github/docs/coreex/*.md           ← 12 architecture/setup docs
    │
-   └── .github/docs/coreex/agents/*.md   ← 21 per-package AI guides
+   └── .github/docs/coreex/agents/*.md   ← 22 per-package AI guides
               │
     inspect project package references
     to distinguish:
@@ -76,7 +76,7 @@ The manifest records only `coreex-version`. Package adoption is determined from 
 | `local-dev.md` | Local infrastructure, connection strings, and startup sequences |
 | `application-scaffolding-guide.md` | Choosing and composing solution/host templates |
 
-**`.github/docs/coreex/agents/`** — 21 per-package AI usage guides, including `CoreEx.IO`, `CoreEx.Cosmos`, `CoreEx.Azure.Functions`, and `CoreEx.Redis`. All 21 are synced unconditionally so the agent can guide on any package — including ones the project hasn't adopted yet. The cache also includes `files/` configuration references and `schema/coreex-files.json`.
+**`.github/docs/coreex/agents/`** — 22 per-package AI usage guides, including `CoreEx.IO`, `CoreEx.Cosmos`, `CoreEx.Azure.Functions`, `CoreEx.Azure.Storage.Blobs` and `CoreEx.Redis`. All guides are synced unconditionally so the agent can guide on packages the project hasn't adopted. The cache also includes File and relational Database configuration references under `files/` and `database/`, plus their schemas under `schema/`.
 
 **`.github/docs/coreex/manifest.txt`** — records `coreex-version`, stamped by the installed template release.
 
@@ -89,14 +89,9 @@ The manifest records only `coreex-version`. Package adoption is determined from 
 
 ---
 
-## Why sync all 21 package guides unconditionally
+## Why sync every package guide
 
-An earlier design synced only the packages the project already references. This was changed because:
-
-- The agent cannot recommend adopting a package (e.g. `CoreEx.Caching.FusionCache`) if it has no knowledge of what that package offers.
-- All 21 guides are small markdown files — the total download is negligible.
-- Syncing all unconditionally removes the need to re-run after adding a new package.
-- Inspecting project package references preserves the "in project vs. not yet" distinction without making it a gate on which guides get installed.
+The bundle includes every package guide so the agent can explain installed packages and recommend packages the project has not adopted. Adding a package at the same CoreEx version does not require refreshing the bundle.
 
 ---
 
@@ -120,10 +115,10 @@ dotnet new coreex-ai --app-folder <subfolder>
 `dotnet new coreex-ai` installs everything the agent depends on:
 
 - `.github/instructions/` — the scoped, auto-injected instruction files
-- `.github/prompts/` — 23 wrappers: bootstrap, scaffold, 17 L1 skills and four L2 workflows (`coreex-docs-sync` is a direct skill, without a prompt wrapper)
-- `.github/skills/` — 24 CoreEx skills: bootstrap, scaffold, docs-sync, 17 L1 skills and four L2 workflows; generic `acquire-codebase-knowledge` and `aspire` skills are framework-repository-only
+- `.github/prompts/` — wrappers for bootstrap, scaffold and every L1/L2 skill (`coreex-docs-sync` is invoked directly in Copilot)
+- `.github/skills/` — the consumer skills in the [command catalog](../coreex-ai-workflows.md#command-catalog); `acquire-codebase-knowledge` and `aspire` are framework-repository-only
 - `.github/agents/coreex-expert.agent.md` — this agent
-- `.claude/commands/` — 25 commands: one for each CoreEx skill plus expert guidance
+- `.claude/commands/` — one wrapper for each CoreEx skill and the expert agent
 - `.github/docs/coreex/` — the local docs cache (architecture docs + per-package guides) the expert reads first, already populated at the pinned version — no separate sync step needed on first install
 
 Later, when the project's `CoreEx` NuGet version is bumped, re-run `/coreex-docs-sync` to refresh the whole bundle (instructions, skills, prompts, this agent, and the docs cache) to the matching `CoreEx.Template` release — the agent recommends this automatically when the cached `coreex-version` no longer matches the project (see the resolution flowchart above).

@@ -200,7 +200,7 @@ How the hook behaves:
 | Type | Description |
 |------|-------------|
 | **[`CodeGenConsole`](./CodeGenConsole.cs)** | Entry point for the code-generation tool; wraps `OnRamp.Console.CodeGenConsole`, loads `ref-data.yaml` and `ref-data-script.yaml`, and exposes the `RefData`, `File`, `Count`, and `Clean` commands. |
-| **[`CommandType`](./CommandType.cs)** | Explicit `RefData` (default), `File` (typed CSV/nested JSONL integrations), `Count` (file and line statistics), or `Clean` (generated-file deletion) dispatch. |
+| **[`CommandType`](./CommandType.cs)** | `RefData` (default), `File` (typed CSV, JSON document and nested JSONL integrations), `Count` (file and line statistics), or `Clean` (generated-file deletion). |
 | **[`CodeGenConfig`](./RefData/Config/CodeGenConfig.cs)** | Root configuration model for reference-data generation; maps directly to the top-level YAML and resolves all project directory paths, namespace defaults, and entity collection preparation. |
 | **[`EntityConfig`](./RefData/Config/EntityConfig.cs)** | Per-entity configuration: name, plural, text, `idType`, `collectionSortOrder`, route, repository mode, model name, mapper name, `excludeMapper`, and the property collection. |
 | **[`PropertyConfig`](./RefData/Config/PropertyConfig.cs)** | Per-property configuration: name, type (with `^`-prefix for reference-data and `?`-suffix for nullable), text, data model property name, and exclude flags for contract and mapping generation. |

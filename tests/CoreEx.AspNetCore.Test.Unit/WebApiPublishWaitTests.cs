@@ -190,6 +190,20 @@ public class WebApiPublishWaitTests<TWebApi, TResult> : WithApiTester<Api.Progra
     }
 
     [Test]
+    public void Wait_DoesNotPollAgainWhenTheNextIntervalExceedsTheBudget()
+    {
+        ConfigureWait(configure: o => o.WithPreferWait(maxWait: TimeSpan.FromMilliseconds(250), initialPollDelay: TimeSpan.FromSeconds(1)));
+        var store = Test.Services.GetRequiredService<WaitStore>();
+        var request = Request("wait=3");
+        var options = Options(_ => new ReadyPublisher((_, _) => Task.CompletedTask));
+
+        var response = Test.Type<TWebApi>().Run(w => w.PublishAsync(request, options)).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.Accepted);
+
+        response.Response.Headers.GetValues("Preference-Applied").Should().ContainSingle().Which.Should().Be("wait");
+        store.ReadCount.Should().Be(1);
+    }
+
+    [Test]
     public void Wait_StopsACooperativeReadAtTheDeadline()
     {
         ConfigureWait(operationMaxWait: TimeSpan.FromMilliseconds(150));

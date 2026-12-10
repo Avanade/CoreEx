@@ -5,8 +5,14 @@
     <PackageTags>coreex azure storage blobs files streaming jsonl csv</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="USAGE.md"
+          Pack="true"
+          PackagePath="/"
+          Visible="false" />
     <ProjectReference Include="..\CoreEx\CoreEx.csproj" />
     <ProjectReference Include="..\CoreEx.IO\CoreEx.IO.csproj" />
     <PackageReference Include="Aspire.Azure.Storage.Blobs" />
+    <!-- Require patched System.Text.Json (GHSA-jhxf-6qff-p2jg) over vulnerable transitive versions. -->
+    <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0'" />
   </ItemGroup>
 </Project>
