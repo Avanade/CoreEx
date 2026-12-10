@@ -3,6 +3,65 @@ namespace CoreEx.Events;
 public static partial class EventsExtensions
 {
     /// <summary>
+    /// Gets and validates the CoreEx message representation carried by the CloudEvent.
+    /// </summary>
+    /// <param name="cloudEvent">The CloudEvent envelope.</param>
+    /// <returns>The message representation; an absent or false native marker indicates a CloudEvent.</returns>
+    /// <exception cref="InvalidOperationException">The native marker is invalid or an unsupported CoreEx-reserved extension is present.</exception>
+    public static MessageRepresentation GetMessageRepresentation(this CloudEvent cloudEvent)
+    {
+        cloudEvent.ThrowIfNull();
+        foreach (var attribute in cloudEvent.GetPopulatedAttributes())
+        {
+            if (CloudEventExtensionAttributes.IsReserved(attribute.Key.Name) && attribute.Key.Name != CloudEventExtensionAttributes.NativeName)
+                throw new InvalidOperationException($"The '{attribute.Key.Name}' extension is reserved for CoreEx protocol use.");
+        }
+
+        return cloudEvent[CloudEventExtensionAttributes.NativeName] switch
+        {
+            null or false => MessageRepresentation.CloudEvent,
+            true => MessageRepresentation.Native,
+            _ => throw new InvalidOperationException($"The '{CloudEventExtensionAttributes.NativeName}' extension must be a Boolean.")
+        };
+    }
+
+    /// <summary>
+    /// Gets eligible caller-defined extensions as canonical string-valued native headers.
+    /// </summary>
+    /// <param name="cloudEvent">The internal CloudEvent envelope for a native message.</param>
+    /// <returns>The native headers, excluding standard, framework-owned, private and transport-reserved attributes.</returns>
+    /// <exception cref="InvalidOperationException">The envelope does not represent a native message or contains an invalid representation marker.</exception>
+    public static IReadOnlyDictionary<string, string> GetNativeAttributes(this CloudEvent cloudEvent)
+    {
+        if (cloudEvent.GetMessageRepresentation() != MessageRepresentation.Native)
+            throw new InvalidOperationException("Native attributes require native representation.");
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var attribute in cloudEvent.GetPopulatedAttributes())
+        {
+            var name = attribute.Key.Name;
+            if (!attribute.Key.IsExtension || CloudEventExtensionAttributes.IsReserved(name) || IsFrameworkAttribute(name) || name.StartsWith('_') || name.StartsWith("ce_", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (cloudEvent[name] is object value)
+                values.Add(name, attribute.Key.Type.Format(value));
+        }
+
+        return values;
+    }
+
+    /// <summary>
+    /// Determines whether an extension is owned by CloudEvents or mapped by CoreEx.
+    /// </summary>
+    private static bool IsFrameworkAttribute(string name)
+    {
+        if (CloudEventsSpecVersion.Default.AllAttributes.Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        return CloudEventExtensionAttributes.IsDefaultMappedAttributeName(name);
+    }
+
+    /// <summary>
     /// Infers the <see cref="ContentMode"/> from the <see cref="BinaryData"/>'s <see cref="BinaryData.MediaType"/>.
     /// </summary>
     /// <param name="binaryData">The <see cref="BinaryData"/>.</param>
@@ -50,7 +109,7 @@ public static partial class EventsExtensions
         var contentType = string.IsNullOrEmpty(binaryData.MediaType) ? null : new ContentType(binaryData.MediaType);
 
         if (contentMode == ContentMode.Structured)
-            return RestoreJsonNull(formatter.DecodeStructuredModeMessage(binaryData, contentType, NativeMessageEnvelopeCodec.ExtensionAttributes), binaryData);
+            return RestoreJsonNull(formatter.DecodeStructuredModeMessage(binaryData, contentType, CloudEventExtensionAttributes.All), binaryData);
 
         var cex = new CloudEvent() { DataContentType = binaryData.MediaType };
         if (binaryData.IsEmpty && (contentType is null || formatter.IsJsonContentType(contentType)))
@@ -95,7 +154,7 @@ public static partial class EventsExtensions
         }
 
         stream.Position = 0;
-        return RestoreJsonNull(formatter.DecodeStructuredModeMessage(stream, new ContentType(MediaTypeNames.Application.Json), NativeMessageEnvelopeCodec.ExtensionAttributes), jsonElement);
+        return RestoreJsonNull(formatter.DecodeStructuredModeMessage(stream, new ContentType(MediaTypeNames.Application.Json), CloudEventExtensionAttributes.All), jsonElement);
     }
 
     /// <summary>

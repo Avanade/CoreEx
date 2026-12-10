@@ -117,6 +117,17 @@ public sealed partial class EventData : IIdentifier<string>, ITenantId, IPartiti
     public Version? DataSchemaVersion { get; set; }
 
     /// <summary>
+    /// Gets or sets the CloudEvents <c>dataref</c> reference to the event data.
+    /// </summary>
+    /// <remarks>May be supplied with <see cref="Data"/> or instead of it. CoreEx transports and persists the reference but does not resolve it.</remarks>
+    public Uri? DataRef { get; set; }
+
+    /// <summary>
+    /// Gets or sets the media type of data identified by <see cref="DataRef"/> when <see cref="Data"/> is not present.
+    /// </summary>
+    public string? DataRefContentType { get; set; }
+
+    /// <summary>
     /// Gets or sets the partition key.
     /// </summary>
     /// <remarks>This is set automatically by the <see cref="WithValue{T}(T, IEnumerable{string})"/>; either with the implemented <see cref="IReadOnlyPartitionKey.PartitionKey"/> or falls back to the <see cref="Key"/> (see default <see cref="EventFormatter.Format(EventData)"/>).</remarks>

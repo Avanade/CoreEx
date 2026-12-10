@@ -51,6 +51,17 @@ public class SubscriberCleaningTests
     }
 
     [Test]
+    public void TypedPayload_RejectsUnresolvedDataRef()
+    {
+        var owner = new Owner(new TypedSubscriber());
+        var result = owner.DeserializeValue<Payload>(new EventData { DataRef = new Uri("https://storage.example/events/payload.json") });
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Message.Should().Contain("referenced by dataref");
+        result.Error.Message.Should().Contain("resolved before deserialization");
+    }
+
+    [Test]
     public async Task CleanupFailure_UsesReceiveErrorHandlingNotInvalidDataPolicy()
     {
         var owner = new Owner(new FailingSubscriber()) { AutoCleanValue = true, InvalidDataHandling = ErrorHandling.DeadLetter };

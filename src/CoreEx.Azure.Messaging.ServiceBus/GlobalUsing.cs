@@ -9,7 +9,6 @@ global using CoreEx.Azure.Messaging.ServiceBus.Abstractions;
 global using CoreEx.Data;
 global using CoreEx.Diagnostics;
 global using CoreEx.Events;
-global using CoreEx.Events.Native;
 global using CoreEx.Events.Publishing;
 global using CoreEx.Events.Subscribing;
 global using CoreEx.Events.Subscribing.Exceptions;

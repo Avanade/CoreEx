@@ -31,7 +31,7 @@ public class NativeMessageConversionTests
     [Test]
     public void BinaryExcludedAttributes_PreservesCorrelationAndCausation()
     {
-        var envelope = new CloudNative.CloudEvents.CloudEvent([CloudNative.CloudEvents.CloudEventAttribute.CreateExtension(NativeMessageEnvelopeCodec.NativeAttributeName, CloudNative.CloudEvents.CloudEventAttributeType.String)]) { Id = "id", Type = "type", Source = new Uri("urn:test") };
+        var envelope = new CloudNative.CloudEvents.CloudEvent([CloudNative.CloudEvents.CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudNative.CloudEvents.CloudEventAttributeType.String)]) { Id = "id", Type = "type", Source = new Uri("urn:test") };
         envelope.SetExtensionAttribute("correlationid", "workflow");
         envelope.SetExtensionAttribute("causationid", "cause");
         var message = envelope.ToServiceBusMessage(CloudNative.CloudEvents.ContentMode.Binary, false);
@@ -251,8 +251,8 @@ public class NativeMessageConversionTests
 
         var cloudEvent = message.ToCloudEvent(CloudNative.CloudEvents.ContentMode.Binary);
 
-        cloudEvent[NativeMessageEnvelopeCodec.NativeAttributeName].Should().Be(false);
-        NativeMessageEnvelopeCodec.GetRepresentation(cloudEvent).Should().Be(MessageRepresentation.CloudEvent);
+        cloudEvent[CloudEventExtensionAttributes.NativeName].Should().Be(false);
+        cloudEvent.GetMessageRepresentation().Should().Be(MessageRepresentation.CloudEvent);
     }
 
     [TestCase("unknown")]
@@ -331,7 +331,7 @@ public class NativeMessageConversionTests
     public void UnknownMarker_IsRejectedForDirectEnvelope()
     {
         var envelope = new CloudNative.CloudEvents.CloudEvent { Id = "id", Type = "type", Source = new Uri("urn:test") };
-        envelope[NativeMessageEnvelopeCodec.NativeAttributeName] = "future";
+        envelope[CloudEventExtensionAttributes.NativeName] = "future";
         Action convert = () => envelope.ToServiceBusMessage();
         convert.Should().Throw<InvalidOperationException>();
     }

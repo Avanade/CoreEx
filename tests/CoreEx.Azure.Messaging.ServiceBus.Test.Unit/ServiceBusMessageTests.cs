@@ -50,6 +50,30 @@ public class ServiceBusMessageTests
         ObjectComparer.Assert(jce, jce2);
     }
 
+    [TestCase(ContentMode.Structured)]
+    [TestCase(ContentMode.Binary)]
+    public void CloudEventWithDataRef_RoundTripsThroughServiceBus(ContentMode contentMode)
+    {
+        var dataRef = new Uri("https://storage.example/events/order-123.json");
+        var eventData = new EventData
+        {
+            DataRef = dataRef,
+            DataRefContentType = "application/json",
+            Title = "orders.created",
+            Source = new Uri("urn:orders")
+        };
+        var formatter = new EventFormatter();
+        var cloudEvent = formatter.ConvertToCloudEvent(eventData);
+
+        var message = cloudEvent.ToServiceBusMessage(contentMode);
+        var restoredCloudEvent = ConvertToReceivedMessage(message).ToCloudEvent();
+        var restoredEvent = formatter.ConvertFromCloudEvent(restoredCloudEvent);
+
+        restoredEvent.DataRef.Should().Be(dataRef);
+        restoredEvent.DataRefContentType.Should().Be("application/json");
+        restoredEvent.Data.Should().BeNull();
+    }
+
     [Test]
     public void CloudEventToServiceBusMessage_Binary_ExcludeAttributes_PreservesTraceContext()
     {

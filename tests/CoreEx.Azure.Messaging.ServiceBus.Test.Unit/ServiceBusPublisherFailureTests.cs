@@ -266,8 +266,8 @@ public class ServiceBusPublisherFailureTests
     {
         var sender = new StubSender((_, _) => null);
         var publisher = CreatePublisher(sender);
-        var envelope = new CloudNative.CloudEvents.CloudEvent([CloudNative.CloudEvents.CloudEventAttribute.CreateExtension(NativeMessageEnvelopeCodec.NativeAttributeName, CloudNative.CloudEvents.CloudEventAttributeType.String)]) { Id = "bad", Type = "test", Source = new Uri("urn:test") };
-        envelope[NativeMessageEnvelopeCodec.NativeAttributeName] = "future";
+        var envelope = new CloudNative.CloudEvents.CloudEvent([CloudNative.CloudEvents.CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudNative.CloudEvents.CloudEventAttributeType.String)]) { Id = "bad", Type = "test", Source = new Uri("urn:test") };
+        envelope[CloudEventExtensionAttributes.NativeName] = "future";
         publisher.Add(new CoreEx.Events.Publishing.DestinationEvent("unit-test", envelope));
         Func<Task> publish = () => publisher.PublishAsync();
         await publish.Should().ThrowAsync<InvalidOperationException>();

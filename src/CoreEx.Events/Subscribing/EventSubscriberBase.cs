@@ -468,6 +468,9 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
     {
         @event.ThrowIfNull();
 
+        if (@event.Data is null && @event.DataRef is not null)
+            return new EventSubscriberReceiveException("The event payload is referenced by dataref and must be resolved before deserialization.", invalidDataHandling ?? InvalidDataHandling);
+
         TValue? value;
         try
         {

@@ -124,6 +124,31 @@ public class CloudEventsExtensionsTests
         ObjectComparer.Assert(ed.Data, ed2.Data);
     }
 
+    [Test]
+    public void EncodeToJsonElement_And_Back_PreservesDataRef()
+    {
+        var dataRef = new Uri("https://storage.example/events/order-123.json");
+        var formatter = new EventFormatter();
+        var cloudEvent = formatter.ConvertToCloudEvent(new EventData
+        {
+            DataRef = dataRef,
+            DataRefContentType = "application/json",
+            Title = "orders.created",
+            Source = new Uri("urn:orders")
+        });
+
+        var json = cloudEvent.EncodeToJsonElement();
+        json.GetProperty(CloudEventExtensionAttributes.DataRefName).GetString().Should().Be(dataRef.OriginalString);
+
+        var restoredCloudEvent = json.DecodeToCloudEvent();
+        restoredCloudEvent[CloudEventExtensionAttributes.DataRefName].Should().Be(dataRef);
+        var restoredEvent = formatter.ConvertFromCloudEvent(restoredCloudEvent);
+
+        restoredEvent.DataRef.Should().Be(dataRef);
+        restoredEvent.DataRefContentType.Should().Be("application/json");
+        restoredEvent.Data.Should().BeNull();
+    }
+
     private class Product : IIdentifier<string?>
     {
         public string? Id { get; set; }

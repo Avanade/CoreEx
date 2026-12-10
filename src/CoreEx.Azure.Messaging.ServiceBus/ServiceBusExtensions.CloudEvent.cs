@@ -79,7 +79,7 @@ public static partial class ServiceBusExtensions
         cloudEvent.ThrowIfNull().Validate();
 
         // Determine whether the CloudEvent is a native event (i.e. has been created by a native publisher) or a standard CloudEvent.
-        var representation = NativeMessageEnvelopeCodec.GetRepresentation(cloudEvent);
+        var representation = cloudEvent.GetMessageRepresentation();
         if (representation == MessageRepresentation.Native)
         {
             var nativeEvent = (formatter ?? DefaultNativeEventFormatter).ConvertFromCloudEvent(cloudEvent);
@@ -210,7 +210,7 @@ public static partial class ServiceBusExtensions
             // Manually populate CloudEvent properties from ApplicationProperties for Binary mode.
             var version = message.ApplicationProperties[CloudEventSpecVersionPropertyName] as string ?? throw new InvalidOperationException("CloudEvent specversion must be a string.");
             var spec = CloudEventsSpecVersion.FromVersionId(version) ?? throw new NotSupportedException($"CloudEvent version '{version}' is not supported.");
-            ce = new CloudEvent(spec, [CloudEventAttribute.CreateExtension(NativeMessageEnvelopeCodec.NativeAttributeName, CloudEventAttributeType.Boolean)]) { Data = ce.Data, DataContentType = ce.DataContentType };
+            ce = new CloudEvent(spec, CloudEventExtensionAttributes.All) { Data = ce.Data, DataContentType = ce.DataContentType };
 
             foreach (var ap in message.ApplicationProperties)
             {
