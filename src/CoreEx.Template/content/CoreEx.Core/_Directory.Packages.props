@@ -45,18 +45,18 @@
   <!-- Aspire client integration packages. -->
   <ItemGroup>
     <!--#if implement-servicebus-->
-    <PackageVersion Include="Aspire.Azure.Messaging.ServiceBus" Version="13.6.1" />
+    <PackageVersion Include="Aspire.Azure.Messaging.ServiceBus" Version="13.6.5" />
     <!--#endif-->
     <!--#if implement-cosmos-->
-    <PackageVersion Include="Aspire.Microsoft.Azure.Cosmos" Version="13.6.1" />
+    <PackageVersion Include="Aspire.Microsoft.Azure.Cosmos" Version="13.6.5" />
     <!--#endif-->
     <!--#if implement-postgres-->
-    <PackageVersion Include="Aspire.Azure.Npgsql" Version="13.6.1" />
+    <PackageVersion Include="Aspire.Azure.Npgsql" Version="13.6.5" />
     <!--#endif-->
     <!--#if implement-sqlserver-->
-    <PackageVersion Include="Aspire.Microsoft.Data.SqlClient" Version="13.6.1" />
+    <PackageVersion Include="Aspire.Microsoft.Data.SqlClient" Version="13.6.5" />
     <!--#endif-->
-    <PackageVersion Include="Aspire.StackExchange.Redis.DistributedCaching" Version="13.6.1" />
+    <PackageVersion Include="Aspire.StackExchange.Redis.DistributedCaching" Version="13.6.5" />
   </ItemGroup>
 
   <!-- OpenTelemetry packages. -->
@@ -84,14 +84,14 @@
     <PackageVersion Include="DbEx.SqlServer" Version="3.6.0" />
     <!--#endif-->
     <!--#if implement-sqlserver-->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <!--#endif-->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageVersion Include="NUnit" Version="4.6.1" />
     <PackageVersion Include="NUnit.Analyzers" Version="4.15.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.2.0" />
     <!--#if implement-postgres-->
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!--#endif-->
     <PackageVersion Include="UnitTestEx" Version="7.0.0" />
     <PackageVersion Include="UnitTestEx.Aspire" Version="7.0.0" />

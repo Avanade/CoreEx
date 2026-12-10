@@ -16,9 +16,9 @@
 | Dependency | Version | Role in system | Evidence |
 |------------|---------|----------------|----------|
 | ASP.NET Core + NSwag | ASP.NET Core follows the target framework; NSwag 14.7.1 | Web API hosting, controllers and OpenAPI generation | src/CoreEx.AspNetCore/CoreEx.AspNetCore.csproj; samples/src/Contoso.Products.Api/Program.cs |
-| Entity Framework Core | 8.0.32 / 9.0.21 / 10.0.13 / 10.0.13 in target order | Shopping and Products persistence. .NET 11 uses the EF Core and Npgsql provider 10.x lines. | Directory.Packages.props |
+| Entity Framework Core | 8.0.34 / 9.0.23 / 10.0.16 / 10.0.16 in target order | Shopping and Products persistence. .NET 11 uses the EF Core and Npgsql provider 10.x lines. | Directory.Packages.props |
 | Microsoft.Data.SqlClient / Azure Cosmos SDK | 7.1.1 / 3.63.2 | Shopping uses SQL Server; Customers uses the Cosmos SDK directly, without EF Core | samples/src/Contoso.Shopping.Infrastructure; samples/src/Contoso.Customers.Infrastructure |
-| Aspire | AppHost SDK 13.6.5; client integrations 13.6.1 | Test and local orchestration; client wiring for Service Bus, databases, Redis and Blob Storage | Directory.Packages.props; samples/aspire/Contoso.Aspire/Contoso.Aspire.csproj |
+| Aspire | AppHost SDK 13.6.5; client integrations 13.6.5 | Test and local orchestration; client wiring for Service Bus, databases, Redis and Blob Storage | Directory.Packages.props; samples/aspire/Contoso.Aspire/Contoso.Aspire.csproj |
 | OpenTelemetry | 1.19.x | Tracing and OTLP export | Directory.Packages.props; samples/src/Contoso.Products.Api/Program.cs |
 | FusionCache / StackExchange.Redis | 2.9.0 / 2.10.1 | FusionCache with Redis backplane for ordinary caching; separate CoreEx.Redis coordination and idempotency | src/CoreEx.Caching.FusionCache; src/CoreEx.Redis |
 | CloudNative.CloudEvents.SystemTextJson | 2.9.0 | CloudEvent interoperability | Directory.Packages.props |
