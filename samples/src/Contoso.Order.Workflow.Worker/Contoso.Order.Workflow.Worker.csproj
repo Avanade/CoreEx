@@ -8,6 +8,8 @@
     <PackageReference Include="Microsoft.DurableTask.Worker.AzureManaged" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <!-- Require patched System.Text.Json (GHSA-jhxf-6qff-p2jg) over vulnerable transitive versions. -->
+    <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0'" />
   </ItemGroup>
 
   <ItemGroup>
