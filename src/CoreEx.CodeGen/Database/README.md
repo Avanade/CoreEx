@@ -30,7 +30,7 @@ Run `dotnet run -- All` from the Database project. DbEx executes its normal `Cre
 
 CoreEx migration files use the ordinary UTC timestamp plus a descriptive suffix, for example `20261208-150000-coreex-create-outbox-tables.pgsql`. They are generated once and must remain immutable after application. A later CoreEx table or index change is delivered as a distinct migration template with its own descriptive suffix and gen-once pattern; the timestamp orders it after earlier scripts without a version number in the filename.
 
-The create migrations are idempotent so they can coexist with previously exported outbox/operations migrations: SQL Server checks for each schema/table/index, and PostgreSQL uses `IF NOT EXISTS`. If a legacy installation used a non-default table name, specify that name in `dbex.yaml`; CoreEx no longer attempts to resolve or infer names from old migration filenames. Changes to the configured schema or name after provisioning require an explicit migration and matching runtime store configuration.
+The create migrations are idempotent: SQL Server checks for each schema, table and index, and PostgreSQL uses `IF NOT EXISTS`. Generation uses the names configured in `dbex.yaml`, not migration filenames. Changes to a provisioned schema or table name require an explicit migration and matching runtime configuration.
 
 ## Outbox routines
 
@@ -40,6 +40,6 @@ A local `Scripts/Database.yaml` must inherit `Database.yaml` to retain the CoreE
 
 ## Existing applications
 
-Keep existing outbox and operations migrations in the application so DbEx's journal remains intact. On the first upgraded run, CodeGen creates the new convention-based CoreEx migration; after rebuild, DbEx executes it after the legacy timestamped script. The CoreEx migration sees that the table already exists and skips its creation, then gets journaled under its own migration name. Existing installations with non-default table or schema names should set the matching `outboxName` / `outboxSchema` or `operationsName` / `operationsSchema` values explicitly.
+Retain existing outbox migrations so upgrades and clean database deployments preserve the same migration history. After CodeGen creates the CoreEx migration and the project is rebuilt, DbEx applies it after the older scripts and journals it separately. The existence guards avoid recreating compatible outbox objects. Set `outboxName` and `outboxSchema` to match any non-default names.
 
-Do not delete the old migration from an application until all deployed environments have applied and journaled the new CoreEx migration. Applications with a non-standard table shape must retain their custom migrations and should not enable the matching CoreEx migration unless the default SQL is compatible.
+Applications with a non-standard outbox table shape must retain their custom migrations and should not enable generated outbox provisioning unless the SQL is compatible. To add tracked operations, enable `operations: true` and match the operation store's schema and table.

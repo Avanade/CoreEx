@@ -85,7 +85,7 @@ public Task ImportMessage([ServiceBusTrigger(QueueName, Connection = "ServiceBus
 
 Here `subscriber` is an injected `ServiceBusSubscribedSubscriber` or a typed `ServiceBusSubscriberBase<T>` implementation. For a topic, share topic/subscription constants and pass the matching `topic/Subscriptions/subscription` expression to the bridge. Do not pass an unrelated label or add a competing receiver.
 
-This subscriber-based path is the default even for a simple or native-payload workload. Preserve custom subscriber overrides/registrations. Use the callback bridge only for a concrete documented processing requirement the typed/dispatched pipeline cannot meet; it does not supply subscriber deserialization, validation or classification automatically.
+Use the subscriber bridge even for a simple or native-payload workload. Preserve custom subscriber overrides and registrations; the subscriber owns deserialization, validation and classification.
 
 ### Single-contract subscriber
 

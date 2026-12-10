@@ -51,7 +51,7 @@ No arguments required.
 
 ```
 .github/instructions/*.instructions.md
-.github/skills/coreex-*/                 ← 24 skills: bootstrap, scaffold, docs-sync, 17 L1 and four L2
+.github/skills/coreex-*/                 ← bootstrap, scaffold, docs-sync, and L1/L2 skills
 .github/prompts/*.prompt.md
 .github/agents/coreex-expert.agent.md
 .github/coreex-ai-workflows.md
@@ -70,12 +70,16 @@ No arguments required.
   tooling.md
   aspire.md
   application-scaffolding-guide.md
+  database/*.md                          ← DbEx configuration and provisioning
+  files/*.md                             ← File configuration and migration
+  schema/{coreex-dbex,coreex-files}.json
   agents/
     CoreEx.md                            ← one guide per package, always present
     CoreEx.AspNetCore.md
     CoreEx.AspNetCore.NSwag.md
     CoreEx.Azure.Functions.md
     CoreEx.Azure.Messaging.ServiceBus.md
+    CoreEx.Azure.Storage.Blobs.md
     CoreEx.Caching.FusionCache.md
     CoreEx.CodeGen.md
     CoreEx.Cosmos.md
@@ -87,12 +91,14 @@ No arguments required.
     CoreEx.DomainDriven.md
     CoreEx.EntityFrameworkCore.md
     CoreEx.Events.md
+    CoreEx.IO.md
     CoreEx.RefData.md
+    CoreEx.Redis.md
     CoreEx.UnitTesting.md
     CoreEx.Validation.md
 ```
 
-All of the above are part of the one `dotnet new coreex-ai --force` bundle — none are fetched or written independently. All 21 package guides, including CoreEx.IO and CoreEx.Redis, are always present regardless of which packages the project currently references, alongside File configuration references and schema. The expert can recommend adopting a new package with full knowledge of what it offers; it reads the project's actual package references live each session (no longer cached) to tell "already in use" from "you'd need to add this."
+All of the above are part of one `dotnet new coreex-ai --force` bundle. All 22 package guides and the File and Database configuration references and schemas ship regardless of which packages the project uses. The expert reads package references each session to distinguish installed packages from candidates for adoption.
 
 ## Reference
 

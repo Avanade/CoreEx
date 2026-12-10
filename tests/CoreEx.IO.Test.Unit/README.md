@@ -1,6 +1,6 @@
 # CoreEx.IO runtime tests
 
-The test suite covers format-neutral processing contracts, flat CSV processing, unordered routed records, hierarchical groups, nested JSONL, strict decoding, stream ownership, execution-context isolation, diagnostics, and CoreEx invoker/telemetry behavior. CSV parsing uses CsvHelper 34.0.0; expected malformed input and field errors are handled through diagnostics rather than per-record exception control flow.
+The test suite covers format-neutral processing contracts, flat/routed/hierarchical CSV, streaming JSON documents, nested JSONL, strict decoding, stream ownership, execution-context isolation, diagnostics, and CoreEx invoker/telemetry behavior. CSV parsing uses CsvHelper; expected malformed input and field errors are handled through diagnostics rather than per-record exception control flow.
 
 ## Portable fixtures
 
@@ -30,7 +30,9 @@ Independent keyed hierarchy definitions sharing a group CLR type coexist with a 
 
 `CsvBoundsAndEncodingTests` covers strict configured encoding, byte accounting, caller-owned cancellation, replay count/encoding drift, and processing beyond the former unit/group quotas. Source admission and resource policies belong to consumers.
 
-## JSONL processing
+## JSON document and JSONL processing
+
+`JsonDocumentFileProcessorTests` covers nonseekable streaming, large tokens split across reads, missing or malformed selections, duplicate members in selected and skipped objects, numeric precision, metadata availability on replay and reporting faults.
 
 JSONL tests cover exact source-byte locations on irregular nonseekable streams, recoverable invalid lines, duplicate members, nested cardinality and model/source paths, consumed versus ignored malformed strings, standard invariant dates versus explicit exact formats, metadata serializer rules and fresh accepted copies, scopes, cancellation, and deterministic replay across all three modes.
 

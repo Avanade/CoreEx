@@ -69,12 +69,16 @@ Keeps the template-owned CoreEx assets in `.github/instructions/`, `.github/skil
   tooling.md
   aspire.md
   application-scaffolding-guide.md
+  database/*.md                          # DbEx configuration and provisioning
+  files/*.md                             # File configuration and migration
+  schema/{coreex-dbex,coreex-files}.json
   agents/
     CoreEx.md
     CoreEx.AspNetCore.md
     CoreEx.AspNetCore.NSwag.md
     CoreEx.Azure.Functions.md
     CoreEx.Azure.Messaging.ServiceBus.md
+    CoreEx.Azure.Storage.Blobs.md
     CoreEx.Caching.FusionCache.md
     CoreEx.CodeGen.md
     CoreEx.Cosmos.md
@@ -86,7 +90,9 @@ Keeps the template-owned CoreEx assets in `.github/instructions/`, `.github/skil
     CoreEx.DomainDriven.md
     CoreEx.EntityFrameworkCore.md
     CoreEx.Events.md
+    CoreEx.IO.md
     CoreEx.RefData.md
+    CoreEx.Redis.md
     CoreEx.UnitTesting.md
     CoreEx.Validation.md
 ```

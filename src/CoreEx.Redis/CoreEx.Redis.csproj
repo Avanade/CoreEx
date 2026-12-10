@@ -5,6 +5,10 @@
     <PackageTags>coreex redis synchronization leases idempotency</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="USAGE.md"
+          Pack="true"
+          PackagePath="/"
+          Visible="false" />
     <EmbeddedResource Include="Scripts\**\*.lua" />
   </ItemGroup>
   <ItemGroup>

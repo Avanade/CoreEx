@@ -4,20 +4,9 @@ This guide helps a new team decide **what to scaffold first**, **which hosts to 
 
 ## Understand the Defaults vs the Abstractions
 
-In this repository, **SQL Server** and **Azure Service Bus** are the default scaffolding targets because they are the most complete sample implementations and the primary host wiring demonstrated in the starter and Contoso samples.
+The templates default to **PostgreSQL** for persistence and wire **Azure Service Bus** when messaging is selected. Products uses PostgreSQL, Shopping uses SQL Server, and Customers uses Cosmos DB. Select `Postgres`, `SqlServer`, `Cosmos` or `None` based on the domain's needs, not to abstract a dependency up front.
 
-That should not be read as "CoreEx only works with SQL Server and Service Bus." A better mental model is:
-
-- CoreEx provides **application and integration patterns** first.
-- This repo currently provides **default implementation paths** for those patterns using SQL Server and Azure Service Bus.
-- Alternative databases or brokers should be introduced when the **use case requires them**, not because teams want to abstract everything up front.
-
-Examples:
-
-- If SQL Server fits the operational and data requirements, use the standard SQL Server projects and migrations because that path is the most proven in this repo.
-- If a domain truly requires a different database backend, CoreEx patterns such as contracts, services, validation, unit-of-work boundaries, and event workflows still matter; only the implementation plumbing changes.
-- If Azure Service Bus fits the messaging needs, use the repo's default publisher/subscriber/relay wiring.
-- If a use case requires another broker, the `EventData` abstraction and event-oriented architecture remain relevant even when the transport changes.
+Keep contracts, services, validation, unit-of-work boundaries and `EventData` conventions when changing persistence or transport. Provider guarantees differ: SQL Server and PostgreSQL support durable tracked operations; Cosmos supports an outbox scoped to a single container and partition, but not a tracked operation store.
 
 ## Start with the Smallest Useful Shape
 
@@ -47,7 +36,7 @@ Use this progression:
 
 Standalone Functions/integration apps need repository hygiene, not mandatory business layers. Start with `coreex-solution` for `.slnx`, central package/build conventions and lightweight Test.Common by default (`--test-common false` opts out), then `coreex-functions --shared-core false` with the actual common-project path. The scaffold workflow registers projects and wires test-to-common references; root generation alone does not migrate existing project versions. Package policy follows effective CPM independently of shared libraries.
 
-For generated CSV integrations, add `coreex-codegen` only when no reusable console exists; File uses explicit commands and YAML runtime output paths, with no database/ref-data requirement. The full `coreex` template remains the complete domain scaffold and already supplies root artefacts; do not run both root-emitting templates over one another.
+For generated CSV, JSON document or JSONL integrations, add `coreex-codegen` only when no reusable console exists; File uses explicit commands and YAML runtime output paths, with no database/ref-data requirement. The full `coreex` template remains the complete domain scaffold and already supplies root artefacts; do not run both root-emitting templates over one another.
 
 | Need | Best starting point | Why |
 |---|---|---|
@@ -82,13 +71,11 @@ Pull in early:
 - `CoreEx`
 - `CoreEx.AspNetCore`
 - `CoreEx.AspNetCore.NSwag`
-- `CoreEx.Database.SqlServer`
-- `CoreEx.EntityFrameworkCore`
+- The selected persistence packages: `CoreEx.Database.Postgres` or `CoreEx.Database.SqlServer` with `CoreEx.EntityFrameworkCore` for relational data, or `CoreEx.Cosmos` for Cosmos DB.
 
 Default implementation note:
 
-- PostgreSQL is the default data provider for the templates; SQL Server and `None` (facade, no local database) remain fully supported and are selectable via `--data-provider`.
-- Treat that as the recommended initial implementation, not as a rule that every CoreEx application must use that provider forever — choose the one that fits the solution.
+- PostgreSQL is the default. SQL Server, Cosmos DB and `None` (a façade without a local database) are also supported through `--data-provider`.
 
 Usually add immediately:
 
@@ -117,19 +104,18 @@ Scaffold:
 Pull in early:
 
 - `CoreEx.Events`
-- `CoreEx.Database.SqlServer`
+- The selected database provider package.
 - `CoreEx.Azure.Messaging.ServiceBus`
 
 Default implementation note:
 
-- SQL Server plus Azure Service Bus is the standard initial combination for reliable integration-event publication in this repo.
-- Choose a different database or broker only when the business, platform, compliance, latency, throughput, tenancy, or deployment constraints justify that divergence.
+- The default relational path is PostgreSQL plus Azure Service Bus. SQL Server also uses DbEx and CoreEx.CodeGen for outbox provisioning; Cosmos DB uses container provisioning and a change-feed relay.
 
 Usually add immediately:
 
 - Unit-of-work with outbox.
 - Event formatter.
-- Outbox tables and stored procedures in the database project.
+- Outbox table and routines generated by CoreEx.CodeGen for DbEx, or outbox-enabled business containers and a lease container for Cosmos DB.
 - Relay host telemetry and health checks.
 
 Good fit:
@@ -234,7 +220,7 @@ The biggest mistake new teams make is enabling every framework feature up front.
 
 Start with the repo defaults unless there is a concrete reason not to:
 
-- **Use SQL Server by default** because the database projects, migration tooling, outbox procedures, and sample hosts are already shaped around it.
+- **Start with PostgreSQL if no provider preference is established.** Choose SQL Server or Cosmos DB when it better fits the domain and its operational requirements.
 - **Use Azure Service Bus by default** because the relay and subscriber patterns in this repo are already demonstrated around it.
 
 Diverge when the use case clearly demands it, for example:
@@ -261,7 +247,7 @@ Scaffold a standard API domain first. Add:
 
 - contracts with `IIdentifier`, `IETag`, and `IChangeLog` where appropriate
 - application service plus validator
-- infrastructure repository and SQL Server database project
+- infrastructure repository and a Database project for the chosen provider
 - API controllers with CoreEx `WebApi` helper style
 
 Do **not** start with orchestration or subscriber hosts unless there is an immediate business requirement.
@@ -306,7 +292,7 @@ If a capability changes the transport or execution model, it usually belongs in 
 For a new greenfield CoreEx service, these defaults are usually worth keeping:
 
 - Use the layered domain shape instead of collapsing everything into the API.
-- Use SQL Server first unless you have a strong reason to diverge.
+- Use the data provider that fits the domain's requirements and keep persistence behind the repository boundary.
 - Use validators rather than ad hoc controller checks.
 - Use ETags on mutable resources.
 - Use OpenAPI, ProblemDetails, execution context, and health endpoints from the start.

@@ -44,7 +44,7 @@ The outbox sub-namespace provides ready-to-use `SqlServerOutboxPublisher`, `SqlS
 
 Provision the table by setting `operations: true` in `dbex.yaml`; the root `schema` supplies the default, while `operationsSchema` and `operationsName` optionally override the migration schema and table name. CoreEx.CodeGen generates an immutable timestamped migration; if it is newly created, rebuild the Database project and rerun DbEx so the migration is embedded and applied. Later table changes arrive as additional timestamped scripts. See the [CoreEx.CodeGen Database guide](../CoreEx.CodeGen/Database/README.md). Match the schema and table name on the store, e.g. `AddSqlServerOperationStore((_, s) => s.TableName = "SalesOperation", schema: "Sales")`.
 
-The runtime store defaults to the host's `DomainName` schema and the `Operation` table; configure its `schema` to match `operationsSchema` (or the root `schema` when the override is omitted). The migration schema and table default to the root `schema` and `Operation`. Use simple identifiers: template substitution does not escape SQL delimiters. Export does not execute SQL or overwrite an existing migration; retry a same-second filename collision. Review and check in the generated snapshot, include `Migrations/` as embedded resources, and rebuild before `dotnet run -- migrate`.
+The runtime store defaults to the host's `DomainName` schema and the `Operation` table. Match the database configuration if these defaults differ. Review and check in the generated migration, keeping `Migrations/` embedded in the Database project. See the [operation store design](../../docs/design/async-operations-design.md#operation-store-and-provisioning) for transaction and fencing semantics.
 
 ## Related Namespaces
 

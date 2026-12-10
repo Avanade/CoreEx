@@ -76,7 +76,7 @@ For an explicitly native external contract, create the command normally and appl
 
 ### Step 2 — Call site (`coreex-app-service`)
 
-Invoke [`coreex-app-service`](../coreex-app-service/SKILL.md). When using an outbox, call the adapter **inside** `_unitOfWork.TransactionAsync(...)` alongside the mutation, so the outbox row and the data commit atomically. Do not publish the command before the transaction, nor after it (loses atomicity). The compensating path sits in the failure branch, outside the (rolled-back) transaction. Without an outbox, call the direct-publishing adapter from the application operation or scoped file handler and await publication; do not fabricate a unit of work. For per-row Functions publishing, use the [fresh-scope pattern](../../coreex-functions/references/patterns.md#direct-service-bus-publishing-no-outbox).
+Invoke [`coreex-app-service`](../../coreex-app-service/SKILL.md). When using an outbox, call the adapter **inside** `_unitOfWork.TransactionAsync(...)` alongside the mutation, so the outbox row and the data commit atomically. Do not publish the command before or after the transaction; that loses atomicity. The compensating path sits in the failure branch, outside the rolled-back transaction. Without an outbox, call the direct-publishing adapter from the application operation or scoped file handler and await publication; do not fabricate a unit of work. For per-row Functions publishing, use the [fresh-scope pattern](../../coreex-functions/references/patterns.md#direct-service-bus-publishing-no-outbox).
 
 ### Step 3 — Service Bus topology (inline)
 

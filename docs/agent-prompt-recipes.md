@@ -243,7 +243,7 @@ Wire <host / queue / inter-domain dependency / third-party stub> into the AppHos
 
 ```text
 Inspect the current state first, then add the missing pieces for <relay / subscribe / subscriber wiring>.
-Treat SQL Server and Azure Service Bus as defaults unless you find evidence otherwise.
+Preserve the solution's configured data and messaging providers; use template defaults only for a new solution.
 Do not regenerate the domain.
 ```
 

@@ -18,7 +18,7 @@ This document provides detailed explanations of CoreEx capabilities and common p
   - [Mapping Helpers](#mapping-helpers)
   - [Globalization & Localization](#globalization--localization)
   - [Railway-Oriented Programming](#railway-oriented-programming-with-resultt)
-  - [CSV File Processing](#csv-file-processing)
+  - [File Processing](#file-processing)
 - [API & HTTP Features](#api--http-features)
   - [Web API Styles](#web-api-styles-minimal--mvc)
   - [RFC 7396 Merge-Patch](#rfc-7396-merge-patch-applicationmerge-patchjson)
@@ -39,6 +39,7 @@ This document provides detailed explanations of CoreEx capabilities and common p
 - [Database Support](#database-support)
     - [SQL Server](#sql-server)
     - [PostgreSQL](#postgresql)
+    - [Azure Cosmos DB](#azure-cosmos-db)
     - [ADO.NET Command & Parameter Extensions](#adonet-command--parameter-extensions)
     - [Transient Failure Retry](#transient-failure-retry)
     - [Entity Framework Integration](#entity-framework-integration)
@@ -63,13 +64,13 @@ This document provides detailed explanations of CoreEx capabilities and common p
 
 ## General Capabilities
 
-### CSV File Processing
+### File Processing
 
-`CoreEx.IO` is the host-neutral ingestion runtime for flat rows, unordered discriminator records, and contiguous hierarchical groups. A fresh-stream factory decouples local/Blob/upload adapters from parsing. CoreEx owns nullable typed conversion, field/custom validation, streamed diagnostics, finite input/group budgets and strict decoding. Whole-file validation, including EOF reconciliation, precedes every replay execution; accepted input is rebuilt from the same immutable revision and each unit runs in a fresh DI/execution-context scope. An optional awaited valid-unit hook supports application-owned reporting or observation in every mode; later errors return `ContentFailed` while preserving earlier reports or single-pass writes. Outcomes are mode-independent: `Succeeded`, `ContentFailed`, and `ExecutionFailed`. Flat named mappings can opt into exact header sets and data-row widths. Expected invalid content is diagnostic data, not per-row exception control flow.
+`CoreEx.IO` ingests flat, routed or hierarchical CSV, streaming JSON documents, and nested JSONL. It owns typed conversion, validation, strict decoding and streamed diagnostics. `ValidateThenExecute` validates the whole file, including reconciliation, before replaying the same immutable revision with a fresh DI/execution-context scope per unit. `ValidateAndExecute` is single-pass and can leave earlier writes committed if later content fails. Optional awaited validated-unit reporting works in every mode. Outcomes are `Succeeded`, `ContentFailed` and `ExecutionFailed`. Applications own admission, input size, concurrency, timeouts and report limits.
 
 `CoreEx.CodeGen`'s `file` command generates wire models, mappings, validators, typed contexts/processors, and create-only scoped handler starters from top-level `*-file.yaml` definitions. It supports non-throwing requiredness, lengths/regex/email, typed bounds/options, decimal precision/scale and typed reference-code validation. The caller owns source revision pinning, report persistence, authenticated context, and atomic per-unit deduplication/business mutation. Whole-file acceptance is not a transaction or exactly-once guarantee. See the [runtime guide](../src/CoreEx.IO/README.md), [File CodeGen](../src/CoreEx.CodeGen/Files/README.md), and `/coreex-file`.
 
-The [Functions test-host inventory example](../tests/CoreEx.Azure.Functions.TestApp/InventoryImports/README.md) is generation-first: `inventory-file.yaml` emits the input types, while native Blob SDK handling, Append Blob reports, trusted context, and SQL Server `Items`/`Receipts`/outbox effects remain host/application concerns. Its Aspire notification is simulated through the Functions webhook because Azurite does not emit Event Grid events; this does not prove Azure Event Grid delivery.
+The [Functions test-host ingestion examples](../tests/CoreEx.Azure.Functions.TestApp/InventoryImports/README.md) cover simple and parent/child inputs in all three formats. The host owns the native trigger and uses `CoreEx.Azure.Storage.Blobs` for revision-pinned reads and append-only attempt reports. Application handlers own trusted context, deduplication and SQL Server mutation/outbox transactions. Aspire simulates notification through the Functions webhook; it does not prove Azure Event Grid delivery.
 
 ### Exception-Based Error Handling
 
@@ -757,21 +758,15 @@ Stored in one table with a `Type` column; ORM automatically hydrates correct sub
 
 ### SQL Server
 
-**Pattern:** Primary database target with full feature support.
-
-CoreEx ships with `CoreEx.Database.SqlServer` providing:
-- Migrations via **DbEx** (custom migration runner).
-- Data seeding from YAML files.
-- Outbox relay with partitioning.
-- Full TSQL support.
-
-In this repository, SQL Server is the **default initial implementation** and the most complete scaffolding target. That reflects current sample coverage and tooling depth, not a claim that CoreEx patterns are inherently SQL Server-only.
+`CoreEx.Database.SqlServer` provides ADO.NET access, explicit transactions, a transactional outbox with a partition-aware relay, and a durable operation store. The Shopping sample combines it with EF Core. [DbEx and CoreEx.CodeGen](../src/CoreEx.CodeGen/Database/README.md) handle relational migrations, provisioning and EF model generation.
 
 ### PostgreSQL
 
-**Pattern:** Secondary/evolving support.
+`CoreEx.Database.Postgres` provides the corresponding Npgsql access, explicit transactions, transactional outbox/relay and durable operation store. PostgreSQL is the default CoreEx template data provider, and Products demonstrates its EF Core, DbEx and tracked-operation integration.
 
-PostgreSQL support depends on the package (marked with `*` in documentation). Many CoreEx features work, but SQL Server is the first-class target.
+### Azure Cosmos DB
+
+`CoreEx.Cosmos` provides typed CRUD and queries, a container- and partition-local transactional outbox, and a change-feed relay. Customers demonstrates this path and provisions containers with `CosmosDbConsole`, not DbEx or EF Core. Cosmos does not provide a tracked operation store.
 
 ### ADO.NET Command & Parameter Extensions
 

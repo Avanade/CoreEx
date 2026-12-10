@@ -19,23 +19,26 @@ CoreEx is a modular .NET framework for enterprise back-end services. It provides
 | NuGet Package | Capability |
 |---|---|
 | `CoreEx` | Core: exceptions, `Result<T>`, execution context, DI helpers, HTTP client/builder extensions, entity markers, JSON, mapping, and Roslyn source generator for `[Contract]`-decorated and `[ReferenceData]`-decorated types |
-| `CoreEx.AspNetCore` | HTTP API: `WebApi` helpers, idempotency, health checks, middleware |
+| `CoreEx.AspNetCore` | HTTP API: `WebApi` helpers, publish-only acceptance and tracked operation resources, idempotency, health checks, middleware |
 | `CoreEx.AspNetCore.NSwag` | OpenAPI / NSwag integration |
 | `CoreEx.Validation` | Fluent validation: `Validator<T>`, `AbstractValidator<T>`, rules |
 | `CoreEx.EntityFrameworkCore` | EF Core: `EfDb`, `EfDbModel`, `EfDbMappedModel` |
 | `CoreEx.Database` | Core database abstractions: `IDatabase`, `IUnitOfWork` |
-| `CoreEx.Database.SqlServer` | SQL Server: unit of work, outbox publisher, outbox relay |
-| `CoreEx.Database.Postgres` | PostgreSQL: unit of work, outbox publisher, outbox relay |
+| `CoreEx.Database.SqlServer` | SQL Server: unit of work, transactional outbox/relay and durable operation store |
+| `CoreEx.Database.Postgres` | PostgreSQL: unit of work, transactional outbox/relay and durable operation store |
+| `CoreEx.Cosmos` | Typed Cosmos access, partition-local outbox and change-feed relay; no operation store |
+| `CoreEx.Data` / `CoreEx.Data.GraphQL` | Querying, paging, and an optional GraphQL-lite bridge |
 | `CoreEx.Events` | Event publishing/subscribing: `EventData`, `IEventPublisher` |
 | `CoreEx.Azure.Messaging.ServiceBus` | Azure Service Bus: subscriber base classes, publisher, receiver wiring |
 | `CoreEx.Azure.Functions` | Isolated-worker invocation context, MVC WebApi/idempotency and explicit native Service Bus settlement |
+| `CoreEx.Azure.Storage.Blobs` | Revision-pinned Blob input and create-only streamed JSONL/CSV reports |
 | `CoreEx.RefData` | Reference data: `ReferenceData<T>`, `ReferenceDataOrchestrator` |
 | `CoreEx.Caching.FusionCache` | Hybrid L1/L2 cache: FusionCache + Redis backplane |
+| `CoreEx.Redis` | Renewable synchronization leases and retained HTTP idempotency outcomes, separate from ordinary caching |
 | `CoreEx.DomainDriven` | DDD: `Aggregate<TId,TSelf>`, `Entity<TId,TSelf>`, `PersistenceState` |
-| `CoreEx.UnitTesting` | Test helpers: `WithApiTester`, `WithGenericTester`, `Test.Http()` |
-| `CoreEx.CodeGen` | Design-time: reference-data artefacts from `ref-data.yaml` and file integrations from `*-file.yaml` |
-| `CoreEx.IO` | Host-neutral CSV validation, streamed diagnostics, immutable replay and scoped business execution |
-| `CoreEx.Generator` | Roslyn source generator: emits members for `[Contract]`-decorated types |
+| `CoreEx.UnitTesting` | UnitTestEx extensions: publisher/outbox assertions, Blob fixtures and Aspire helpers |
+| `CoreEx.CodeGen` | Design-time reference-data and file generation; EF models and relational outbox/operations provisioning with DbEx |
+| `CoreEx.IO` | Host-neutral CSV, streaming JSON documents and nested JSONL, with streamed diagnostics, immutable replay and scoped execution |
 
 ## Recommended Layer Structure
 
@@ -73,7 +76,7 @@ CoreEx instructions and skills (`coreex*`) are template-owned defaults. Reposito
 When something appears blocked, broken, or "not generated yet", do **not** invent a root cause and an elaborate workaround. Take the one authoritative action that establishes the truth, then proceed:
 
 - **Need to know the schema / whether a table exists?** Bring the database up to date first with `dotnet run -- database` (non-destructive create + migrate + schema + data), then run `dotnet run -- inspect <schema> <table> ...` — do not guess from the file system.
-- **Generated/partial code seems missing?** Build it (`dotnet build`). The Roslyn source generator and the CodeGen/DbEx tooling produce their output during build — missing output before a build is normal, not an error to hand-fix.
+- **Generated/partial code seems missing?** Build to run the Roslyn source generator. For persisted reference-data, file or relational model outputs, run the owning `*.CodeGen` or `*.Database` command explicitly before building; do not hand-edit generated files.
 - **Unsure what a convention is?** Read the matching `*.instructions.md` file before acting.
 
 Do **not** assert unverified root causes (e.g. "circular dependency", "build ordering problem", "the generator can't run because of other errors") — these are usually wrong. Fix the actual reported errors and rebuild.
@@ -101,11 +104,11 @@ When a change spans the database, code generation, and hand-written code (e.g. "
 2. **Author migration script(s)** for the absent/changed table(s) — `dotnet run -- script refdata|create <schema> <table>`, then fill in the columns (see *Creating or altering a table* in `coreex-tooling.instructions.md`).
 3. **Add reference-data rows** to `Data/ref-data.seed.yaml`.
 4. **Register the tables** in `dbex.yaml` `tables:`.
-5. **Apply & generate (DB side):** `dotnet run -- All` (Create → Migrate → CodeGen → Schema → Data) — Migrate creates the tables, CodeGen generates the EF persistence models from the now-present schema, Data seeds. **If it fails, STOP and alert with the verbatim error** — a broken baseline invalidates everything downstream.
+5. **Apply & generate (DB side):** `dotnet run -- All` (Create → Migrate → CodeGen → Schema → Data). If CodeGen generates a new CoreEx outbox/operations migration, rebuild the Database project and rerun `All` to apply the embedded migration. For other failures, stop and surface the error rather than proceeding on a broken baseline.
 6. **Generate contracts:** edit `*.CodeGen/ref-data.yaml` and run `dotnet run` (in `*.CodeGen`) for the ref-data contracts/services/repositories/mappers.
 7. **Hand-written .NET code:** application services, validators, controllers, tests — **last**, on the generated baseline.
 
-Steps 3–4 (seed rows, `dbex.yaml` tables) come **after** the migration scripts of step 2 and are only applied/introspected in step 5 — where Migrate creates the tables *before* Data seeds and *before* CodeGen reads them. **Never add seed rows or `dbex.yaml` tables, or run CodeGen, before the tables can be created** (that was the ordering error: seeding/`dbex.yaml` before the create migrations exist makes the bring-up fail).
+Author migrations before adding seed rows or `dbex.yaml` table entries. `All` applies migrations before CodeGen inspects the schema and Data applies seed rows.
 
 ### Before Generating Any Code
 

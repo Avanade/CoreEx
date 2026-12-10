@@ -5,6 +5,10 @@
     <PackageTags>coreex azure storage blobs files streaming jsonl csv</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="USAGE.md"
+          Pack="true"
+          PackagePath="/"
+          Visible="false" />
     <ProjectReference Include="..\CoreEx\CoreEx.csproj" />
     <ProjectReference Include="..\CoreEx.IO\CoreEx.IO.csproj" />
     <PackageReference Include="Aspire.Azure.Storage.Blobs" />

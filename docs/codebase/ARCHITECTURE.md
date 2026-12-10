@@ -6,15 +6,14 @@
 
 - Primary style: modular layered architecture for the reusable framework, plus event-driven microservice samples.
 - Why this classification: sample domains are split into Api, Application, Infrastructure, Domain, Database, Relay, and Subscribe projects, and the runtime flow combines synchronous HTTP with outbox-driven Service Bus messaging.
-- Primary constraints: multi-target library packaging across net8/net9/net10; SQL Server-backed unit-of-work and outbox flows in sample hosts; CoreEx-centric patterns such as Result-based orchestration, ETag/idempotency, and dynamic service registration.
+- Primary constraints: libraries target .NET 8–11. Products and Shopping use relational transactions and outboxes on PostgreSQL and SQL Server, respectively; Customers uses Cosmos DB and a partition-local outbox. CoreEx supplies shared Result, ETag, idempotency and registration patterns.
 
 ### 2) System Flow
 
 ```text
-HTTP controller -> application service -> domain aggregate or repository -> SQL Server / HTTP adapter -> outbox or direct publisher -> subscriber/consumer -> response
+HTTP controller -> application service -> aggregate/repository -> database transaction + outbox -> HTTP response
+                                                                    outbox -> relay -> Service Bus -> subscriber
 ```
-
-Describe the flow in 4-6 steps using file-backed evidence.
 
 1. A controller receives an HTTP request and delegates through CoreEx.WebApi helpers, for example ProductController.PostAsync and PatchAsync.
 2. The application service validates input, loads current state when needed, and coordinates a unit-of-work, for example ProductService and BasketService.
@@ -42,7 +41,7 @@ Describe the flow in 4-6 steps using file-backed evidence.
 | Aggregate / Entity / Value Object | Basket, BasketItem, ItemPricing | Keep mutation rules and consistency checks in the domain model |
 | Anti-corruption / adapter | ProductAdapter, ProductsHttpClient | Isolate Shopping from Products API and message semantics |
 | Dynamic service registration | AddDynamicServicesUsing in API and subscriber hosts | Reduce explicit DI wiring across layered sample projects |
-| Roslyn source generation | gen/CoreEx.Generator, generated .g.cs persistence files | Generate boilerplate and analyzer-time artifacts |
+| Source generation | `gen/CoreEx.Generator`, `*.Database`, `*.CodeGen` | Roslyn generates contracts; DbEx/CoreEx.CodeGen generate relational persistence models; File CodeGen generates ingestion types and processors |
 
 ### 5) Known Architectural Risks
 
@@ -62,4 +61,4 @@ Describe the flow in 4-6 steps using file-backed evidence.
 - samples/src/Contoso.Shopping.Infrastructure/Adapters/ProductAdapter.cs
 - samples/src/Contoso.Products.Relay/Program.cs
 - samples/src/Contoso.Products.Subscribe/Program.cs
-- gen/CoreEx.Generator.csproj
+- gen/CoreEx.Generator/CoreEx.Generator.csproj
