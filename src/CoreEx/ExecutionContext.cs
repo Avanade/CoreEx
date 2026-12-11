@@ -105,15 +105,10 @@ public partial class ExecutionContext : IDisposable, IReadOnlyTenantId
     public virtual ExecutionContext CreateCopy()
     {
         var ec = Create is null ? throw new InvalidOperationException($"The {nameof(Create)} function must not be null to create a copy.") : Create();
+        ec.InheritFrom(this);
         ec._timestamp = _timestamp;
         ec._messages = _messages;
         ec.ServiceProvider = ServiceProvider;
-        ec.User = User;
-        ec.TenantId = TenantId;
-        ec.CorrelationId = CorrelationId;
-        ec.UICulture = UICulture;
-        ec.OperationType = OperationType;
-        ec.IncludeRelatedText = IncludeRelatedText;
         ec._isCopied = true;
 
         if (_attributes.IsValueCreated)
@@ -121,4 +116,23 @@ public partial class ExecutionContext : IDisposable, IReadOnlyTenantId
 
         return ec;
     }
+
+    /// <summary>
+    /// Inherits approved execution metadata from the specified parent context.
+    /// </summary>
+    /// <param name="parent">The parent context.</param>
+    /// <remarks><para>Copies <see cref="User"/>, <see cref="TenantId"/>, <see cref="CorrelationId"/>, <see cref="UICulture"/>, <see cref="IncludeRelatedText"/>, and <see cref="OperationType"/>.</para>
+    /// <para>The <see cref="Messages"/>, <see cref="Attributes"/>, <see cref="Timestamp"/>, and <see cref="ServiceProvider"/> remain local to this context.</para>
+    /// Derived contexts can override this method to copy their own trusted metadata.</remarks>
+    public virtual void InheritFrom(ExecutionContext parent)
+    {
+        parent.ThrowIfNull();
+        User = parent.User;
+        TenantId = parent.TenantId;
+        CorrelationId = parent.CorrelationId;
+        UICulture = parent.UICulture;
+        IncludeRelatedText = parent.IncludeRelatedText;
+        OperationType = parent.OperationType;
+    }
+
 }

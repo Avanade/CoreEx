@@ -76,6 +76,16 @@ public class EventFormatter : IEventFormatter
     public string ReplyToAttributeName { get; set => field = SetAndInitializeNameArray(value); } = "replyto";
 
     /// <summary>
+    /// Gets or sets the <see cref="CloudEvent"/> extension attribute name for the <see cref="EventData.ReplyPartitionKey"/>.
+    /// </summary>
+    public string ReplyPartitionKeyAttributeName { get; set => field = SetAndInitializeNameArray(value); } = "replypartitionkey";
+
+    /// <summary>
+    /// Gets or sets the <see cref="CloudEvent"/> extension attribute name for the <see cref="EventData.MessageType"/>.
+    /// </summary>
+    public string MessageTypeAttributeName { get; set => field = SetAndInitializeNameArray(value); } = "messagetype";
+
+    /// <summary>
     /// Gets or sets the CloudEvent extension attribute name for <see cref="EventData.CorrelationId"/>.
     /// </summary>
     public string CorrelationIdAttributeName { get; set => field = SetAndInitializeNameArray(value); } = "correlationid";
@@ -151,6 +161,9 @@ public class EventFormatter : IEventFormatter
     {
         if (!Enum.IsDefined(@event.DataRepresentation))
             throw new NotSupportedException("The message representation is not supported.");
+
+        if (!Enum.IsDefined(@event.MessageType))
+            throw new NotSupportedException("The message type is not supported.");
 
         string[] tpa = TitlePrefix is null ? [] : [TitlePrefix];
 
@@ -287,6 +300,12 @@ public class EventFormatter : IEventFormatter
             ce.SetPartitionKey(pk);
 
         ce.SetExtensionAttribute(GetAttributeName(isNative, ReplyToAttributeName, "replyto"), @event.ReplyTo);
+        if (!isNative)
+        {
+            ce.SetExtensionAttribute(ReplyPartitionKeyAttributeName, @event.ReplyPartitionKey);
+            ce.SetExtensionAttribute(MessageTypeAttributeName, @event.MessageType.ToString().ToLowerInvariant());
+        }
+
         ce.SetExtensionAttribute(GetAttributeName(isNative, CorrelationIdAttributeName, "correlationid"), @event.CorrelationId);
         ce.SetExtensionAttribute(GetAttributeName(isNative, CausationIdAttributeName, "causationid"), @event.CausationId);
         ce.SetExtensionAttribute(GetAttributeName(isNative, AuthTypeAttributeName, "authtype"), ConvertFromAuthenticationType(@event.UserType));
@@ -381,6 +400,17 @@ public class EventFormatter : IEventFormatter
         if (cloudEvent.TryGetExtensionAttribute(GetAttributeName(isNative, ReplyToAttributeName, "replyto"), out val))
             @event.ReplyTo = val;
 
+        if (!isNative && cloudEvent.TryGetExtensionAttribute(ReplyPartitionKeyAttributeName, out val))
+            @event.ReplyPartitionKey = val;
+
+        if (!isNative && cloudEvent.TryGetExtensionAttribute(MessageTypeAttributeName, out val))
+        {
+            if (!Enum.TryParse<MessageType>(val, true, out var messageType) || !Enum.IsDefined(messageType))
+                throw new InvalidOperationException($"The CloudEvent '{MessageTypeAttributeName}' attribute has an invalid value.");
+
+            @event.MessageType = messageType;
+        }
+
         if (cloudEvent.TryGetExtensionAttribute(GetAttributeName(isNative, AuthTypeAttributeName, "authtype"), out val))
             @event.UserType = ConvertToAuthenticationType(val);
 
@@ -473,7 +503,7 @@ public class EventFormatter : IEventFormatter
             return;
 
         _initializeNameArray = false;
-        _nameArray = [.. CloudEventsSpecVersion.Default.AllAttributes.Select(x => x.Name), Partitioning.PartitionKeyAttribute.Name, TraceParentAttributeName, TraceStateAttributeName, TraceBaggageAttributeName, TenantIdAttributeName, DataSchemaVersionAttributeName, AuthTypeAttributeName, AuthIdAttributeName, ReplyToAttributeName, CorrelationIdAttributeName, CausationIdAttributeName];
+        _nameArray = [.. CloudEventsSpecVersion.Default.AllAttributes.Select(x => x.Name), Partitioning.PartitionKeyAttribute.Name, TraceParentAttributeName, TraceStateAttributeName, TraceBaggageAttributeName, TenantIdAttributeName, DataSchemaVersionAttributeName, AuthTypeAttributeName, AuthIdAttributeName, ReplyToAttributeName, ReplyPartitionKeyAttributeName, MessageTypeAttributeName, CorrelationIdAttributeName, CausationIdAttributeName];
     }
 
     /// <inheritdoc/>

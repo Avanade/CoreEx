@@ -3,6 +3,7 @@ global using Contoso.Products.Application.Interfaces;
 global using Contoso.Products.Contracts;
 global using Contoso.Products.Infrastructure.Clients.Ollama;
 global using CoreEx;
+global using CoreEx.Database.Operations;
 global using CoreEx.DependencyInjection;
 global using CoreEx.Events;
 global using CoreEx.Events.Subscribing;

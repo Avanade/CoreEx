@@ -72,6 +72,94 @@ public class ExecutionContextScopedTests
     }
 
     [Test]
+    public async Task RunScopedInheritedAsync_InheritsMetadataAndRunsConfigurationAfterInheritance()
+    {
+        var created = new List<TrackingContext>();
+        await using var provider = CreateProvider(created);
+        using var parent = new TrackingContext
+        {
+            ServiceProvider = provider,
+            TenantId = "parent-tenant",
+            CorrelationId = "parent-correlation",
+            UICulture = CultureInfo.GetCultureInfo("fr-FR"),
+            IncludeRelatedText = true,
+            OperationType = OperationType.Update,
+            CustomValue = "parent-custom"
+        };
+        ExecutionContext.SetCurrent(parent);
+
+        try
+        {
+            await ExecutionContext.RunScopedAsync(provider, (context, _) =>
+            {
+                context.TenantId.Should().BeNull();
+                context.CorrelationId.Should().BeNull();
+                ((TrackingContext)context).CustomValue.Should().BeNull();
+                return Task.CompletedTask;
+            }).ConfigureAwait(false);
+
+            await ExecutionContext.RunScopedInheritedAsync(provider, (context, _) =>
+            {
+                context.Should().BeOfType<TrackingContext>();
+                context.TenantId.Should().Be("parent-tenant");
+                context.CorrelationId.Should().Be("parent-correlation");
+                context.UICulture.Should().Be(CultureInfo.GetCultureInfo("fr-FR"));
+                context.IncludeRelatedText.Should().BeTrue();
+                context.OperationType.Should().Be(OperationType.Update);
+                ((TrackingContext)context).CustomValue.Should().Be("configured-custom");
+                return Task.CompletedTask;
+            }, configure: (_, context) => ((TrackingContext)context).CustomValue = "configured-custom").ConfigureAwait(false);
+
+            ExecutionContext.Current.Should().BeSameAs(parent);
+            parent.TenantId.Should().Be("parent-tenant");
+            created.Should().HaveCount(2);
+        }
+        finally
+        {
+            ExecutionContext.Reset();
+        }
+    }
+
+    [Test]
+    public async Task RunScopedInheritedAsync_ExplicitParentSupportsSuppressedAmbientFlow()
+    {
+        var created = new List<TrackingContext>();
+        await using var provider = CreateProvider(created);
+        using var parent = new TrackingContext { TenantId = "explicit-parent", CustomValue = "explicit-custom" };
+
+        ExecutionContext.HasCurrent.Should().BeFalse();
+        await ExecutionContext.RunScopedInheritedAsync(provider, parent, (context, _) =>
+        {
+            context.TenantId.Should().Be("explicit-parent");
+            ((TrackingContext)context).CustomValue.Should().Be("explicit-custom");
+            ExecutionContext.Current.Should().BeSameAs(context);
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
+
+        ExecutionContext.HasCurrent.Should().BeFalse();
+        created.Should().ContainSingle().Which.DisposeCalls.Should().Be(1);
+        parent.DisposeCalls.Should().Be(0);
+    }
+
+    [Test]
+    public void InheritFrom_UsesDerivedMetadataHook()
+    {
+        using var parent = new TrackingContext
+        {
+            TenantId = "parent",
+            CorrelationId = "correlation",
+            CustomValue = "custom"
+        };
+        using var child = new TrackingContext();
+
+        child.InheritFrom(parent);
+
+        child.TenantId.Should().Be("parent");
+        child.CorrelationId.Should().Be("correlation");
+        child.CustomValue.Should().Be("custom");
+    }
+
+    [Test]
     public async Task RunScopedAsync_ReturnsOriginalResultFailureAndRestoresParent()
     {
         var created = new List<TrackingContext>();
@@ -419,6 +507,13 @@ public class ExecutionContextScopedTests
     {
         public int DisposeCalls { get; private set; }
         public string? CustomValue { get; set; }
+
+        public override void InheritFrom(ExecutionContext parent)
+        {
+            base.InheritFrom(parent);
+            if (parent is TrackingContext tracking)
+                CustomValue = tracking.CustomValue;
+        }
 
         protected override void Dispose(bool disposing)
         {

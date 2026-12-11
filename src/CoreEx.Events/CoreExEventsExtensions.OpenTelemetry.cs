@@ -16,6 +16,7 @@ public static class CoreExEventsExtensions
         .WithTracing(t => t
             .AddInvokerAsSource<CoreEx.Events.Publishing.EventPublisherInvoker>()
             .AddInvokerAsSource<CoreEx.Events.Subscribing.SubscribedInvoker>()
+            .AddInvokerAsSource<CoreEx.Events.Subscribing.Replies.EventReplyInvoker>()
             .AddSource(CoreEx.Events.CloudEventTracingExtensions.RelayMarkerActivitySourceName))
         .WithMetrics(m => m
             .AddMeter(CoreEx.Events.Subscribing.EventSubscriberMetrics.Meter.Name));

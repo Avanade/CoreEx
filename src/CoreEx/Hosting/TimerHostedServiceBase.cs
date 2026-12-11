@@ -264,73 +264,71 @@ public abstract class TimerHostedServiceBase : HostedServiceBase
             if (!ManageStatusAndGetNextInterval(out _, checkCanKeepRunningStatus: true))
                 break;
 
-            // Create a scope in which to perform the execution.
-            await using var scope = ServiceProvider.CreateAsyncScope();
-
-            // Instantiate and configure the execution context.
-            var ec = scope.ServiceProvider.GetRequiredService<ExecutionContext>();
-            ExecutionContextConfigure?.Invoke(ec);
-
-            await HostedServiceInvoker.InvokeAsync(this, async (_, cancellationToken) =>
+            await CoreEx.ExecutionContext.RunScopedAsync(ServiceProvider, async (ec, scopedCancellationToken) =>
             {
-                // Enable logging scope data.
-                var sd = new Dictionary<string, object?>();
-                AddLoggingScope(sd);
+                ExecutionContextConfigure?.Invoke(ec);
 
-                using (Logger.BeginScope(sd))
+                await HostedServiceInvoker.InvokeAsync(this, async (_, cancellationToken) =>
                 {
-                    // Execute the work!
-                    try
+                    // Enable logging scope data.
+                    var sd = new Dictionary<string, object?>();
+                    AddLoggingScope(sd);
+
+                    using (Logger.BeginScope(sd))
                     {
-                        if (Resiliency is null || IsSelfApplyingResiliency)
+                        // Execute the work!
+                        try
                         {
-                            immediate = await OnExecuteAsync(ec, cancellationToken).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            // Where configured, a tick's failure is observed by the resiliency pipeline (and, on a sustained ratio, self-pauses this instance) rather than by OnUnhandledException -
-                            // swallowed here (not passed to ExceptionHandling) so the two mechanisms don't both react to the same failure.
-                            var context = ResilienceContextPool.Shared.Get(cancellationToken);
-                            try
+                            if (Resiliency is null || IsSelfApplyingResiliency)
                             {
-                                context.Properties.Set(ResilienceOwner<TimerHostedServiceBase>.PropertyKey, this);
-
-                                var result = await Resiliency.ExecuteAsync(async rc =>
+                                immediate = await OnExecuteAsync(ec, cancellationToken).ConfigureAwait(false);
+                            }
+                            else
+                            {
+                                // Where configured, a tick's failure is observed by the resiliency pipeline (and, on a sustained ratio, self-pauses this instance) rather than by OnUnhandledException -
+                                // swallowed here (not passed to ExceptionHandling) so the two mechanisms don't both react to the same failure.
+                                var context = ResilienceContextPool.Shared.Get(cancellationToken);
+                                try
                                 {
-                                    try
-                                    {
-                                        immediate = await OnExecuteAsync(ec, rc.CancellationToken).ConfigureAwait(false);
-                                        return Result.Success;
-                                    }
-                                    catch (Exception ex) when (!ex.IsCanceled())
-                                    {
-                                        return Result.Fail(ex);
-                                    }
-                                }, context).ConfigureAwait(false);
+                                    context.Properties.Set(ResilienceOwner<TimerHostedServiceBase>.PropertyKey, this);
 
-                                if (result.IsFailure)
+                                    var result = await Resiliency.ExecuteAsync(async rc =>
+                                    {
+                                        try
+                                        {
+                                            immediate = await OnExecuteAsync(ec, rc.CancellationToken).ConfigureAwait(false);
+                                            return Result.Success;
+                                        }
+                                        catch (Exception ex) when (!ex.IsCanceled())
+                                        {
+                                            return Result.Fail(ex);
+                                        }
+                                    }, context).ConfigureAwait(false);
+
+                                    if (result.IsFailure)
+                                    {
+                                        immediate = false;
+                                        if (Logger.IsEnabled(LogLevel.Error))
+                                            Logger.LogError(result.Error, "{ServiceName} execution failed (observed by circuit breaker): {Error}", ServiceName, result.Error?.Message);
+                                    }
+                                }
+                                finally
                                 {
-                                    immediate = false;
-                                    if (Logger.IsEnabled(LogLevel.Error))
-                                        Logger.LogError(result.Error, "{ServiceName} execution failed (observed by circuit breaker): {Error}", ServiceName, result.Error?.Message);
+                                    ResilienceContextPool.Shared.Return(context);
                                 }
                             }
-                            finally
-                            {
-                                ResilienceContextPool.Shared.Return(context);
-                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            if (ex.IsCanceled())
+                                return;
+
+                            immediate = false;
+                            ExceptionHandling(ex);
                         }
                     }
-                    catch (Exception ex)
-                    {
-                        if (ex.IsCanceled())
-                            return;
-
-                        immediate = false;
-                        ExceptionHandling(ex);
-                    }
-                }
-            }, cancellationToken).ConfigureAwait(false);
+                }, scopedCancellationToken).ConfigureAwait(false);
+            }, cancellationToken: cancellationToken).ConfigureAwait(false);
 
             if (immediate && ++consecutiveExecutionCount > MaxConsecutiveExecutions)
             {

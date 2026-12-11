@@ -136,9 +136,15 @@ public sealed partial class EventData : IIdentifier<string>, ITenantId, IPartiti
     /// <summary>
     /// Gets or sets the reply-to destination.
     /// </summary>
-    /// <remarks>This can be set to share a destination (i.e. topic) where a result is expected to be sent upon processing the event. For example, this can be used for commands to indicate where the result should be sent back to the caller.
-    /// <para>Note: sending does not guarantee usage; it is up to the consumer as to whether to respond accordingly.</para></remarks>
+    /// <remarks>This is a logical requester domain used to route a best-effort terminal reply for a command. It is not a broker address; the configured destination provider resolves it.
+    /// <para>Replies are sent only when the receiving subscriber has <see cref="Subscribing.Replies.ReplyToSubscriberBehavior"/> configured.</para></remarks>
     public string? ReplyTo { get; set; }
+
+    /// <summary>
+    /// Gets or sets the partition key to use for a reply to this message.
+    /// </summary>
+    /// <remarks>When not specified, the request's <see cref="PartitionKey"/> is used. This is portable message metadata; transports may map it to their own ordering or session mechanisms.</remarks>
+    public string? ReplyPartitionKey { get; set; }
 
     /// <summary>
     /// Gets or sets the business workflow identifier shared by related messages.
@@ -167,8 +173,7 @@ public sealed partial class EventData : IIdentifier<string>, ITenantId, IPartiti
     /// <summary>
     /// Gets or sets the <see cref="Events.MessageType"/>.
     /// </summary>
-    /// <remarks>This is set by either the <see cref="CreateEvent(string, string?)"/> or <see cref="CreateCommandWith{T}(string, T, string)"/> to distinguish which was used; otherwise, defaults to <see cref="MessageType.Event"/>.
-    /// <para>This property has no standard <see cref="CloudEvent"/> equivalence and is not persisted in the CloudEvent envelope.</para></remarks>
+    /// <remarks>This is set by the event and command factories; otherwise, defaults to <see cref="MessageType.Event"/>. The formatter persists message type as a CloudEvents extension so subscribers can distinguish commands from events and replies.</remarks>
     [JsonIgnore]
     public MessageType MessageType { get; set; }
 

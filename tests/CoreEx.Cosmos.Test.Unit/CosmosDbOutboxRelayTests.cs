@@ -31,6 +31,7 @@ public class CosmosDbOutboxRelayTests : CosmosTestBase
     private static ServiceProvider CreateServiceProvider(IEventPublisher eventPublisher)
     {
         var services = new ServiceCollection();
+        services.AddExecutionContext();
         services.AddScoped<ICosmosDb>(_ => CreateCosmosDb());
         services.AddSingleton(eventPublisher);
         return services.BuildServiceProvider();

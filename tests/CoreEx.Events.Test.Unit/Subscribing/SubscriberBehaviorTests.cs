@@ -190,6 +190,183 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public async Task ReplyBehavior_PublishesSuccessAfterCompletionWithCorrelatedMetadataAndOptionalData()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, args, _) =>
+        {
+            args.SetReplyResultData(new { value = 42 });
+            return Result.SuccessTask;
+        });
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve").WithKey("sku");
+        request.Title = "contoso.products.product.reserve.v1";
+        request.ReplyTo = "orders";
+        request.ReplyPartitionKey = "order-1";
+        request.CorrelationId = "workflow-1";
+        var args = new EventSubscriberArgs();
+
+        (await subscriber.InvokeReceiveAsync(request, args)).IsSuccess.Should().BeTrue();
+        publisher.Replies.Should().BeEmpty();
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        publisher.Replies.Should().ContainSingle();
+        var reply = publisher.Replies[0];
+        reply.MessageType.Should().Be(MessageType.ReplyTo);
+        reply.DomainName.Should().Be("orders");
+        reply.Entity.Should().Be("Reply");
+        reply.Action.Should().Be("Succeeded");
+        reply.Title.Should().Be("contoso.products.product.reserve.v1.reply.succeeded");
+        reply.Key.Should().Be("sku");
+        reply.CausationId.Should().Be(request.Id);
+        reply.CorrelationId.Should().Be("workflow-1");
+        reply.TenantId.Should().Be(request.TenantId);
+        reply.PartitionKey.Should().Be("order-1");
+        reply.ReplyTo.Should().BeNull();
+        reply.GetReplyOutcome().Should().Be(EventReplyOutcome.Succeeded);
+        reply.GetReplyErrorCode().Should().BeNull();
+        reply.DataRef.Should().BeNull();
+        JsonDocument.Parse(reply.Data!.ToString()).RootElement.GetProperty("value").GetInt32().Should().Be(42);
+    }
+
+    [Test]
+    public async Task ReplyBehavior_PublishesResultLocationAsDataRefAndSupportsTitleFormatter()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, args, _) => args.SetReplyResultLocation(new Uri("https://products/reservations/1"), "application/json").AsTask());
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher) { TitleFormatter = (r, o) => $"custom.{r.Action}.{o}" });
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        var reply = publisher.Replies.Should().ContainSingle().Subject;
+        reply.Title.Should().Be("custom.reserve.Succeeded");
+        reply.Data.Should().BeNull();
+        reply.DataRef.Should().Be(new Uri("https://products/reservations/1"));
+        reply.DataRefContentType.Should().Be("application/json");
+    }
+
+    [Test]
+    public void ReplyBehavior_DefaultTitleFormatterDefersWhereRequestHasNoTitle()
+        => ReplyToSubscriberBehavior.DefaultTitleFormatter(new EventData(), EventReplyOutcome.Failed).Should().BeNull();
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    public void ReplyBehavior_ReplyTimeoutMustBePositive(int seconds)
+    {
+        var behavior = new ReplyToSubscriberBehavior(new RecordingReplyPublisher());
+        Action act = () => behavior.ReplyTimeout = TimeSpan.FromSeconds(seconds);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task ReplyBehavior_UsesRequestPartitionWhenReplyPartitionIsNotSet()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve").WithKey("sku");
+        request.ReplyTo = "orders";
+        request.PartitionKey = "product-1";
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        publisher.Replies.Should().ContainSingle().Which.PartitionKey.Should().Be("product-1");
+    }
+
+    [Test]
+    public async Task ReplyBehavior_SuppressReplyUsesArgsPropertiesAndSendsNothing()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, args, _) =>
+        {
+            args.SuppressReply();
+            return Result.SuccessTask;
+        });
+
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve").WithKey("sku");
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        args.Properties.Should().ContainKey("CoreEx.Events.Subscribing.Replies.ReplyState");
+        publisher.Replies.Should().BeEmpty();
+    }
+
+    [Test]
+    public void ReplyBehavior_ReplyAttributesRoundTripThroughDefaultFormatter()
+    {
+        var formatter = new EventFormatter();
+        var reply = new EventData { Id = "r1", DomainName = "orders", Title = "contoso.products.product.reserve.v1.reply.failed", MessageType = MessageType.ReplyTo, Source = new Uri("urn:test") };
+        reply.SetReplyOutcome(EventReplyOutcome.Failed).SetReplyErrorCode("NotFound");
+
+        var restored = formatter.ConvertFromCloudEvent(formatter.ConvertToCloudEvent(reply));
+
+        restored.GetReplyOutcome().Should().Be(EventReplyOutcome.Failed);
+        restored.GetReplyErrorCode().Should().Be("NotFound");
+    }
+
+    [Test]
+    public async Task ReplyBehavior_SendsFailuresOnlyWhenTerminallySettled()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+
+        foreach (var disposition in new[]
+        {
+            new SubscriberDisposition { Settlement = SubscriberSettlement.Abandoned, Classification = ErrorHandling.Retry },
+            new SubscriberDisposition { Settlement = SubscriberSettlement.NotSettled },
+            new SubscriberDisposition { Settlement = SubscriberSettlement.SettlementFailed, AttemptedSettlement = SubscriberSettlement.Completed },
+            new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, IsCancelled = true },
+            new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, Classification = ErrorHandling.CompleteAsWarning },
+            new SubscriberDisposition { Settlement = SubscriberSettlement.DeadLettered, Classification = ErrorHandling.DeadLetter }
+        })
+        {
+            var args = new EventSubscriberArgs();
+            await subscriber.InvokeReceiveAsync(request, args);
+            await subscriber.NotifyDispositionAsync(args, disposition);
+        }
+
+        publisher.Replies.Should().HaveCount(2);
+        publisher.Replies.Select(x => x.GetReplyOutcome()).Should().Equal(EventReplyOutcome.Failed, EventReplyOutcome.Failed);
+        publisher.Replies.Select(x => x.GetReplyErrorCode()).Should().Equal("CommandFailed", "CommandFailed");
+        publisher.Replies.Should().AllSatisfy(x => x.Data.Should().BeNull());
+    }
+
+    [Test]
+    public async Task ReplyBehavior_IgnoresEventsRepliesAndNativeMessages()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+
+        foreach (var messageType in new[] { MessageType.Event, MessageType.ReplyTo })
+        {
+            var args = new EventSubscriberArgs();
+            var message = new EventData { MessageType = messageType, ReplyTo = "orders" };
+            await subscriber.InvokeReceiveAsync(message, args);
+            await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+        }
+
+        var nativeArgs = new EventSubscriberArgs();
+        await subscriber.InvokeNativeAsync(nativeArgs, _ => Result.SuccessTask);
+        await subscriber.NotifyDispositionAsync(nativeArgs, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        publisher.Replies.Should().BeEmpty();
+    }
+
+    [Test]
     public async Task NoParticipation_DoesNotNotify()
     {
         var log = new List<string>();
@@ -229,36 +406,6 @@ public class SubscriberBehaviorTests
         subscriber.Behaviors.Add(new LoggingBehavior("ordinary", []));
         (await subscriber.InvokeReceiveAsync(@event, new EventSubscriberArgs())).IsSuccess.Should().BeTrue();
         calls.Should().Be(2);
-    }
-
-    [Test]
-    public void OperationResultLocation_RequiresAnActiveClaim()
-    {
-        var args = new EventSubscriberArgs();
-        Action setLink = () => args.SetOperationResultLocation("/result");
-        Action setData = () => args.SetOperationResultData(new { value = 42 });
-        Action setProgress = () => _ = args.SetOperationProgressAsync("working");
-
-        setLink.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("EnsureTrackedOperation");
-        setData.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("EnsureTrackedOperation");
-        setProgress.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain("EnsureTrackedOperation");
-    }
-
-    [Test]
-    public async Task EnsureTrackedOperation_RequiresMetadataAndAnActiveOperation()
-    {
-        var subscriber = new TestSubscriber((_, args, _) =>
-        {
-            args.EnsureTrackedOperation();
-            return Result.SuccessTask;
-        });
-
-        var untracked = await subscriber.InvokeReceiveAsync(new EventData(), new EventSubscriberArgs());
-        untracked.Error.Should().BeOfType<EventSubscriberDeadLetterException>();
-
-        var tracked = await subscriber.InvokeReceiveAsync(new EventData { OperationId = Guid.NewGuid().ToString("D"), OperationName = "submit" }, new EventSubscriberArgs());
-        tracked.Error.Should().BeOfType<EventSubscriberRedeliveryException>()
-            .Which.Message.Should().Contain("DatabaseOperationSubscriberBehavior");
     }
 
     [Test]
@@ -342,6 +489,17 @@ public class SubscriberBehaviorTests
         {
             log.Add("resolved");
             return next(cancellationToken);
+        }
+    }
+
+    private sealed class RecordingReplyPublisher : IEventReplyPublisher
+    {
+        public List<EventData> Replies { get; } = [];
+
+        public Task PublishAsync(EventData reply, CancellationToken cancellationToken = default)
+        {
+            Replies.Add(reply);
+            return Task.CompletedTask;
         }
     }
 }

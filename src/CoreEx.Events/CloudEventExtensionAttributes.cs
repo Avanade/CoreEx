@@ -6,7 +6,7 @@ namespace CoreEx.Events;
 /// <remarks>Registering these when creating or decoding a <see cref="CloudEvent"/> ensures their values retain their CloudEvents type (rather than defaulting to <see cref="string"/>).</remarks>
 public static class CloudEventExtensionAttributes
 {
-    private static readonly string[] _defaultMappedAttributeNames = ["tenantid", "dataschemaversion", "authtype", "authid", "replyto", "partitionkey", "correlationid", "causationid", "traceparent", "tracestate", "baggage"];
+    private static readonly string[] _defaultMappedAttributeNames = ["tenantid", "dataschemaversion", "authtype", "authid", "replyto", "replypartitionkey", "messagetype", "partitionkey", "correlationid", "causationid", "traceparent", "tracestate", "baggage"];
 
     /// <summary>
     /// Gets the standard CloudEvents <c>dataref</c> (claim-check) extension attribute name.

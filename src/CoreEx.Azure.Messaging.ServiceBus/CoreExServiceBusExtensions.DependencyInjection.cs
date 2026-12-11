@@ -16,9 +16,12 @@ public static class CoreExServiceBusExtensions
     /// <param name="serviceKey">The service key to use for the keyed registration.</param>
     /// <returns>The <see cref="IServiceCollection"/> for fluent-style method-chaining.</returns>
     /// <remarks>See <see cref="Microsoft.Extensions.DependencyInjection.CoreExEventsExtensions.AddEventPublisher(IServiceCollection, string, Func{IServiceProvider, IEventPublisher}, bool)"/> for more information
-    /// related to the underlying registration implementation.</remarks>
+    /// related to the underlying registration implementation.
+    /// <para>Also registers the <see cref="IEventReplyPublisher"/> (see <see cref="Microsoft.Extensions.DependencyInjection.CoreExEventsExtensions.AddEventReplyPublisher(IServiceCollection, string)"/>) bound to the <paramref name="serviceKey"/>,
+    /// where one is not already registered, for use by <see cref="ReplyToSubscriberBehavior"/>. Replies are published within a fresh <see cref="CoreEx.ExecutionContext"/> scope using this keyed publisher, independent of any (outbox-backed)
+    /// default <see cref="IEventPublisher"/>. Where multiple publishers are added, the first registration wins; register a custom <see cref="IEventReplyPublisher"/> beforehand to override.</para></remarks>
     public static IServiceCollection AddAzureServiceBusPublisher(this IServiceCollection services, Action<IServiceProvider, ServiceBusPublisher>? configure = null, bool addAsDefaultIEventPublisher = true, string serviceKey = ServiceBusPublisher.DefaultServiceKey)
-        => services.ThrowIfNull().AddEventPublisher(serviceKey, sp =>
+        => services.ThrowIfNull().AddEventReplyPublisher(serviceKey).AddEventPublisher(serviceKey, sp =>
         {
             var sbp = ActivatorUtilities.CreateInstance<ServiceBusPublisher>(sp);
             configure?.Invoke(sp, sbp);

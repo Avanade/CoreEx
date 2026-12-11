@@ -39,6 +39,16 @@ public class NamedDestinationProviderTests
     }
 
     [Test]
+    public void AddNamedDestinationProvider_CanConfigureAllowedReplyDomains()
+    {
+        using var sp = new ServiceCollection()
+            .AddNamedDestinationProvider("my-topic", provider => provider.AllowedReplyToDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "orders" })
+            .BuildServiceProvider();
+
+        sp.GetRequiredService<IDestinationProvider>().CreateNew(MessageType.ReplyTo, "Orders").Should().Be("my-topic-orders");
+    }
+
+    [Test]
     public void AddNamedDestinationProvider_NoDestination_ShouldUseConfiguration()
     {
         SetConfiguration(("CoreEx:Events:Destination", "configured-dest"));
@@ -285,11 +295,59 @@ public class NamedDestinationProviderTests
     }
 
     [Test]
-    public void CreateNew_ReplyTo_ShouldThrowNotSupportedException()
+    public void CreateFrom_EventData_ReplyTo_ShouldRouteToRequesterDomain()
+    {
+        var provider = new NamedDestinationProvider
+        {
+            Destination = "fixed",
+            AllowedReplyToDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "orders" }
+        };
+        var reply = new EventData { MessageType = MessageType.ReplyTo, DomainName = "Orders" };
+
+        provider.CreateFrom(reply).Should().Be("fixed-orders");
+        provider.CreateFrom(reply, true).Should().Be("fixed-orders-dead-letter");
+        provider.CreateNew(MessageType.ReplyTo, "Orders").Should().Be("fixed-orders");
+    }
+
+    [Test]
+    public void CreateNew_ReplyTo_RequiresRequesterDomain()
     {
         var provider = new NamedDestinationProvider { Destination = "fixed" };
         Action act = () => provider.CreateNew(MessageType.ReplyTo);
-        act.Should().Throw<NotSupportedException>().WithMessage("*ReplyTo*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*domain name is required*");
+    }
+
+    [Test]
+    public void CreateNew_ReplyTo_AllowsAnyValidDomainByDefault()
+    {
+        var provider = new NamedDestinationProvider { Destination = "fixed" };
+        provider.CreateNew(MessageType.ReplyTo, "Orders").Should().Be("fixed-orders");
+    }
+
+    [Test]
+    public void CreateNew_ReplyTo_RequiresAllowlistedRequesterDomainWhenConfigured()
+    {
+        var provider = new NamedDestinationProvider { Destination = "fixed", AllowedReplyToDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "orders" } };
+        Action act = () => provider.CreateNew(MessageType.ReplyTo, "shopping");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*not allowed*");
+    }
+
+    [TestCase("orders/$deadletterqueue")]
+    [TestCase("../products")]
+    [TestCase("-orders")]
+    [TestCase("orders queue")]
+    public void CreateNew_ReplyTo_RejectsInvalidDomainToken(string domain)
+    {
+        var provider = new NamedDestinationProvider { Destination = "fixed" };
+        Action act = () => provider.CreateNew(MessageType.ReplyTo, domain);
+        act.Should().Throw<InvalidOperationException>().WithMessage("*not a valid reply domain name*");
+    }
+
+    [Test]
+    public void CreateNew_ReplyTo_ValidatorCanBeReplacedOrDisabled()
+    {
+        new NamedDestinationProvider { Destination = "fixed", ReplyToDomainValidator = d => d.StartsWith("orders") }.CreateNew(MessageType.ReplyTo, "orders:eu").Should().Be("fixed-orders:eu");
+        new NamedDestinationProvider { Destination = "fixed", ReplyToDomainValidator = null }.CreateNew(MessageType.ReplyTo, "orders:eu").Should().Be("fixed-orders:eu");
     }
 
     [Test]
