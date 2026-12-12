@@ -4,8 +4,7 @@ namespace CoreEx.RefData;
 /// Provides the centralized reference data orchestration. Primarily responsible for the management of one or more <see cref="IReferenceDataProvider"/> instances.  
 /// </summary>
 /// <remarks>Provides <i>cached</i> access to the underlying reference data collections via the likes of <see cref="GetByTypeAsync{TRef}"/>, <see cref="GetByTypeAsync(Type, CancellationToken)"/> or <see cref="GetByNameAsync(string, CancellationToken)"/>.
-/// <para>To improve performance the reference data <i>should</i> be cached; this is enabled using the <see cref="IReferenceDataCache"/>. The underlying reference data loading is executed in the context of a <see cref="ServiceProviderServiceExtensions.CreateScope(IServiceProvider)"/> 
-/// to limit/minimize any impact on the processing of the current request by isolating all scoped services.</para></remarks>
+/// <para>To improve performance the reference data <i>should</i> be cached; this is enabled using the <see cref="IReferenceDataCache"/>. On a cache miss, the underlying provider load runs in a worker task and a fresh DI scope managed by <see cref="ExecutionContext"/>, isolating scoped services and preventing the caller's ambient transaction from flowing into the load.</para></remarks>
 /// <param name="serviceProvider">The <see cref="IServiceProvider"/> needed to instantiate the registered providers, etc.</param>
 /// <param name="logger">The <see cref="ILogger"/>.</param>
 public sealed class ReferenceDataOrchestrator(IServiceProvider serviceProvider, ILogger<ReferenceDataOrchestrator> logger)
@@ -254,7 +253,7 @@ public sealed class ReferenceDataOrchestrator(IServiceProvider serviceProvider, 
         var collType = _typeToCollType[type];
 
         // Get or create the reference data collection.
-        var coll = await cache.GetOrCreateAsync(collType, (collType, cancellationToken) =>  
+        var coll = await cache.GetOrCreateAsync(collType, (collType, cancellationToken) =>
         {
             return _invoker.InvokeAsync(this, async (tracer, cancellationToken) =>
             {
@@ -265,7 +264,7 @@ public sealed class ReferenceDataOrchestrator(IServiceProvider serviceProvider, 
                 }
 
                 if (Logger?.IsEnabled(LogLevel.Debug) == true)
-                    Logger.LogDebug("Reference data type {RefDataType} cache load start: ServiceProvider.CreateScope and Threading.ExecutionContext.SuppressFlow to support underlying cache data get.", type.FullName);
+                    Logger.LogDebug("Reference data type {RefDataType} cache load start: ExecutionContext.RunScopedAsync and Threading.ExecutionContext.SuppressFlow to support underlying cache data get.", type.FullName);
 
                 /* 
                  * OK, a bit of complexity going on here. Why? As we do not know exactly when this method will be called, we need to:
@@ -277,10 +276,9 @@ public sealed class ReferenceDataOrchestrator(IServiceProvider serviceProvider, 
                  *    within the context of the cache GetOrCreateAsync factory method, so will only be used when the cache item is not already populated.
                  */
 
-                using var ec = ExecutionContext.Current.CreateCopy();
+                using var parent = ExecutionContext.Current.CreateCopy();
                 var rdo = this;
 
-                await using var scope = ServiceProvider.CreateAsyncScope();
                 Task<IReferenceDataCollection> task;
                 using (System.Threading.ExecutionContext.SuppressFlow())
                 {
@@ -288,7 +286,7 @@ public sealed class ReferenceDataOrchestrator(IServiceProvider serviceProvider, 
                     {
                         try
                         {
-                            return await GetByTypeInNewScopeAsync(rdo, ec, scope, type, providerType, cancellationToken).ConfigureAwait(false);
+                            return await ExecutionContext.RunScopedInheritedAsync(ServiceProvider, parent, (_, ct) => GetByTypeInNewScopeAsync(rdo, type, providerType, ct), cancellationToken: cancellationToken).ConfigureAwait(false);
                         }
                         catch (Exception ex) when (!(ex.IsCanceled() && cancellationToken.IsCancellationRequested) && Logger?.IsEnabled(LogLevel.Error) == true)
                         {
@@ -315,29 +313,34 @@ public sealed class ReferenceDataOrchestrator(IServiceProvider serviceProvider, 
     /// <summary>
     /// Performs the actual reference data load in a new thread context / scope.
     /// </summary>
-    private async Task<IReferenceDataCollection> GetByTypeInNewScopeAsync(ReferenceDataOrchestrator rdo, ExecutionContext executionContext, AsyncServiceScope scope, Type type, Type providerType, CancellationToken cancellationToken)
+    private async Task<IReferenceDataCollection> GetByTypeInNewScopeAsync(ReferenceDataOrchestrator rdo, Type type, Type providerType, CancellationToken cancellationToken)
     {
+        var parent = _asyncLocal.Value;
         _asyncLocal.Value = rdo;
 
-        executionContext.ServiceProvider = scope.ServiceProvider;
-        ExecutionContext.SetCurrent(executionContext);
-
-        // Start related activity as this "work" is occurring on an unrelated different thread (by design to ensure complete execution separation).
-        return await _invoker.InvokeAsync(rdo, async (tracer, cancellationToken) =>
+        try
         {
-            if (tracer.Activity is not null)
+            // Start related activity as this "work" is occurring on an unrelated different thread (by design to ensure complete execution separation).
+            return await _invoker.InvokeAsync(rdo, async (tracer, cancellationToken) =>
             {
-                tracer.Activity.AddTag(InvokerCacheType, type.ToString());
-                tracer.Activity.AddTag(InvokerCacheState, "Task.Worker");
-            }
+                if (tracer.Activity is not null)
+                {
+                    tracer.Activity.AddTag(InvokerCacheType, type.ToString());
+                    tracer.Activity.AddTag(InvokerCacheState, "Task.Worker");
+                }
 
-            var provider = (IReferenceDataProvider)scope.ServiceProvider.GetRequiredService(providerType);
-            var coll = await provider.GetAsync(type, cancellationToken).ConfigureAwait(false);
+                var provider = (IReferenceDataProvider)ExecutionContext.GetRequiredService(providerType);
+                var coll = await provider.GetAsync(type, cancellationToken).ConfigureAwait(false);
 
-            tracer.Activity?.AddTag(InvokerCacheCount, coll.Count);
+                tracer.Activity?.AddTag(InvokerCacheCount, coll.Count);
 
-            return coll;
-        }, cancellationToken).ConfigureAwait(false);
+                return coll;
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _asyncLocal.Value = parent;
+        }
     }
 
     /// <summary>

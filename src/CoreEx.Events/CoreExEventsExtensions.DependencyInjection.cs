@@ -37,10 +37,16 @@ public static class CoreExEventsExtensions
     /// </summary>
     /// <param name="services">The <see cref="IServiceCollection"/>.</param>
     /// <param name="destination">The optional base destination name (i.e. topic); where <see langword="null"/> the '<c>CoreEx:Events:Destination</c>' configuration setting is used.</param>
+    /// <param name="configure">The optional action to configure the provider, including its reply domain allowlist.</param>
     /// <returns>The <see cref="IServiceCollection"/> for fluent-style method-chaining.</returns>
     /// <remarks>Events are sent to the <see cref="NamedDestinationProvider.Destination"/> (shared topic) whilst commands are sent to a per-domain destination (queue).</remarks>
-    public static IServiceCollection AddNamedDestinationProvider(this IServiceCollection services, string? destination = null)
-        => services.ThrowIfNull().AddSingleton<IDestinationProvider>(destination is null ? new NamedDestinationProvider() : new NamedDestinationProvider { Destination = destination });
+    public static IServiceCollection AddNamedDestinationProvider(this IServiceCollection services, string? destination = null, Action<NamedDestinationProvider>? configure = null)
+    {
+        services.ThrowIfNull();
+        var provider = destination is null ? new NamedDestinationProvider() : new NamedDestinationProvider { Destination = destination };
+        configure?.Invoke(provider);
+        return services.AddSingleton<IDestinationProvider>(provider);
+    }
 
     /// <summary>
     /// Adds a <b>singleton</b> <see cref="SubscribedManager"/> service.
@@ -81,6 +87,20 @@ public static class CoreExEventsExtensions
         if (addAsDefaultIEventPublisher)
             services.AddScoped<IEventPublisher>(sp => sp.GetRequiredKeyedService<IEventPublisher>(serviceKey));
 
+        return services;
+    }
+
+    /// <summary>
+    /// Adds a <b>singleton</b> <see cref="EventReplyPublisher"/> as the <see cref="IEventReplyPublisher"/> (where not already registered) used by <see cref="ReplyToSubscriberBehavior"/>.
+    /// </summary>
+    /// <param name="services">The <see cref="IServiceCollection"/>.</param>
+    /// <param name="serviceKey">The keyed <see cref="IEventPublisher"/> service key used to publish replies; this should identify a broker publisher rather than a transactional outbox publisher.</param>
+    /// <returns>The <see cref="IServiceCollection"/> for fluent-style method-chaining.</returns>
+    /// <remarks>Where an <see cref="IEventReplyPublisher"/> is already registered this is a no-op; i.e. the first registration wins. Requires the <see cref="CoreEx.ExecutionContext"/> to be registered (see <c>AddExecutionContext</c>).</remarks>
+    public static IServiceCollection AddEventReplyPublisher(this IServiceCollection services, string serviceKey)
+    {
+        serviceKey.ThrowIfNullOrEmpty();
+        services.ThrowIfNull().TryAddSingleton<IEventReplyPublisher>(sp => new EventReplyPublisher(sp, serviceKey));
         return services;
     }
 

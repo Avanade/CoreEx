@@ -68,6 +68,10 @@ public class Program
 
         // Add Azure Service Bus client using Aspire.
         builder.AddAzureServiceBusClient("ServiceBus");
+        builder.Services.AddAzureServiceBusPublisher((_, c) =>
+        {
+            c.SessionIdStrategy = ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId;
+        }, addAsDefaultIEventPublisher: false);
 
         // Add event formatter and subscribed-manager.
         builder.Services.AddSubscribedManager((_, c) => c.AddSubscribersUsing<ReservationConfirmSubscriber>()); // Adds the SubscribedManager and dynamically links to the individual Subscribers.
@@ -91,9 +95,14 @@ public class Program
             {
                 var o = ServiceBusSessionReceiverOptions.CreateForQueue("contoso-products");           // Set the queue name; this must match the NamedDestinationProvider command destination.
                 o.SessionProcessorOptions.MaxConcurrentSessions = 4;
+                o.MaxDeliveryCount = 10;                                                                // Matches the queue's maximum delivery count; the final delivery is dead-lettered by the receiver so a failure reply is sent.
                 return o;
             }, "receiver-commands")
-            .WithKeyedSubscribedSubscriber("subscriber-commands", (_, s) => s.Behaviors.Add(new DatabaseOperationSubscriberBehavior()))   // Tracked commands (e.g. inventory.adjust) complete atomically with the business transaction; observational behaviors may wrap this outside, but transaction-sensitive behaviors must be inside.
+            .WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) =>
+            {
+                s.Behaviors.Add(new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>()));
+                s.Behaviors.Add(new DatabaseOperationSubscriberBehavior());
+            })   // Tracked commands (e.g. inventory.adjust) complete atomically with the business transaction; observational behaviors may wrap this outside, but transaction-sensitive behaviors must be inside.
             .WithHostedService("hosted-subscriber-commands")
             .Build();
 

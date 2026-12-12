@@ -41,6 +41,11 @@ public partial class SubscriberTests
 
         var movements = await test.Services.GetRequiredService<IMovementReadService>().GetAsync(req.Id!);
         movements.Should().ContainSingle().Which.Quantity.Should().Be(5);
+
+        var resultMovements = JsonSerializer.Deserialize<Movement[]>(state.ResultData!, JsonDefaults.SerializerOptions);
+        resultMovements.Should().NotBeNull();
+        resultMovements!.Select(m => new { m.Id, m.ReferenceId, m.ProductId, m.Quantity, m.StatusCode, m.UnitOfMeasureCode })
+            .Should().BeEquivalentTo(movements.Select(m => new { m.Id, m.ReferenceId, m.ProductId, m.Quantity, m.StatusCode, m.UnitOfMeasureCode }));
     });
 
     [Test]

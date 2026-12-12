@@ -64,9 +64,14 @@ public class CosmosDbOutboxRelayProcessor(IServiceProvider serviceProvider, stri
 
         var tag = new KeyValuePair<string, object?>(CosmosMetrics.ContainerTagName, ContainerId);
 
-        await using var scope = ServiceProvider.CreateAsyncScope();
-        var eventPublisher = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
-        var cosmosDb = scope.ServiceProvider.GetRequiredService<ICosmosDb>();
+        await ExecutionContext.RunScopedAsync(ServiceProvider, (context, ct) => ProcessBatchInScopeAsync(outboxDocs, tag, ct), cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Processes the batch using publisher and database services resolved from its fresh execution context.</summary>
+    private async Task ProcessBatchInScopeAsync(List<CosmosDbOutboxEvent> outboxDocs, KeyValuePair<string, object?> tag, CancellationToken cancellationToken)
+    {
+        var eventPublisher = ExecutionContext.GetRequiredService<IEventPublisher>();
+        var cosmosDb = ExecutionContext.GetRequiredService<ICosmosDb>();
 
         // Fail fast with an actionable message rather than letting this reach CosmosDbEventPublisher.OnPublishAsync, whose "no active transaction" exception does not explain that it is the wrong
         // publisher role entirely - see the remarks above.

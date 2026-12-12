@@ -69,6 +69,8 @@ builder.Services.AddDynamicServicesUsing<ReferenceDataProvider, ReferenceDataRep
 
 The orchestrator resolves `IHybridCache` from DI to cache loaded collections. Register FusionCache separately — see [CoreEx.Caching.FusionCache](../CoreEx.Caching.FusionCache/README.md).
 
+The host must also call `AddExecutionContext()`: cache-miss loads run in a new `ExecutionContext` scope, and resolving the orchestrator without a registered `ExecutionContext` throws an `InvalidOperationException`.
+
 `AddReferenceDataOrchestrator` also auto-registers `ReferenceDataQuery.Default`, enabling `ReferenceDataOrchestrator.QueryAsync<TRef>(QueryArgs?, PagingArgs?, CancellationToken)` on all ref-data endpoints out of the box. To customise filtering/ordering per type, pass a `Func<Type, QueryArgsConfig?>` selector:
 
 ```csharp

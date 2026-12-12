@@ -101,7 +101,9 @@ public sealed partial class EventData : IIdentifier<string>, ITenantId, IPartiti
     /// <summary>
     /// Gets or sets the event data.
     /// </summary>
-    /// <remarks>This is set automatically by <see cref="WithValue{T}(T, IEnumerable{string})"/>. Assigning <see cref="BinaryData"/> directly does not copy its backing bytes; do not mutate those bytes after adding this event to a publisher queue. Use <see cref="WithData(BinaryData)"/> when the source buffer may be reused or changed.</remarks>
+    /// <remarks>This is set automatically by <see cref="WithValue{T}(T, IEnumerable{string})"/>. Assigning <see cref="BinaryData"/> directly does not copy its backing bytes; do not mutate those bytes after adding this event to a publisher queue. Use <see cref="WithData(BinaryData)"/> when the source buffer may be reused or changed.
+    /// <para>When serialized as <see cref="EventData"/> JSON this is written as raw JSON (<c>data</c>) where the content is JSON; otherwise, as Base64 (<c>dataBase64</c>). The media type is written as <c>dataContentType</c>.</para></remarks>
+    [JsonIgnore]
     public BinaryData? Data { get; set; }
 
     /// <summary>
@@ -136,9 +138,15 @@ public sealed partial class EventData : IIdentifier<string>, ITenantId, IPartiti
     /// <summary>
     /// Gets or sets the reply-to destination.
     /// </summary>
-    /// <remarks>This can be set to share a destination (i.e. topic) where a result is expected to be sent upon processing the event. For example, this can be used for commands to indicate where the result should be sent back to the caller.
-    /// <para>Note: sending does not guarantee usage; it is up to the consumer as to whether to respond accordingly.</para></remarks>
+    /// <remarks>This is a logical requester domain used to route a best-effort terminal reply for a command. It is not a broker address; the configured destination provider resolves it.
+    /// <para>Replies are sent only when the receiving subscriber has <see cref="Subscribing.Replies.ReplyToSubscriberBehavior"/> configured.</para></remarks>
     public string? ReplyTo { get; set; }
+
+    /// <summary>
+    /// Gets or sets the partition key to use for a reply to this message.
+    /// </summary>
+    /// <remarks>When not specified, the request's <see cref="PartitionKey"/> is used. This is portable message metadata; transports may map it to their own ordering or session mechanisms.</remarks>
+    public string? ReplyPartitionKey { get; set; }
 
     /// <summary>
     /// Gets or sets the business workflow identifier shared by related messages.
@@ -167,8 +175,7 @@ public sealed partial class EventData : IIdentifier<string>, ITenantId, IPartiti
     /// <summary>
     /// Gets or sets the <see cref="Events.MessageType"/>.
     /// </summary>
-    /// <remarks>This is set by either the <see cref="CreateEvent(string, string?)"/> or <see cref="CreateCommandWith{T}(string, T, string)"/> to distinguish which was used; otherwise, defaults to <see cref="MessageType.Event"/>.
-    /// <para>This property has no standard <see cref="CloudEvent"/> equivalence and is not persisted in the CloudEvent envelope.</para></remarks>
+    /// <remarks>This is set by the event and command factories; otherwise, defaults to <see cref="MessageType.Event"/>. The formatter persists message type as a CloudEvents extension so subscribers can distinguish commands from events and replies.</remarks>
     [JsonIgnore]
     public MessageType MessageType { get; set; }
 

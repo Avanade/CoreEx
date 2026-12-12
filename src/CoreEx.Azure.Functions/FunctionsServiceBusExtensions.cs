@@ -14,15 +14,18 @@ public static class FunctionsServiceBusExtensions
     /// <param name="actions">The Functions settlement actions.</param>
     /// <param name="entityPath">The queue or topic/subscription path used for metrics, optionally containing <c>%SettingName%</c> references resolved from ambient worker configuration.</param>
     /// <param name="args">The optional subscriber arguments.</param>
+    /// <param name="options">The optional <see cref="FunctionServiceBusOptions"/>.</param>
     /// <param name="cancellationToken">The invocation cancellation token.</param>
     /// <returns>The receive and settlement task.</returns>
-    /// <remarks>Unclassified and catastrophic failures are rethrown without settlement. Invocation cancellation is never classified or settled. Settlement failures propagate without a second settlement attempt. Participating
+    /// <remarks>Unclassified and catastrophic failures are rethrown without settlement (unless converted on reaching the <see cref="FunctionServiceBusOptions.MaxDeliveryCount"/>). Invocation cancellation is never classified or settled. Settlement failures propagate without a second settlement attempt. Participating
     /// <see cref="EventSubscriberBase.Behaviors"/> are notified once, after the settlement decision, via <see cref="EventSubscriberBase.NotifyDispositionAsync"/>.</remarks>
     public static async Task FunctionReceiveAsync(this ServiceBusSubscriberBase subscriber, ServiceBusReceivedMessage message, ServiceBusMessageActions actions, string entityPath,
-        EventSubscriberArgs? args = null, CancellationToken cancellationToken = default)
+        EventSubscriberArgs? args = null, FunctionServiceBusOptions? options = null, CancellationToken cancellationToken = default)
     {
         subscriber.ThrowIfNull();
         message.ThrowIfNull();
+
+
         var recorder = new ServiceBusSettlementRecorder(new FunctionsServiceBusMessageActions(message, actions, entityPath));
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -57,6 +60,8 @@ public static class FunctionsServiceBusExtensions
             error = result.Error;
             if (!result.Error.IsCanceledBy(cancellationToken))
             {
+                result = ServiceBusReceiverBase.MessageMaxDeliveryCountDetermination(result, message.DeliveryCount, options?.MaxDeliveryCount, options?.MaxDeliveryErrorHandling ?? ErrorHandling.DeadLetter, subscriber.Logger);
+                error = result.Error;
                 var settlement = await ServiceBusReceiverBase.MessageErrorActionAsync(result.Error, recorder, cancellationToken).ConfigureAwait(false);
                 if (settlement.IsSuccess)
                     return;

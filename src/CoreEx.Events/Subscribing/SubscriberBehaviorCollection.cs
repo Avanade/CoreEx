@@ -37,6 +37,24 @@ public sealed class SubscriberBehaviorCollection
     }
 
     /// <summary>
+    /// Indicates whether any registered behavior may opt in to unmatched messages (see <see cref="ISubscriberBehavior.IncludeUnmatched"/>).
+    /// </summary>
+    /// <remarks>Type registrations are only known once resolved per delivery, so are conservatively assumed to opt in.</remarks>
+    internal bool MayIncludeUnmatched
+    {
+        get
+        {
+            foreach (var (type, instance) in _entries)
+            {
+                if (type is not null || instance!.IncludeUnmatched)
+                    return true;
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Resolves the behavior instances for a delivery.
     /// </summary>
     internal ISubscriberBehavior[] Resolve()

@@ -14,7 +14,7 @@ public static class SubscriberBehaviorResult
     /// <returns>The <see cref="Result"/>.</returns>
     public static Result Skip(string reason, ErrorHandling completion = ErrorHandling.CompleteAsSilent)
         => completion is ErrorHandling.CompleteAsSilent or ErrorHandling.CompleteAsInformation or ErrorHandling.CompleteAsWarning or ErrorHandling.CompleteAsError
-            ? new EventSubscriberReceiveException(reason, completion)
+            ? new EventSubscriberSkipException(reason, completion)
             : throw new ArgumentOutOfRangeException(nameof(completion), completion, "Only CompleteAs* error handling is supported for a skip.");
 
     /// <summary>

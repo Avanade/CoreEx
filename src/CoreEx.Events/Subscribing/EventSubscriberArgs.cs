@@ -7,9 +7,6 @@ namespace CoreEx.Events.Subscribing;
 public sealed class EventSubscriberArgs
 {
     private EventSubscriberBase? _owner;
-    private Func<string?, CancellationToken, Task>? _operationProgress;
-    private string? _operationResultLocation;
-    private string? _operationResultData;
 
     /// <summary>
     /// Gets or sets the owning <see cref="EventSubscriberBase"/>.
@@ -75,117 +72,15 @@ public sealed class EventSubscriberArgs
     public SubscribedBase? Subscriber { get; internal set; }
 
     /// <summary>
-    /// Ensures that the current message is being processed within an active tracked operation.
+    /// Indicates whether no subscriber matched the message; only behaviors that opt in using <see cref="ISubscriberBehavior.IncludeUnmatched"/> are invoked in this case.
     /// </summary>
-    /// <remarks>Call at the start of a tracked-only handler, before performing business work. Messages without tracked-operation metadata are dead-lettered; messages with tracking metadata but no active operation are requested for broker redelivery.</remarks>
-    /// <exception cref="EventSubscriberDeadLetterException">The message is not a tracked operation.</exception>
-    /// <exception cref="EventSubscriberRedeliveryException">The message has tracked-operation metadata, but no active operation was established. Ensure <c>DatabaseOperationSubscriberBehavior</c> is configured in the subscriber's behavior pipeline.</exception>
-    public void EnsureTrackedOperation()
-    {
-        if (_operationProgress is not null)
-            return;
-
-        if ((Event is not null && OperationMessageMetadata.HasAny(Event)) || (CloudEvent is not null && OperationMessageMetadata.HasAny(CloudEvent)))
-            throw new EventSubscriberRedeliveryException("Tracked operation metadata is present, but no active tracked operation was established. Ensure DatabaseOperationSubscriberBehavior is configured in the subscriber's behavior pipeline.");
-
-        throw new EventSubscriberDeadLetterException("This subscriber requires a tracked operation; untracked messages are not accepted.");
-    }
+    /// <remarks>The attempt result is the subscriber's configured unmatched handling (for example, <see cref="SubscribedManager.NotSubscribedHandling"/>); the subscriber itself is not invoked.</remarks>
+    public bool IsUnmatched => UnmatchedResult.HasValue;
 
     /// <summary>
-    /// Sets the application-owned result link for the current tracked operation.
+    /// Gets or sets the classified unmatched <see cref="Result"/> deferred until the opted-in behaviors have been invoked.
     /// </summary>
-    /// <param name="resultLocation">The optional result link.</param>
-    /// <returns><see cref="Result.Success"/> so the call can be returned as the final handler statement; it confirms the link was captured for this attempt, not that the operation has completed.</returns>
-    /// <remarks>The link is persisted only when the current operation completes successfully; it is discarded on failure, cancellation and retry. It cannot be combined with inline result data. Invalid use is always thrown, never returned as a failed <see cref="Result"/>, so it cannot be silently discarded when the return value is ignored.</remarks>
-    /// <exception cref="InvalidOperationException">There is no active claimed operation or a result data value is already set. When no operation is active, call <see cref="EnsureTrackedOperation"/> before business work and configure <c>DatabaseOperationSubscriberBehavior</c> in the subscriber's behavior pipeline.</exception>
-    public Result SetOperationResultLocation(string? resultLocation)
-    {
-        EnsureOperationActive();
-
-        if (resultLocation is not null && _operationResultData is not null)
-            throw new InvalidOperationException("A result location and inline result data cannot both be set.");
-
-        _operationResultLocation = OperationCompletion.Succeeded(resultLocation).ResultLocation;
-        return Result.Success;
-    }
-
-    /// <summary>
-    /// Sets the bounded JSON result returned by the generic result endpoint for the current tracked operation.
-    /// </summary>
-    /// <typeparam name="T">The result value type.</typeparam>
-    /// <param name="value">The result value, serialized using the current CoreEx JSON options.</param>
-    /// <returns><see cref="Result.Success"/> so the call can be returned as the final handler statement; it confirms the result was captured for this attempt, not that the operation has completed.</returns>
-    /// <remarks>The result is persisted only when the current operation completes successfully; it is discarded on failure, cancellation and retry. It cannot be combined with an application-owned result link. Invalid use is always thrown, never returned as a failed <see cref="Result"/>, so it cannot be silently discarded when the return value is ignored.</remarks>
-    /// <exception cref="InvalidOperationException">There is no active claimed operation, or a result location has already been set. When no operation is active, call <see cref="EnsureTrackedOperation"/> before business work and configure <c>DatabaseOperationSubscriberBehavior</c> in the subscriber's behavior pipeline.</exception>
-    /// <exception cref="ArgumentException">The serialized JSON is invalid or exceeds <see cref="OperationLimits.MaxResultDataLength"/> characters.</exception>
-    public Result SetOperationResultData<T>(T? value)
-    {
-        EnsureOperationActive();
-
-        if (_operationResultLocation is not null)
-            throw new InvalidOperationException("A result location and inline result data cannot both be set.");
-
-        _operationResultData = OperationCompletion.Succeeded(resultData: JsonSerializer.Serialize(value, JsonDefaults.SerializerOptions)).ResultData;
-        return Result.Success;
-    }
-
-    /// <summary>
-    /// Updates the user-safe progress text for the current tracked operation.
-    /// </summary>
-    /// <param name="progress">The optional user-safe progress text; <see langword="null"/> leaves it unchanged.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The asynchronous operation.</returns>
-    /// <exception cref="InvalidOperationException">There is no active claimed operation. Call <see cref="EnsureTrackedOperation"/> before business work and configure <c>DatabaseOperationSubscriberBehavior</c> in the subscriber's behavior pipeline.</exception>
-    public Task SetOperationProgressAsync(string? progress, CancellationToken cancellationToken = default)
-        => (_operationProgress ?? throw MissingOperationException())(progress, cancellationToken);
-
-    /// <summary>
-    /// Gets the result link captured for the active attempt.
-    /// </summary>
-    internal string? OperationResultLocation => _operationResultLocation;
-
-    /// <summary>
-    /// Gets the JSON result data captured for the active attempt.
-    /// </summary>
-    internal string? OperationResultData => _operationResultData;
-
-    /// <summary>
-    /// Starts an active claimed operation and clears any prior attempt's result link.
-    /// </summary>
-    internal void BeginOperation(Func<string?, CancellationToken, Task> progress)
-    {
-        if (_operationProgress is not null)
-            throw new InvalidOperationException("An operation is already active for this delivery.");
-
-        _operationResultLocation = null;
-        _operationResultData = null;
-        _operationProgress = progress.ThrowIfNull();
-    }
-
-    /// <summary>
-    /// Ends the current operation attempt and discards its result link.
-    /// </summary>
-    internal void EndOperation()
-    {
-        _operationProgress = null;
-        _operationResultLocation = null;
-        _operationResultData = null;
-    }
-
-    /// <summary>
-    /// Ensures that an operation claim is active before recording operation-scoped state.
-    /// </summary>
-    private void EnsureOperationActive()
-    {
-        if (_operationProgress is null)
-            throw MissingOperationException();
-    }
-
-    /// <summary>
-    /// Creates an error that points callers to the tracked-operation guard and behavior configuration.
-    /// </summary>
-    private static InvalidOperationException MissingOperationException()
-        => new("An active tracked operation is required. Call args.EnsureTrackedOperation() before business work and configure DatabaseOperationSubscriberBehavior in the subscriber's behavior pipeline.");
+    internal Result? UnmatchedResult { get; set; }
 
     /// <summary>
     /// Gets or sets the behavior instances resolved for the delivery.
