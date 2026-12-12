@@ -773,6 +773,22 @@ public class SubscriberBehaviorTests
         log.Should().BeEmpty();
     }
 
+    [Test]
+    public async Task InvalidFormatterMetadata_IsClassifiedAsInvalidData()
+    {
+        var calls = 0;
+        var subscriber = new FilteredTestSubscriber(() => calls++) { InvalidDataHandling = ErrorHandling.DeadLetter };
+        var cloudEvent = CreateCloudEvent(new EventData { Id = "id", Title = "test.matched.v1" });
+        cloudEvent.SetAttributeFromString("messagetype", "unknown");
+        var args = new EventSubscriberArgs();
+
+        var result = await subscriber.InvokeReceiveAsync(cloudEvent, args);
+
+        result.Error.Should().BeOfType<EventSubscriberDeadLetterException>();
+        args.ResultingErrorHandling.Should().Be(ErrorHandling.DeadLetter);
+        calls.Should().Be(0);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task ReplyBehavior_UnmatchedCommand_RepliesNotSubscribedWhereIncluded(bool includeUnmatched)

@@ -125,7 +125,17 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
                         return Task.FromResult(unmatched);
                 }
 
-                return ReceiveAsync(Formatter.ConvertFromCloudEvent(cloudEvent), args, c);
+                EventData @event;
+                try
+                {
+                    @event = Formatter.ConvertFromCloudEvent(cloudEvent);
+                }
+                catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException or InvalidOperationException or NotSupportedException)
+                {
+                    return Task.FromResult(InvalidDataResult<object>("An error occurred in the event subscriber during CloudEvent to EventData conversion.", ex).AsResult());
+                }
+
+                return ReceiveAsync(@event, args, c);
             }, c).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
