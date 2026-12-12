@@ -29,7 +29,6 @@ global using OpenTelemetry;
 global using System.Buffers;
 global using System.Collections.Concurrent;
 global using System.Collections.Immutable;
-global using System.Collections.ObjectModel;
 global using System.Diagnostics.CodeAnalysis;
 global using System.Diagnostics.Metrics;
 global using System.Diagnostics;
@@ -39,4 +38,5 @@ global using System.Reflection;
 global using System.Text.Json.Nodes;
 global using System.Text.Json.Serialization;
 global using System.Text.Json;
-global using System.Text.R
+global using System.Text.RegularExpressions;
+global using System.Text;
