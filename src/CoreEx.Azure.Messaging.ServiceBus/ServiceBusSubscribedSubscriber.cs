@@ -32,9 +32,10 @@ public sealed class ServiceBusSubscribedSubscriber(SubscribedManager subscribedM
             ? (Uri.TryCreate(s, UriKind.RelativeOrAbsolute, out var uri) ? uri : null)
             : null;
 
-        // Determine if subscribed; where no single subscriber then a failure is returned from the match to be handled as configured by the caller (deferred where a behavior opts in to unmatched messages).
+        // Determine if subscribed; where no single subscriber then a failure is returned from the match to be handled as configured by the caller. Only a genuine zero-match is deferred where a behavior opts in to
+        // unmatched messages; ambiguous and subscriber-construction failures are always returned unchanged.
         var subscribed = SubscribedManager.Match(ExecutionContext.TryGetCurrent(out var ctx, true) ? ctx : null!, args, message.Subject, source);
-        return (DataRepresentation == MessageRepresentation.CloudEvent ? DeferUnmatched(args, subscribed.AsResult()) : subscribed.AsResult()).AsTask();
+        return (DataRepresentation == MessageRepresentation.CloudEvent && subscribed.IsFailure && args.IsSubscribedMatchEmpty ? DeferUnmatched(args, subscribed.AsResult()) : subscribed.AsResult()).AsTask();
     }
 
     /// <inheritdoc/>

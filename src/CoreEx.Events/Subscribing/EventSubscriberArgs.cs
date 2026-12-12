@@ -83,6 +83,12 @@ public sealed class EventSubscriberArgs
     internal Result? UnmatchedResult { get; set; }
 
     /// <summary>
+    /// Indicates whether the last <see cref="SubscribedManager"/> match found no subscribers (as distinct from an ambiguous or failed match).
+    /// </summary>
+    /// <remarks>This is the raw match result, set on every match; it only determines whether the failure may be deferred. See <see cref="IsUnmatched"/> for whether the attempt is actually being processed as unmatched.</remarks>
+    internal bool IsSubscribedMatchEmpty { get; set; }
+
+    /// <summary>
     /// Gets or sets the behavior instances resolved for the delivery.
     /// </summary>
     internal ISubscriberBehavior[]? Behaviors { get; set; }

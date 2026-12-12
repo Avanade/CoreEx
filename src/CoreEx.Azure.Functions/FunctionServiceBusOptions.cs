@@ -1,7 +1,7 @@
 namespace CoreEx.Azure.Functions;
 
 /// <summary>
-/// Provides the <see cref="FunctionsServiceBusExtensions.FunctionReceiveAsync"/> options.
+/// Provides the <see cref="FunctionsServiceBusExtensions.FunctionReceiveAsync(ServiceBusSubscriberBase, ServiceBusReceivedMessage, ServiceBusMessageActions, string, EventSubscriberArgs?, FunctionServiceBusOptions, CancellationToken)"/> options.
 /// </summary>
 /// <remarks>These are per-Function configuration options and are intended to be created once and reused across invocations.</remarks>
 public sealed class FunctionServiceBusOptions

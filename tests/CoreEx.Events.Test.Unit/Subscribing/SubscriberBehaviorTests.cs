@@ -539,6 +539,23 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public async Task ReplyBehavior_NonErrorExtendedExceptionDoesNotExposeErrorCode()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+
+        var uiex = new UnexpectedInternalException("Sensitive diagnostic.", new ValidationException("Inner known error."));
+        var args = new EventSubscriberArgs();
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.DeadLettered, Classification = ErrorHandling.DeadLetter, Error = new EventSubscriberDeadLetterException("Failed.", uiex) });
+
+        publisher.Replies.Should().ContainSingle().Which.ReplyErrorCode.Should().Be("CommandFailed");
+    }
+
+    [Test]
     public void ReplyBehavior_DefaultFailureDetailsFormatter_SuppressesNonErrorExtendedException()
     {
         var uiex = new UnexpectedInternalException("Sensitive diagnostic.") { Detail = "Sensitive detail." };

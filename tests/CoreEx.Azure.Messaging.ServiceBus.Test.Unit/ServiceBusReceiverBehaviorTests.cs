@@ -233,6 +233,18 @@ public class ServiceBusReceiverBehaviorTests
         behavior.Dispositions.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Settlement = SubscriberSettlement.Completed, Classification = (ErrorHandling?)ErrorHandling.CompleteAsSilent });
     }
 
+    [Test]
+    public async Task Dispatched_AmbiguousSubscriberIsNotDeferredAsUnmatched()
+    {
+        var (receiver, behavior, actions) = CreateDispatched("test.entity.created", includeUnmatched: true, ambiguous: true);
+
+        await receiver.ProcessAsync(actions);
+
+        actions.Settlements.Should().ContainSingle();
+        behavior.Attempts.Should().BeEmpty();
+        behavior.Dispositions.Should().BeEmpty();
+    }
+
     [TestCase(3, "dead-letter", SubscriberSettlement.DeadLettered)]
     [TestCase(2, "abandon", SubscriberSettlement.Abandoned)]
     public async Task MaxDeliveryCount_DeadLettersRetryOnFinalDelivery(int deliveryCount, string expected, SubscriberSettlement settlement)
@@ -299,15 +311,20 @@ public class ServiceBusReceiverBehaviorTests
         return (new TestReceiver<NativeSubscriber>(CreateClient(), CreateOptions(configure), services), behavior, new RecordingActions(message));
     }
 
-    private static (TestReceiver<ServiceBusSubscribedSubscriber> Receiver, RecordingBehavior Behavior, RecordingActions Actions) CreateDispatched(string type, bool includeUnmatched = false)
+    private static (TestReceiver<ServiceBusSubscribedSubscriber> Receiver, RecordingBehavior Behavior, RecordingActions Actions) CreateDispatched(string type, bool includeUnmatched = false, bool ambiguous = false)
     {
         var behavior = new RecordingBehavior { IncludeUnmatched = includeUnmatched };
         var services = new ServiceCollection()
             .AddExecutionContext()
             .AddScoped<CreatedSubscribed>()
+            .AddScoped<DuplicateCreatedSubscribed>()
             .AddSingleton(sp =>
             {
-                var subscriber = new ServiceBusSubscribedSubscriber(new SubscribedManager().AddSubscriber<CreatedSubscribed>(), new EventFormatter(), NullLogger<ServiceBusSubscriberBase>.Instance);
+                var manager = new SubscribedManager().AddSubscriber<CreatedSubscribed>();
+                if (ambiguous)
+                    manager.AddSubscriber<DuplicateCreatedSubscribed>();
+
+                var subscriber = new ServiceBusSubscribedSubscriber(manager, new EventFormatter(), NullLogger<ServiceBusSubscriberBase>.Instance);
                 subscriber.Behaviors.Add(behavior);
                 return subscriber;
             })
@@ -485,6 +502,12 @@ public class ServiceBusReceiverBehaviorTests
 
     [Subscribe("test.entity.created")]
     private sealed class CreatedSubscribed : SubscribedBase
+    {
+        protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default) => Result.SuccessTask;
+    }
+
+    [Subscribe("test.entity.created")]
+    private sealed class DuplicateCreatedSubscribed : SubscribedBase
     {
         protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default) => Result.SuccessTask;
     }

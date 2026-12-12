@@ -154,6 +154,8 @@ public sealed class SubscribedManager(SubscribedInvoker? invoker = null)
             .Select(x => x.Type)
             .ToArray();
 
+        args.IsSubscribedMatchEmpty = subscribers.Length == 0;
+
         // Handle where no subscriber is found.
         if (subscribers.Length == 0)
         {

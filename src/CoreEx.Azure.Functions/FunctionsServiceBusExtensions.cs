@@ -14,17 +14,32 @@ public static class FunctionsServiceBusExtensions
     /// <param name="actions">The Functions settlement actions.</param>
     /// <param name="entityPath">The queue or topic/subscription path used for metrics, optionally containing <c>%SettingName%</c> references resolved from ambient worker configuration.</param>
     /// <param name="args">The optional subscriber arguments.</param>
-    /// <param name="options">The optional <see cref="FunctionServiceBusOptions"/>.</param>
+    /// <param name="cancellationToken">The invocation cancellation token.</param>
+    /// <returns>The receive and settlement task.</returns>
+    /// <remarks>Uses the default <see cref="FunctionServiceBusOptions"/>; see <see cref="FunctionReceiveAsync(ServiceBusSubscriberBase, ServiceBusReceivedMessage, ServiceBusMessageActions, string, EventSubscriberArgs?, FunctionServiceBusOptions, CancellationToken)"/>.</remarks>
+    public static Task FunctionReceiveAsync(this ServiceBusSubscriberBase subscriber, ServiceBusReceivedMessage message, ServiceBusMessageActions actions, string entityPath,
+        EventSubscriberArgs? args = null, CancellationToken cancellationToken = default)
+        => FunctionReceiveAsync(subscriber, message, actions, entityPath, args, new FunctionServiceBusOptions(), cancellationToken);
+
+    /// <summary>
+    /// Receives a Service Bus message using an existing CoreEx subscriber and settles its classified outcome using the specified <paramref name="options"/>.
+    /// </summary>
+    /// <param name="subscriber">The CoreEx subscriber.</param>
+    /// <param name="message">The received message.</param>
+    /// <param name="actions">The Functions settlement actions.</param>
+    /// <param name="entityPath">The queue or topic/subscription path used for metrics, optionally containing <c>%SettingName%</c> references resolved from ambient worker configuration.</param>
+    /// <param name="args">The subscriber arguments; <see langword="null"/> creates new.</param>
+    /// <param name="options">The <see cref="FunctionServiceBusOptions"/>.</param>
     /// <param name="cancellationToken">The invocation cancellation token.</param>
     /// <returns>The receive and settlement task.</returns>
     /// <remarks>Unclassified and catastrophic failures are rethrown without settlement (unless converted on reaching the <see cref="FunctionServiceBusOptions.MaxDeliveryCount"/>). Invocation cancellation is never classified or settled. Settlement failures propagate without a second settlement attempt. Participating
     /// <see cref="EventSubscriberBase.Behaviors"/> are notified once, after the settlement decision, via <see cref="EventSubscriberBase.NotifyDispositionAsync"/>.</remarks>
     public static async Task FunctionReceiveAsync(this ServiceBusSubscriberBase subscriber, ServiceBusReceivedMessage message, ServiceBusMessageActions actions, string entityPath,
-        EventSubscriberArgs? args = null, FunctionServiceBusOptions? options = null, CancellationToken cancellationToken = default)
+        EventSubscriberArgs? args, FunctionServiceBusOptions options, CancellationToken cancellationToken = default)
     {
         subscriber.ThrowIfNull();
         message.ThrowIfNull();
-
+        options.ThrowIfNull();
 
         var recorder = new ServiceBusSettlementRecorder(new FunctionsServiceBusMessageActions(message, actions, entityPath));
 
@@ -60,7 +75,7 @@ public static class FunctionsServiceBusExtensions
             error = result.Error;
             if (!result.Error.IsCanceledBy(cancellationToken))
             {
-                result = ServiceBusReceiverBase.MessageMaxDeliveryCountDetermination(result, message.DeliveryCount, options?.MaxDeliveryCount, options?.MaxDeliveryErrorHandling ?? ErrorHandling.DeadLetter, subscriber.Logger);
+                result = ServiceBusReceiverBase.MessageMaxDeliveryCountDetermination(result, message.DeliveryCount, options.MaxDeliveryCount, options.MaxDeliveryErrorHandling, subscriber.Logger);
                 error = result.Error;
                 var settlement = await ServiceBusReceiverBase.MessageErrorActionAsync(result.Error, recorder, cancellationToken).ConfigureAwait(false);
                 if (settlement.IsSuccess)

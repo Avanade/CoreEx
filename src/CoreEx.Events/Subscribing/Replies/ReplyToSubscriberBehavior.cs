@@ -197,20 +197,11 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
         };
 
     /// <summary>
-    /// Gets the first CoreEx error code from the processing exception or its inner exceptions.
+    /// Gets the error code where the first <see cref="IExtendedException"/> within the processing exception or its inner exceptions is a known (<see cref="IExtendedException.IsError"/>) error.
     /// </summary>
+    /// <remarks>An unexpected extended exception stops the search so that no diagnostic error code from it, or its inner exceptions, is exposed.</remarks>
     private static string? GetErrorCode(Exception? error)
-    {
-        while (error is not null)
-        {
-            if (error is IExtendedException { ErrorCode: { Length: > 0 } code })
-                return code;
-
-            error = error.InnerException;
-        }
-
-        return null;
-    }
+        => GetExtendedException(error) is { IsError: true, ErrorCode: { Length: > 0 } code } ? code : null;
 
     /// <summary>
     /// Gets the first <see cref="IExtendedException"/> from the processing exception or its inner exceptions.

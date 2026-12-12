@@ -95,7 +95,8 @@ public class FunctionsServiceBusExtensionsTests
             return Result.SuccessTask;
         });
 
-        await subscriber.FunctionReceiveAsync(message, actions, "native-queue", cancellationToken: cancellation.Token);
+        // Positional args and token preserve the original (released) overload.
+        await subscriber.FunctionReceiveAsync(message, actions, "native-queue", new EventSubscriberArgs(), cancellation.Token);
 
         actions.Settlements.Should().Equal("complete");
         actions.Token.Should().Be(cancellation.Token);
@@ -227,7 +228,7 @@ public class FunctionsServiceBusExtensionsTests
         var subscriber = new NativeSubscriber((_, _) => Task.FromResult(Result.Fail(new EventSubscriberRetryException("Transient."))));
         subscriber.Behaviors.Add(behavior);
 
-        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: deliveryCount), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = maxDeliveryCount });
+        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: deliveryCount), actions, "queue", null, new FunctionServiceBusOptions { MaxDeliveryCount = maxDeliveryCount });
 
         actions.Settlements.Should().Equal(expected);
         behavior.Dispositions.Should().ContainSingle().Which.Classification.Should().Be(expected == "dead-letter" ? ErrorHandling.DeadLetter : ErrorHandling.Retry);
@@ -241,7 +242,7 @@ public class FunctionsServiceBusExtensionsTests
         var actions = new RecordingServiceBusMessageActions();
         var subscriber = new NativeSubscriber((_, _) => Task.FromException<Result>(new InvalidOperationException("Original failure.")));
 
-        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = 5 });
+        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", null, new FunctionServiceBusOptions { MaxDeliveryCount = 5 });
 
         actions.Settlements.Should().Equal("dead-letter");
     }
@@ -254,7 +255,7 @@ public class FunctionsServiceBusExtensionsTests
         var subscriber = new NativeSubscriber((_, _) => Task.FromResult(Result.Fail(new EventSubscriberRetryException("Transient."))));
         subscriber.Behaviors.Add(behavior);
 
-        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = 5, MaxDeliveryErrorHandling = ErrorHandling.CompleteAsError });
+        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", null, new FunctionServiceBusOptions { MaxDeliveryCount = 5, MaxDeliveryErrorHandling = ErrorHandling.CompleteAsError });
 
         actions.Settlements.Should().Equal("complete");
         behavior.Dispositions.Should().ContainSingle().Which.Classification.Should().Be(ErrorHandling.CompleteAsError);
@@ -274,7 +275,7 @@ public class FunctionsServiceBusExtensionsTests
         var actions = new RecordingServiceBusMessageActions();
         var subscriber = new NativeSubscriber((_, _) => Task.FromResult<Result>(new CatastrophicTestException()));
 
-        Func<Task> run = () => subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = 5 });
+        Func<Task> run = () => subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", null, new FunctionServiceBusOptions { MaxDeliveryCount = 5 });
         await run.Should().ThrowAsync<CatastrophicTestException>();
         actions.Settlements.Should().BeEmpty();
     }
