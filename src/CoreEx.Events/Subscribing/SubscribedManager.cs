@@ -241,7 +241,9 @@ public sealed class SubscribedManager(SubscribedInvoker? invoker = null)
 
             if (!await inbox.InboxCheckAsync(@event, args, cancellationToken).ConfigureAwait(false))
             {
-                var eha = new ErrorHandlerArgs { SubscriberArgs = args, SourceType = GetType(), ErrorHandlingOverride = InboxFailureHandling, Exception = new InvalidOperationException("The event failed the inbox check and will not be processed.") };
+                // A previously processed message is a skip (not a failure) so that downstream behaviors (for example replies) do not report a false outcome.
+                var handling = subscribed.InboxFailureHandling ?? InboxFailureHandling;
+                var eha = new ErrorHandlerArgs { SubscriberArgs = args, SourceType = GetType(), ErrorHandlingOverride = handling, Exception = new EventSubscriberSkipException("The event failed the inbox check and will not be processed.", handling) };
                 return args.Owner.ErrorHandler.Handle(eha, defaultErrorHandling: null);
             }
         }

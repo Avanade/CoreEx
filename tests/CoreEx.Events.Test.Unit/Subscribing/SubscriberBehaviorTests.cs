@@ -308,6 +308,33 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public async Task ReplyBehavior_DoesNotReplyToInboxDuplicate_UsingSubscribedOverride()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var received = false;
+        var subscribed = new InboxSubscribed(() => received = true) { RequiresInboxCheck = true, InboxFailureHandling = ErrorHandling.CompleteAsInformation };
+        var manager = new SubscribedManager().RequiresInbox(new DuplicateInbox());
+        var executionContext = new ExecutionContext { ServiceProvider = new ServiceCollection().BuildServiceProvider() };
+        var subscriber = new TestSubscriber((e, a, ct) => manager.ReceiveAsync(executionContext, subscribed, e, a, ct));
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        (await subscriber.InvokeReceiveAsync(request, args)).Error.Should().BeOfType<EventSubscriberHandledException>();
+        received.Should().BeFalse();
+        args.ResultingErrorHandling.Should().Be(ErrorHandling.CompleteAsInformation);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition
+        {
+            Settlement = SubscriberSettlement.Completed,
+            Classification = args.ResultingErrorHandling,
+            Error = args.ResultingException
+        });
+
+        publisher.Replies.Should().BeEmpty();
+    }
+
+    [Test]
     public async Task ReplyBehavior_RecordsSendMetricsWithReplyOutcomeAndFailureType()
     {
         var measurements = new List<(string Name, long Value, Dictionary<string, object?> Tags)>();
@@ -855,6 +882,20 @@ public class SubscriberBehaviorTests
         {
             Replies.Add(reply);
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class DuplicateInbox : IEventSubscriberInbox
+    {
+        public Task<bool> InboxCheckAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default) => Task.FromResult(false);
+    }
+
+    private sealed class InboxSubscribed(Action onReceive) : SubscribedBase
+    {
+        protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default)
+        {
+            onReceive();
+            return Task.FromResult(Result.Success);
         }
     }
 

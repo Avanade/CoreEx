@@ -75,6 +75,7 @@ builder.Services.AzureServiceBusReceiving()
     {
         var o = ServiceBusSessionReceiverOptions.CreateForQueue("{destination}-{domain}");
         o.SessionProcessorOptions.MaxConcurrentSessions = 4;
+        o.MaxDeliveryCount = 10;    // Match the queue's maximum delivery count; the final retrying delivery is settled (dead-lettered) by CoreEx.
         return o;
     }, "receiver-commands")
     .WithKeyedSubscribedSubscriber("subscriber-commands")
@@ -83,6 +84,7 @@ builder.Services.AzureServiceBusReceiving()
 ```
 
 - The hosted-service key is also the **health-check name** and the `/hosted-services/<key>/...` pause/resume name — keep it descriptive.
+- Ask whether requesters expect **best-effort replies** (`EventData.ReplyTo`). If so, add the reply behavior: `.WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) => s.Behaviors.Add(new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>())))`; the handler needs no reply code unless it returns a result via `args.SetReplyResultData(...)`. See [command replies](/.github/instructions/coreex-event-subscribers.instructions.md#command-replies-best-effort).
 - The queue must be session-enabled in topology. Its publisher may use `CoreEx:Host:ServiceBus:Destinations:{exact-queue-name}` for a destination-specific session strategy or bucket count; that producer-side setting is independent of this receiver's `MaxConcurrentSessions`.
 - A missing queue makes the hosted service fail to start (health check goes unhealthy) — that is the symptom to expect if topology is skipped.
 - The receiving Subscribe host does **not** need an outbound publisher unless the handler emits events.

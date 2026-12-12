@@ -163,6 +163,10 @@ When a command is published as a tracked operation (`[PublishTracking]` on the A
 
 See the [CoreEx.Database guide](/.github/docs/coreex/agents/CoreEx.Database.md) and the [Products `InventoryAdjustSubscriber`](https://github.com/Avanade/CoreEx/blob/main/samples/src/Contoso.Products.Subscribe/Subscribers/InventoryAdjustSubscriber.cs).
 
+### Command replies (best effort)
+
+Where requesters set `EventData.ReplyTo` on a CloudEvent command, add `new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>())` to the **command** subscriber (`AddAzureServiceBusPublisher` registers the `IEventReplyPublisher`). It replies `Succeeded` or `Failed` after the final settlement; abandon/unsettled/cancelled/skipped outcomes send none. Handlers need no reply code; optionally return `args.SetReplyResultData(value)` / `args.SetReplyResultLocation(uri)` or call `args.SuppressReply()` (`CoreEx.Events.Subscribing.Replies`; no-ops where no reply is requested). A command matching no subscriber receives a `Failed` `NotSubscribed` reply (`IncludeUnmatched`, default `true`). Set the receiver's `MaxDeliveryCount` to the queue's maximum delivery count so the final retrying delivery is settled (`MaxDeliveryErrorHandling`, default `DeadLetter`) and replied to, rather than dead-lettered silently by the broker. Replies are not guaranteed: requesters time out and deduplicate by `CausationId`. See the [CoreEx.Events guide](/.github/docs/coreex/agents/CoreEx.Events.md) (source: [best-effort command replies](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Events/README.md#best-effort-command-replies)).
+
 ## Accessing Event Data
 
 ```csharp
@@ -325,6 +329,7 @@ builder.Services.AzureServiceBusReceiving()
 - Publisher-side `CoreEx:Host:ServiceBus:Destinations:{destination}` overrides use that exact resolved queue/topic name; the default `NamedDestinationProvider` forms command queues as `{CoreEx:Events:Destination}-{target-domain}`. Session bucket count is not receiver concurrency: tune `MaxConcurrentSessions` independently, and only bucket keys when the ordering/concurrency trade-off is intentional.
 - The **consuming domain owns the command contract** and subject (`{parent}.{this-domain}.{entity}.{action}[.v{n}]`). Never subscribe to another domain's command.
 - Commands are at-least-once: handlers must be idempotent; map only *expected* outcomes in the `ErrorHandler`.
+- Set the receiver options' `MaxDeliveryCount` to the queue's maximum delivery count so the final delivery of a retrying failure is settled by CoreEx (`MaxDeliveryErrorHandling`, default `DeadLetter`) with a terminal disposition — required for a failure reply where [command replies](#command-replies-best-effort) are enabled.
 - Full slice (contract, wiring, topology, tests, Aspire): [`coreex-command-subscribe-e2e`](/.github/skills/coreex-command-subscribe-e2e/SKILL.md). Publishing side: [`coreex-command-publish-e2e`](/.github/skills/coreex-command-publish-e2e/SKILL.md).
 
 ## Do Not
