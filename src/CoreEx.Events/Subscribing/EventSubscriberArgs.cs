@@ -72,6 +72,17 @@ public sealed class EventSubscriberArgs
     public SubscribedBase? Subscriber { get; internal set; }
 
     /// <summary>
+    /// Indicates whether no subscriber matched the message; only behaviors that opt in using <see cref="ISubscriberBehavior.IncludeUnmatched"/> are invoked in this case.
+    /// </summary>
+    /// <remarks>The attempt result is the subscriber's configured unmatched handling (for example, <see cref="SubscribedManager.NotSubscribedHandling"/>); the subscriber itself is not invoked.</remarks>
+    public bool IsUnmatched => UnmatchedResult.HasValue;
+
+    /// <summary>
+    /// Gets or sets the classified unmatched <see cref="Result"/> deferred until the opted-in behaviors have been invoked.
+    /// </summary>
+    internal Result? UnmatchedResult { get; set; }
+
+    /// <summary>
     /// Gets or sets the behavior instances resolved for the delivery.
     /// </summary>
     internal ISubscriberBehavior[]? Behaviors { get; set; }

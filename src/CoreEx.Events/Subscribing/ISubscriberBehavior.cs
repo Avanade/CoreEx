@@ -27,4 +27,12 @@ public interface ISubscriberBehavior
     /// <returns>The <see cref="Task"/>.</returns>
     /// <remarks>Observe-only: the settlement cannot be changed. Exceptions are logged and suppressed. Defaults to no operation.</remarks>
     Task OnDispositionAsync(EventSubscriberArgs args, SubscriberDisposition disposition, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// Indicates whether the behavior is also invoked where no subscriber matched the message (see <see cref="EventSubscriberArgs.IsUnmatched"/>); defaults to <see langword="false"/>.
+    /// </summary>
+    /// <remarks>Where at least one registered behavior opts in, an unmatched CloudEvent message is decoded so that only the opted-in behaviors can be invoked; the attempt result is the subscriber's configured unmatched
+    /// handling. Where none opt in, unmatched messages are settled without decoding. Opting in therefore incurs the decode cost for every unmatched message received; prefer opting in only on receivers where unmatched
+    /// messages are rare or significant (for example, a dedicated command queue).</remarks>
+    bool IncludeUnmatched => false;
 }

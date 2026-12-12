@@ -134,7 +134,7 @@ Outbox documents are identified by a reserved `$outbox` `Id` prefix and auto-exc
 
 ```csharp
 // Relay host Program.cs
-builder.AddExecutionContext(); // required: the relay creates a scoped context for each batch.
+builder.Services.AddExecutionContext(); // required: the relay creates a scoped context for each batch.
 builder.Services.AddCosmosDb("MyDatabaseId");
 builder.Services.AddAzureServiceBusPublisher();          // the destination IEventPublisher - required; never register CosmosDbEventPublisher for this role (see below).
 builder.AddCosmosDbOutboxRelayHostedService("orders");   // one call per outbox-hosting container

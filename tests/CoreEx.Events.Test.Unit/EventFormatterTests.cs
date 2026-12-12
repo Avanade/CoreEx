@@ -129,6 +129,15 @@ public class EventFormatterTests
     }
 
     [Test]
+    public void ConvertToCloudEvent_Event_OmitsMessageTypeAndRoundTrips()
+    {
+        var ef = new EventFormatter { PartitionKeyIsRequired = false };
+        var ce = ef.ConvertToCloudEvent(new EventData { Id = "id1", Title = "dom.ent.act", Source = new Uri("urn:src") });
+        ce[ef.MessageTypeAttributeName].Should().BeNull();
+        ef.ConvertFromCloudEvent(ce).MessageType.Should().Be(MessageType.Event);
+    }
+
+    [Test]
     public void Format_Command_NoDomainName_SelfAddressesUsingFormatterDomain()
     {
         var ef = new EventFormatter { TitlePrefix = "pre", DomainName = "self", PartitionKeyIsRequired = false };

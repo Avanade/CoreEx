@@ -216,6 +216,69 @@ public class FunctionsServiceBusExtensionsTests
         behavior.Dispositions.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Settlement = SubscriberSettlement.NotSettled, Classification = (ErrorHandling?)ErrorHandling.Catastrophic });
     }
 
+    [TestCase(10, 10, "dead-letter")]
+    [TestCase(11, 10, "dead-letter")]
+    [TestCase(9, 10, "abandon")]
+    [TestCase(10, null, "abandon")]
+    public async Task MaxDeliveryCount_DeadLettersRetryOnFinalDelivery(int deliveryCount, int? maxDeliveryCount, string expected)
+    {
+        var actions = new RecordingServiceBusMessageActions();
+        var behavior = new DispositionBehavior();
+        var subscriber = new NativeSubscriber((_, _) => Task.FromResult(Result.Fail(new EventSubscriberRetryException("Transient."))));
+        subscriber.Behaviors.Add(behavior);
+
+        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: deliveryCount), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = maxDeliveryCount });
+
+        actions.Settlements.Should().Equal(expected);
+        behavior.Dispositions.Should().ContainSingle().Which.Classification.Should().Be(expected == "dead-letter" ? ErrorHandling.DeadLetter : ErrorHandling.Retry);
+        if (expected == "dead-letter")
+            actions.DeadLetterReason.Should().Contain("maximum delivery count (10)");
+    }
+
+    [Test]
+    public async Task MaxDeliveryCount_DeadLettersUnclassifiedFailureOnFinalDelivery()
+    {
+        var actions = new RecordingServiceBusMessageActions();
+        var subscriber = new NativeSubscriber((_, _) => Task.FromException<Result>(new InvalidOperationException("Original failure.")));
+
+        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = 5 });
+
+        actions.Settlements.Should().Equal("dead-letter");
+    }
+
+    [Test]
+    public async Task MaxDeliveryCount_CompletesWhereConfigured()
+    {
+        var actions = new RecordingServiceBusMessageActions();
+        var behavior = new DispositionBehavior();
+        var subscriber = new NativeSubscriber((_, _) => Task.FromResult(Result.Fail(new EventSubscriberRetryException("Transient."))));
+        subscriber.Behaviors.Add(behavior);
+
+        await subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = 5, MaxDeliveryErrorHandling = ErrorHandling.CompleteAsError });
+
+        actions.Settlements.Should().Equal("complete");
+        behavior.Dispositions.Should().ContainSingle().Which.Classification.Should().Be(ErrorHandling.CompleteAsError);
+    }
+
+    [Test]
+    public void Options_RejectsInvalidMaxDeliveryErrorHandling()
+    {
+        var options = new FunctionServiceBusOptions();
+        options.Invoking(o => o.MaxDeliveryErrorHandling = ErrorHandling.Retry).Should().Throw<ArgumentException>();
+        options.Invoking(o => o.MaxDeliveryCount = 0).Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task MaxDeliveryCount_DoesNotChangeCatastrophic()
+    {
+        var actions = new RecordingServiceBusMessageActions();
+        var subscriber = new NativeSubscriber((_, _) => Task.FromResult<Result>(new CatastrophicTestException()));
+
+        Func<Task> run = () => subscriber.FunctionReceiveAsync(ServiceBusModelFactory.ServiceBusReceivedMessage(deliveryCount: 5), actions, "queue", options: new FunctionServiceBusOptions { MaxDeliveryCount = 5 });
+        await run.Should().ThrowAsync<CatastrophicTestException>();
+        actions.Settlements.Should().BeEmpty();
+    }
+
     [Test]
     public async Task Disposition_CallbackFailureDoesNotChangeSettlement()
     {

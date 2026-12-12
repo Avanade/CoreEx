@@ -84,7 +84,7 @@ public abstract class ServiceBusReceiverBase<TSubscriber>(ServiceBusClient clien
                     }
 
                     // Handle the error accordingly; a) retry error conversion, b) invoke message action, then c) pause where critical.
-                    var determined = MessageRetryErrorDetermination(result, Options, Logger);
+                    var determined = MessageMaxDeliveryCountDetermination(MessageRetryErrorDetermination(result, Options, Logger), message.DeliveryCount, Options.MaxDeliveryCount, Options.MaxDeliveryErrorHandling, Logger);
                     error = determined.Error;
 
                     return await determined

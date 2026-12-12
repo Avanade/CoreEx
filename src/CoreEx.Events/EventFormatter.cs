@@ -303,7 +303,8 @@ public class EventFormatter : IEventFormatter
         if (!isNative)
         {
             ce.SetExtensionAttribute(ReplyPartitionKeyAttributeName, @event.ReplyPartitionKey);
-            ce.SetExtensionAttribute(MessageTypeAttributeName, @event.MessageType.ToString().ToLowerInvariant());
+            if (@event.MessageType != MessageType.Event)
+                ce.SetExtensionAttribute(MessageTypeAttributeName, @event.MessageType.ToString().ToLowerInvariant());
         }
 
         ce.SetExtensionAttribute(GetAttributeName(isNative, CorrelationIdAttributeName, "correlationid"), @event.CorrelationId);

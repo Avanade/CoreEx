@@ -120,12 +120,38 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
                 if (!MatchesSubscription(cloudEvent))
                 {
                     const string reason = "The CloudEvent type and source did not match any [Subscribe] rule on the subscriber.";
-                    return Task.FromResult(ClassifyReceiveFailure(args, new InvalidDataException(reason), UnmatchedCloudEventHandling, reason));
+                    var unmatched = DeferUnmatched(args, ClassifyReceiveFailure(args, new InvalidDataException(reason), UnmatchedCloudEventHandling, reason));
+                    if (unmatched.IsFailure)
+                        return Task.FromResult(unmatched);
                 }
 
                 return ReceiveAsync(Formatter.ConvertFromCloudEvent(cloudEvent), args, c);
             }, c).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Defers a classified unmatched failure until the behaviors that opt in using <see cref="ISubscriberBehavior.IncludeUnmatched"/> have been invoked.
+    /// </summary>
+    /// <param name="args">The <see cref="EventSubscriberArgs"/>.</param>
+    /// <param name="unmatched">The classified match <see cref="Result"/>; a success indicates a match.</param>
+    /// <returns><see cref="Result.Success"/> where deferred (or matched), so that processing continues; otherwise, the <paramref name="unmatched"/> failure to be settled immediately.</returns>
+    /// <remarks>Where deferred, <see cref="EventSubscriberArgs.IsUnmatched"/> is <see langword="true"/>, the message continues to be decoded, only opted-in behaviors are invoked, and the deferred failure is the
+    /// attempt result in place of the subscriber. Where no behavior may opt in, the failure is returned unchanged and nothing further is decoded.</remarks>
+    protected Result DeferUnmatched(EventSubscriberArgs args, Result unmatched)
+    {
+        args.ThrowIfNull();
+        if (unmatched.IsSuccess)
+        {
+            args.UnmatchedResult = null;
+            return unmatched;
+        }
+
+        if (!Behaviors.MayIncludeUnmatched)
+            return unmatched;
+
+        args.UnmatchedResult = unmatched;
+        return Result.Success;
     }
 
     /// <summary>Checks whether the decoded CloudEvent is accepted by the subscriber.</summary>
@@ -182,7 +208,7 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
             if (TenantIdMismatchHandling.HasValue && !string.IsNullOrEmpty(@event.TenantId) && ExecutionContext.TryGetCurrent(out var ec) && ec.TenantId != @event.TenantId)
                 return new EventSubscriberReceiveException($"{nameof(ExecutionContext.TenantId)} mismatch: {nameof(EventData)}.{nameof(EventData.TenantId)} '{@event.TenantId}' does not equal {nameof(ExecutionContext)}.{nameof(ExecutionContext.TenantId)} '{ec.TenantId}'.", TenantIdMismatchHandling.Value);
 
-            return await InvokeBehaviorsAsync(args, @event, false, c => OnReceiveAsync(@event, args, c), cancellationToken).ConfigureAwait(false);
+            return await InvokeBehaviorsAsync(args, @event, false, c => args.UnmatchedResult is { } unmatched ? Task.FromResult(unmatched) : OnReceiveAsync(@event, args, c), cancellationToken).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -309,12 +335,15 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
                 ISubscriberBehavior[] behaviors;
                 try
                 {
-                    behaviors = args.Behaviors ??= Behaviors.Resolve();
+                    behaviors = args.Behaviors ??= ResolveBehaviors(args);
                 }
                 catch (Exception ex)
                 {
                     return HandleBehaviorFailure(args, typeof(SubscriberBehaviorCollection), ex, c);
                 }
+
+                if (behaviors.Length == 0)
+                    return await receiveAsync(c).ConfigureAwait(false);
 
                 return await InvokeBehaviorAsync(args, behaviors, 0, receiveAsync, c).ConfigureAwait(false);
             }
@@ -323,6 +352,13 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
                 args.BehaviorActive = false;
             }
         }, cancellationToken);
+    }
+
+    /// <summary>Resolves the behaviors for the delivery; where unmatched, only those that opt in using <see cref="ISubscriberBehavior.IncludeUnmatched"/>.</summary>
+    private ISubscriberBehavior[] ResolveBehaviors(EventSubscriberArgs args)
+    {
+        var behaviors = Behaviors.Resolve();
+        return args.IsUnmatched ? [.. behaviors.Where(static b => b.IncludeUnmatched)] : behaviors;
     }
 
     /// <summary>Invokes the behavior at the specified <paramref name="index"/>, or the subscriber where all behaviors have been invoked.</summary>

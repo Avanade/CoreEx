@@ -13,6 +13,7 @@ public partial class EventData : IJsonOnDeserialized
     /// </summary>
     [JsonInclude]
     [JsonPropertyName("data")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     private JsonElement? JsonData
     {
         get => TryGetJsonData(out var element) ? element : null;

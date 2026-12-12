@@ -357,6 +357,21 @@ public class EventDataTests
     }
 
     [Test]
+    public void Json_OpaqueData_IgnoreConditionNever_OmitsNullDataAndRoundTrips()
+    {
+        var bytes = Encoding.UTF8.GetBytes("not json");
+        var ed = new EventData { Data = BinaryData.FromBytes(bytes, "text/plain") };
+        var options = new JsonSerializerOptions(JsonDefaults.SerializerOptions) { DefaultIgnoreCondition = JsonIgnoreCondition.Never };
+        var json = JsonSerializer.Serialize(ed, options);
+
+        using var doc = JsonDocument.Parse(json);
+        doc.RootElement.TryGetProperty("data", out _).Should().BeFalse();
+
+        var restored = JsonSerializer.Deserialize<EventData>(json, options)!;
+        restored.Data!.ToArray().Should().Equal(bytes);
+    }
+
+    [Test]
     public void Json_Attributes_ExcludesInternalAndRestoresPrimitives()
     {
         var ed = new EventData().SetAttribute("text", "value").SetAttribute("flag", true).SetAttribute("count", 42).SetAttribute("big", 5_000_000_000L).SetAttribute("_internal", "hidden");

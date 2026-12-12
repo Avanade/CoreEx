@@ -95,6 +95,7 @@ public class Program
             {
                 var o = ServiceBusSessionReceiverOptions.CreateForQueue("contoso-products");           // Set the queue name; this must match the NamedDestinationProvider command destination.
                 o.SessionProcessorOptions.MaxConcurrentSessions = 4;
+                o.MaxDeliveryCount = 10;                                                                // Matches the queue's maximum delivery count; the final delivery is dead-lettered by the receiver so a failure reply is sent.
                 return o;
             }, "receiver-commands")
             .WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) =>

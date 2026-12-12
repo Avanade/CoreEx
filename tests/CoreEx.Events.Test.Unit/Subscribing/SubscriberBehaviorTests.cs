@@ -539,6 +539,18 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public void ReplyBehavior_DefaultFailureDetailsFormatter_SuppressesNonErrorExtendedException()
+    {
+        var uiex = new UnexpectedInternalException("Sensitive diagnostic.") { Detail = "Sensitive detail." };
+        var details = ReplyToSubscriberBehavior.DefaultFailureDetailsFormatter(new EventSubscriberHandledException(ErrorHandling.DeadLetter, innerException: uiex));
+
+        details.Title.Should().Be(new UnexpectedInternalException().Message);
+        details.Detail.Should().BeNull();
+        details.Status.Should().Be(500);
+        details.ErrorCode.Should().BeNull();
+    }
+
+    [Test]
     public async Task ReplyBehavior_FailureIncludesValidationErrorsAndRoundTrips()
     {
         var publisher = new RecordingReplyPublisher();
@@ -683,6 +695,73 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public async Task Unmatched_InvokesOnlyOptedInBehaviorsWithDecodedEvent()
+    {
+        var log = new List<string>();
+        var calls = 0;
+        var subscriber = new FilteredTestSubscriber(() => calls++);
+        subscriber.Behaviors.Add(new LoggingBehavior("in", log) { IncludeUnmatched = true }).Add(new LoggingBehavior("out", log));
+        var args = new EventSubscriberArgs();
+
+        var result = await subscriber.InvokeReceiveAsync(CreateCloudEvent(new EventData { Id = "id", Title = "test.other.v1" }), args);
+
+        result.Error.Should().BeOfType<EventSubscriberDeadLetterException>();
+        calls.Should().Be(0);
+        args.IsUnmatched.Should().BeTrue();
+        args.Event.Should().NotBeNull();
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.DeadLettered, Classification = ErrorHandling.DeadLetter });
+        log.Should().Equal("in:before", "in:after", "in:DeadLettered");
+    }
+
+    [Test]
+    public async Task Unmatched_WithoutOptedInBehaviors_IsNotDecodedOrInvoked()
+    {
+        var log = new List<string>();
+        var subscriber = new FilteredTestSubscriber(() => { });
+        subscriber.Behaviors.Add(new LoggingBehavior("out", log));
+        var args = new EventSubscriberArgs();
+
+        var result = await subscriber.InvokeReceiveAsync(CreateCloudEvent(new EventData { Id = "id", Title = "test.other.v1" }), args);
+
+        result.Error.Should().BeOfType<EventSubscriberDeadLetterException>();
+        args.IsUnmatched.Should().BeFalse();
+        args.Event.Should().BeNull();
+        log.Should().BeEmpty();
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ReplyBehavior_UnmatchedCommand_RepliesNotSubscribedWhereIncluded(bool includeUnmatched)
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new FilteredTestSubscriber(() => { }) { UnmatchedCloudEventHandling = ErrorHandling.CompleteAsSilent };
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher) { IncludeUnmatched = includeUnmatched });
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(CreateCloudEvent(request), args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, Classification = ErrorHandling.CompleteAsSilent });
+
+        if (!includeUnmatched)
+        {
+            publisher.Replies.Should().BeEmpty();
+            return;
+        }
+
+        var reply = publisher.Replies.Should().ContainSingle().Subject;
+        reply.ReplyOutcome.Should().Be(EventReplyOutcome.Failed);
+        reply.ReplyErrorCode.Should().Be(ReplyToSubscriberBehavior.NotSubscribedErrorCode);
+        reply.ToObjectFromJson<CoreEx.Http.Abstractions.ProblemDetails>()!.ErrorCode.Should().Be(ReplyToSubscriberBehavior.NotSubscribedErrorCode);
+    }
+
+    private static CloudEvent CreateCloudEvent(EventData @event)
+    {
+        @event.Source ??= new Uri("urn:test");
+        return new EventFormatter().ConvertToCloudEvent(@event);
+    }
+
+    [Test]
     public void MessageUniqueKey_IsSetOnce()
     {
         var args = new EventSubscriberArgs { MessageUniqueKey = "first" };
@@ -702,9 +781,23 @@ public class SubscriberBehaviorTests
         protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken) => onReceive(@event, args, cancellationToken);
     }
 
+    [Subscribe("test.matched.v1")]
+    private sealed class FilteredTestSubscriber(Action onReceive) : EventSubscriberBase(new EventFormatter(), NullLogger<EventSubscriberBase>.Instance)
+    {
+        public Task<Result> InvokeReceiveAsync(CloudEvent cloudEvent, EventSubscriberArgs args) => ReceiveAsync(cloudEvent, args);
+
+        protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken)
+        {
+            onReceive();
+            return Result.SuccessTask;
+        }
+    }
+
     private sealed class LoggingBehavior(string name, List<string> log, Func<SubscriberBehaviorDelegate, CancellationToken, Task<Result>>? invoke = null, List<int>? attempts = null, Action<EventSubscriberArgs>? observe = null) : ISubscriberBehavior
     {
         public bool ThrowOnDisposition { get; init; }
+
+        public bool IncludeUnmatched { get; init; }
 
         public async Task<Result> InvokeAsync(EventSubscriberArgs args, SubscriberBehaviorDelegate next, CancellationToken cancellationToken)
         {

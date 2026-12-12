@@ -17,6 +17,17 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
     private readonly IEventReplyPublisher _replyPublisher = replyPublisher.ThrowIfNull();
 
     /// <summary>
+    /// Gets the reply <see cref="EventReplyExtensions.ErrorCodeAttributeName"/> used where no subscriber matched the command (see <see cref="EventSubscriberArgs.IsUnmatched"/>).
+    /// </summary>
+    public const string NotSubscribedErrorCode = "NotSubscribed";
+
+    /// <inheritdoc/>
+    /// <remarks>Defaults to <see langword="true"/> so that a command that no subscriber matched receives a <see cref="EventReplyOutcome.Failed"/> reply with the <see cref="NotSubscribedErrorCode"/>; this suits a
+    /// receiver dedicated to the domain's own commands, where an unmatched command is a defect (for example, an unsupported version). Set to <see langword="false"/> where the receiver also consumes commands addressed to
+    /// other domains (for example, a shared topic), as those are expected to be unmatched.</remarks>
+    public bool IncludeUnmatched { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the maximum time allowed to publish a reply; defaults to thirty seconds.
     /// </summary>
     /// <remarks>Bounds how long a reply can occupy the receiver's processing slot. The default allows for cold-start costs (connection, sender link and credential acquisition) on the first reply to a destination.
@@ -59,11 +70,11 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
     /// <returns>The <see cref="ProblemDetails"/>.</returns>
     /// <remarks>Mirrors the CoreEx HTTP problem details without the HTTP-specific members: the <see cref="ProblemDetails.Title"/>, <see cref="ProblemDetails.Detail"/>, <see cref="ProblemDetails.Status"/>, <see cref="ProblemDetails.ErrorType"/>,
     /// <see cref="ProblemDetails.ErrorCode"/> and <see cref="IExtendedException.Extensions"/>; plus, for a <see cref="ValidationException"/>, the error messages grouped by property within the <see cref="ProblemDetails.ErrorsKey"/> extension.
-    /// <para>Any other exception results in the generic <see cref="UnexpectedInternalException"/> message only, so internal diagnostics are never exposed.</para></remarks>
+    /// <para>Any other exception, or an <see cref="IExtendedException"/> that is not <see cref="IExtendedException.IsError"/> (an unexpected failure), results in the generic <see cref="UnexpectedInternalException"/> message only, so internal diagnostics are never exposed.</para></remarks>
     public static ProblemDetails DefaultFailureDetailsFormatter(Exception? error)
     {
         var extended = GetExtendedException(error);
-        if (extended is null)
+        if (extended is null || !extended.IsError)
             return new ProblemDetails { Title = new UnexpectedInternalException().Message, Status = (int)System.Net.HttpStatusCode.InternalServerError };
 
         var details = new ProblemDetails
@@ -112,7 +123,7 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
         if (outcome is null)
             return;
 
-        var errorCode = outcome == EventReplyOutcome.Failed ? GetErrorCode(disposition.Error) ?? "CommandFailed" : null;
+        var errorCode = outcome != EventReplyOutcome.Failed ? null : args.IsUnmatched ? NotSubscribedErrorCode : GetErrorCode(disposition.Error) ?? "CommandFailed";
 
         var reply = new EventData
         {
@@ -132,7 +143,7 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
         if (errorCode is not null)
             reply.SetReplyErrorCode(errorCode);
 
-        if (outcome == EventReplyOutcome.Failed && FailureDetailsFormatter(disposition.Error) is { } details)
+        if (outcome == EventReplyOutcome.Failed && (args.IsUnmatched ? new ProblemDetails { Title = "No subscriber matched the command.", ErrorCode = NotSubscribedErrorCode } : FailureDetailsFormatter(disposition.Error)) is { } details)
             reply.Data = BinaryData.FromBytes(JsonSerializer.SerializeToUtf8Bytes(details, JsonDefaults.SerializerOptions), MediaTypeNames.Application.ProblemJson);
         else if (outcome == EventReplyOutcome.Succeeded && args.ReplyResult is { } result)
         {
