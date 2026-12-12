@@ -52,6 +52,9 @@ public class ProblemDetails
         if (Extensions is null || !Extensions.TryGetValue(extensionsKey ?? ErrorsKey, out var errorsObj))
             return null;
 
+        if (errorsObj is IDictionary<string, string[]> typedErrorsDictionary)
+            return typedErrorsDictionary.ToDictionary(kvp => kvp.Key, kvp => GetValidationErrorMessages(kvp.Value));
+
         if (errorsObj is IDictionary<string, object?> errorsDictionary)
             return errorsDictionary.ToDictionary(kvp => kvp.Key, kvp => GetValidationErrorMessages(kvp.Value));
 

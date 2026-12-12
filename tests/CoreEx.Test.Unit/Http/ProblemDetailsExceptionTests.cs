@@ -91,7 +91,7 @@ public class ProblemDetailsExceptionTests
         {
             Extensions = new Dictionary<string, object?>
             {
-                [ProblemDetails.ErrorsKey] = expected.ToDictionary(kvp => kvp.Key, kvp => (object?)kvp.Value)
+                [ProblemDetails.ErrorsKey] = expected
             }
         };
 

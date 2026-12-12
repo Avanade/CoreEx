@@ -231,6 +231,126 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public async Task ReplyBehavior_PreservesResultSetByPrecedingBehavior()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        var args = new EventSubscriberArgs();
+        subscriber.Behaviors
+            .Add(new LoggingBehavior("result", [], async (next, ct) =>
+            {
+                args.SetReplyResultData(new { value = 42 });
+                return await next(ct);
+            }))
+            .Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        JsonDocument.Parse(publisher.Replies.Should().ContainSingle().Which.Data!.ToString()).RootElement.GetProperty("value").GetInt32().Should().Be(42);
+    }
+
+    [Test]
+    public async Task ReplyBehavior_DoesNotReuseReplyStateFromPreviousAttempt()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        var args = new EventSubscriberArgs();
+        subscriber.Behaviors
+            .Add(new LoggingBehavior("state", [], async (next, ct) =>
+            {
+                if (args.AttemptCount == 0)
+                {
+                    args.SetReplyResultData(new { value = 42 });
+                    args.SuppressReply();
+                    return await SubscriberBehaviorResult.Retry("Retry once.").AsTask();
+                }
+
+                return await next(ct);
+            }))
+            .Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+
+        (await subscriber.InvokeReceiveAsync(request, args)).Error.Should().BeOfType<EventSubscriberRetryException>();
+        (await subscriber.InvokeReceiveAsync(request, args)).IsSuccess.Should().BeTrue();
+        args.ReplyResult.Should().BeNull();
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        var reply = publisher.Replies.Should().ContainSingle().Which;
+        reply.ReplyOutcome.Should().Be(EventReplyOutcome.Succeeded);
+        reply.Data.Should().BeNull();
+    }
+
+    [Test]
+    public async Task ReplyBehavior_DoesNotReplyToSuccessfulSkip()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors
+            .Add(new ReplyToSubscriberBehavior(publisher))
+            .Add(new LoggingBehavior("skip", [], (_, _) => SubscriberBehaviorResult.Skip("Already processed.").AsTask()));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        (await subscriber.InvokeReceiveAsync(request, args)).Error.Should().BeOfType<EventSubscriberHandledException>();
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition
+        {
+            Settlement = SubscriberSettlement.Completed,
+            Classification = args.ResultingErrorHandling,
+            Error = args.ResultingException
+        });
+
+        publisher.Replies.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task ReplyBehavior_RecordsSendMetricsWithReplyOutcomeAndFailureType()
+    {
+        var measurements = new List<(string Name, long Value, Dictionary<string, object?> Tags)>();
+        using var listener = new System.Diagnostics.Metrics.MeterListener();
+        listener.InstrumentPublished = (instrument, l) =>
+        {
+            if (instrument.Meter.Name == EventSubscriberMetrics.Meter.Name)
+                l.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, _) =>
+        {
+            var recordedTags = new Dictionary<string, object?>();
+            foreach (var tag in tags)
+                recordedTags[tag.Key] = tag.Value;
+
+            measurements.Add((instrument.Name, measurement, recordedTags));
+        });
+        listener.Start();
+
+        async Task NotifyAsync(IEventReplyPublisher publisher, SubscriberDisposition disposition)
+        {
+            var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+            subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+            var request = EventData.CreateCommand("products", "product", "reserve");
+            request.ReplyTo = "orders";
+            var args = new EventSubscriberArgs();
+            await subscriber.InvokeReceiveAsync(request, args);
+            await subscriber.NotifyDispositionAsync(args, disposition);
+        }
+
+        await NotifyAsync(new RecordingReplyPublisher(), new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+        await NotifyAsync(new RecordingReplyPublisher(), new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, Classification = ErrorHandling.CompleteAsError, Error = new InvalidOperationException("Command failed.") });
+        await NotifyAsync(new FailingReplyPublisher(new InvalidOperationException("Reply send failed.")), new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+        await NotifyAsync(new FailingReplyPublisher(new TimeoutException()), new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        measurements.Select(x => x.Name).Should().Equal("messages.reply.sent", "messages.reply.sent", "messages.reply.failed", "messages.reply.failed");
+        measurements.Where(x => x.Name == "messages.reply.sent").Select(x => x.Tags["outcome"]).Should().Equal("succeeded", "failed");
+        measurements[2].Tags["outcome"].Should().Be("succeeded");
+        measurements[2].Tags["error.type"].Should().Be(typeof(InvalidOperationException).FullName);
+        measurements[3].Tags["error.type"].Should().Be("timeout");
+    }
+
+    [Test]
     public async Task ReplyBehavior_PublishesOpaqueBinaryResultWithoutChangingBytesOrMediaType()
     {
         var data = BinaryData.FromBytes([0, 1, 0xFE, 0xFF], "application/octet-stream");
@@ -626,5 +746,10 @@ public class SubscriberBehaviorTests
             Replies.Add(reply);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class FailingReplyPublisher(Exception error) : IEventReplyPublisher
+    {
+        public Task PublishAsync(EventData reply, CancellationToken cancellationToken = default) => Task.FromException(error);
     }
 }

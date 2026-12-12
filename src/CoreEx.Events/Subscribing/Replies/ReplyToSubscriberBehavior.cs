@@ -98,20 +98,14 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
     }
 
     /// <inheritdoc/>
-    public async Task<Result> InvokeAsync(EventSubscriberArgs args, SubscriberBehaviorDelegate next, CancellationToken cancellationToken)
-    {
-        if (!args.IsReplyRequested)
-            return await next(cancellationToken).ConfigureAwait(false);
-
-        args.ResetReplyState();
-        return await next(cancellationToken).ConfigureAwait(false);
-    }
+    /// <remarks>The reply is determined from the applied settlement within <see cref="OnDispositionAsync"/>; the receive itself is passed through unchanged.</remarks>
+    public Task<Result> InvokeAsync(EventSubscriberArgs args, SubscriberBehaviorDelegate next, CancellationToken cancellationToken) => next(cancellationToken);
 
     /// <inheritdoc/>
     public async Task OnDispositionAsync(EventSubscriberArgs args, SubscriberDisposition disposition, CancellationToken cancellationToken)
     {
         var request = args.Event;
-        if (!args.IsReplyRequested || request is null || args.IsReplySuppressed)
+        if (!args.IsReplyRequested || request is null || args.IsReplySuppressed || args.ResultingException is EventSubscriberSkipException)
             return;
 
         var outcome = GetOutcome(disposition);
@@ -151,18 +145,32 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
         }
 
         using var timeoutSource = new CancellationTokenSource(ReplyTimeout);
-        await EventReplyInvoker.Default.InvokeAsync(this, async (tracer, ct) =>
+        try
         {
-            if (tracer.Activity is not null)
+            await EventReplyInvoker.Default.InvokeAsync(this, async (tracer, ct) =>
             {
-                tracer.Activity.SetTag(ReplyOutcomeTagName, outcome.Value.ToString());
-                tracer.Activity.SetTag(ReplyErrorCodeTagName, errorCode);
-                tracer.Activity.SetTag(ReplyToTagName, request.ReplyTo);
-                tracer.Activity.SetTag(ReplyCausationIdTagName, request.Id);
-            }
+                if (tracer.Activity is not null)
+                {
+                    tracer.Activity.SetTag(ReplyOutcomeTagName, outcome.Value.ToString());
+                    tracer.Activity.SetTag(ReplyErrorCodeTagName, errorCode);
+                    tracer.Activity.SetTag(ReplyToTagName, request.ReplyTo);
+                    tracer.Activity.SetTag(ReplyCausationIdTagName, request.Id);
+                }
 
-            await _replyPublisher.PublishAsync(reply, ct).ConfigureAwait(false);
-        }, timeoutSource.Token, nameof(OnDispositionAsync)).ConfigureAwait(false);
+                await _replyPublisher.PublishAsync(reply, ct).ConfigureAwait(false);
+            }, timeoutSource.Token, nameof(OnDispositionAsync)).ConfigureAwait(false);
+
+            EventSubscriberMetrics.RecordReplySent(outcome.Value);
+        }
+        catch (Exception ex)
+        {
+            var errorType = ex is TimeoutException || ex is OperationCanceledException && timeoutSource.IsCancellationRequested
+                ? "timeout"
+                : ex.GetType().FullName ?? ex.GetType().Name;
+
+            EventSubscriberMetrics.RecordReplyFailed(outcome.Value, errorType);
+            throw;
+        }
     }
 
     /// <summary>

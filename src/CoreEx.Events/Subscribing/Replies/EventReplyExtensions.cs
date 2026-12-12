@@ -154,14 +154,10 @@ public static class EventReplyExtensions
     }
 
     /// <summary>
-    /// Clears reply state before processing a new attempt.
+    /// Gets the existing reply state for the current attempt, if any.
     /// </summary>
-    internal static void ResetReplyState(this EventSubscriberArgs args) => args.ThrowIfNull().Properties.Remove(ReplyStatePropertyName);
-
-    /// <summary>
-    /// Gets the existing reply state, if any.
-    /// </summary>
-    private static ReplyState? TryGetReplyState(EventSubscriberArgs args) => args.ThrowIfNull().Properties.TryGetValue(ReplyStatePropertyName, out var value) ? value as ReplyState : null;
+    private static ReplyState? TryGetReplyState(EventSubscriberArgs args)
+        => args.ThrowIfNull().Properties.TryGetValue(ReplyStatePropertyName, out var value) && value is ReplyState state && state.AttemptCount == args.AttemptCount ? state : null;
 
     /// <summary>
     /// Gets the existing reply state or creates and stores a new one.
@@ -171,7 +167,7 @@ public static class EventReplyExtensions
         if (TryGetReplyState(args) is { } state)
             return state;
 
-        state = new ReplyState();
+        state = new ReplyState(args.AttemptCount);
         args.Properties[ReplyStatePropertyName] = state;
         return state;
     }
@@ -179,8 +175,13 @@ public static class EventReplyExtensions
     /// <summary>
     /// Represents the per-delivery reply state.
     /// </summary>
-    private sealed class ReplyState
+    private sealed class ReplyState(int attemptCount)
     {
+        /// <summary>
+        /// Gets the attempt that owns this reply state.
+        /// </summary>
+        public int AttemptCount { get; } = attemptCount;
+
         /// <summary>
         /// Gets or sets the captured reply result.
         /// </summary>

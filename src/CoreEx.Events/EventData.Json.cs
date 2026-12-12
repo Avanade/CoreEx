@@ -3,6 +3,7 @@ namespace CoreEx.Events;
 public partial class EventData : IJsonOnDeserialized
 {
     private JsonElement? _jsonData;
+    private bool _hasJsonData;
     private byte[]? _jsonDataBase64;
     private string? _jsonDataContentType;
     private Dictionary<string, object?>? _jsonAttributes;
@@ -15,7 +16,11 @@ public partial class EventData : IJsonOnDeserialized
     private JsonElement? JsonData
     {
         get => TryGetJsonData(out var element) ? element : null;
-        set => _jsonData = value;
+        set
+        {
+            _jsonData = value;
+            _hasJsonData = true;
+        }
     }
 
     /// <summary>
@@ -63,8 +68,8 @@ public partial class EventData : IJsonOnDeserialized
     /// <remarks>Attribute values are restored as their CloudEvents-compatible primitive (<see cref="string"/>, <see cref="bool"/>, <see cref="int"/> or <see cref="long"/>); any other JSON value remains a <see cref="JsonElement"/>.</remarks>
     void IJsonOnDeserialized.OnDeserialized()
     {
-        if (_jsonData is { } data)
-            Data = BinaryData.FromString(data.GetRawText()).WithMediaType(_jsonDataContentType);
+        if (_hasJsonData)
+            Data = BinaryData.FromString(_jsonData?.GetRawText() ?? "null").WithMediaType(_jsonDataContentType);
         else if (_jsonDataBase64 is not null)
             Data = BinaryData.FromBytes(_jsonDataBase64, _jsonDataContentType);
 
@@ -77,6 +82,7 @@ public partial class EventData : IJsonOnDeserialized
         }
 
         _jsonData = null;
+        _hasJsonData = false;
         _jsonDataBase64 = null;
         _jsonDataContentType = null;
         _jsonAttributes = null;

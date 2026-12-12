@@ -42,6 +42,31 @@ public class EventReplyPublisherTests
     }
 
     [Test]
+    public async Task InvalidReplyCorrelationIsPreservedOnEnvelopeAndClearedFromChildContext()
+    {
+        var published = new List<DestinationEvent>();
+        CoreEx.ExecutionContext? replyContext = null;
+        var services = new ServiceCollection().AddExecutionContext();
+        services.AddKeyedScoped<IEventPublisher>("reply", (sp, _) =>
+        {
+            replyContext = sp.GetRequiredService<CoreEx.ExecutionContext>();
+            return new CapturingPublisher(published);
+        });
+        services.AddEventReplyPublisher("reply");
+        await using var provider = services.BuildServiceProvider();
+
+        using var parent = new CoreEx.ExecutionContext { ServiceProvider = provider, CorrelationId = "parent-workflow" };
+        CoreEx.ExecutionContext.SetCurrent(parent);
+        var reply = new EventData { DomainName = "orders", MessageType = MessageType.ReplyTo, PartitionKey = "order-1", CorrelationId = "invalid correlation" };
+
+        await provider.GetRequiredService<IEventReplyPublisher>().PublishAsync(reply);
+
+        replyContext!.CorrelationId.Should().BeNull();
+        published.Should().ContainSingle().Which.Event.TryGetExtensionAttribute("correlationid", out string? correlationId).Should().BeTrue();
+        correlationId.Should().Be("invalid correlation");
+    }
+
+    [Test]
     public void FirstRegistrationWins()
     {
         var services = new ServiceCollection().AddExecutionContext().AddEventReplyPublisher("first").AddEventReplyPublisher("second");

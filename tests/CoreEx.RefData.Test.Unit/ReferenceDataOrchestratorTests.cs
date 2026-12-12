@@ -156,6 +156,32 @@ public partial class ReferenceDataOrchestratorTests
     }
 
     [Test]
+    public async Task CacheMiss_LoadsWithinNewExecutionContextScope()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddExecutionContext();
+        services.AddScoped<DummyProvider>();
+        services.AddReferenceDataOrchestrator<DummyProvider>(healthCheck: false);
+        using var serviceProvider = services.BuildServiceProvider();
+
+        var context = ExecutionContext.Current;
+        var originalServiceProvider = context.ServiceProvider;
+        context.ServiceProvider = serviceProvider;
+        try
+        {
+            var collection = await serviceProvider.GetRequiredService<ReferenceDataOrchestrator>().GetByTypeAsync(typeof(DummyRefData));
+
+            collection.Should().NotBeNull();
+            collection!.Count.Should().Be(4);
+        }
+        finally
+        {
+            context.ServiceProvider = originalServiceProvider;
+        }
+    }
+
+    [Test]
     public void NonGenericCollection_GetById_ReturnsItem_DoesNotStackOverflow()
     {
         // Regression guard: IReferenceDataCollection<TId, TRef>'s explicit IReferenceDataCollection.GetById(object?)

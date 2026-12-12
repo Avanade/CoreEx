@@ -18,6 +18,16 @@ public class EventSubscriberMetrics
     public static Counter<long> MessagesReceived { get; } = Meter.CreateCounter<long>("messages.received", unit: "{message}", description: "Number of messages received for processing.");
 
     /// <summary>
+    /// Gets the counter that tracks successfully published command replies.
+    /// </summary>
+    public static Counter<long> RepliesSent { get; } = Meter.CreateCounter<long>("messages.reply.sent", unit: "{reply}", description: "Number of command replies published successfully.");
+
+    /// <summary>
+    /// Gets the counter that tracks failed command reply publications.
+    /// </summary>
+    public static Counter<long> RepliesFailed { get; } = Meter.CreateCounter<long>("messages.reply.failed", unit: "{reply}", description: "Number of command reply publications that failed.");
+
+    /// <summary>
     /// Wraps a message receive operation with metrics recording.
     /// </summary>
     /// <param name="args">The <see cref="EventSubscriberArgs"/>.</param>
@@ -82,4 +92,16 @@ public class EventSubscriberMetrics
             Activity.Current?.AddTag("messaging.outcome", outcome);
         }
     }
+
+    /// <summary>
+    /// Records a successfully published command reply.
+    /// </summary>
+    internal static void RecordReplySent(EventReplyOutcome outcome)
+        => RepliesSent.Add(1, new KeyValuePair<string, object?>("outcome", outcome.ToString().ToLowerInvariant()));
+
+    /// <summary>
+    /// Records a failed command reply publication.
+    /// </summary>
+    internal static void RecordReplyFailed(EventReplyOutcome outcome, string errorType)
+        => RepliesFailed.Add(1, new KeyValuePair<string, object?>("outcome", outcome.ToString().ToLowerInvariant()), new KeyValuePair<string, object?>("error.type", errorType));
 }

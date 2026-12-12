@@ -461,7 +461,7 @@ public static partial class UnitTestExExtensions
             ? publisher.DestinationProvider.CreateNew(CoreEx.Events.MessageType.ReplyTo, command.ReplyTo)
             : CoreEx.Abstractions.Internal.GetValueFromConfigurationWhereApplicable(replyDestination, configuration);
 
-        var sessionId = publisher.GetSessionId(destination, command.ReplyPartitionKey ?? command.PartitionKey);
+        var sessionId = publisher.GetSessionId(destination, command.ReplyPartitionKey ?? command.PartitionKey ?? command.Key);
         var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(UnitTestExExtensions).FullName!);
         if (logger?.IsEnabled(LogLevel.Debug) ?? false)
             LogCloudEvent(logger, "Sending command", publisher.DestinationProvider.CreateFrom(command), publisher.Formatter.ConvertToCloudEvent(command));

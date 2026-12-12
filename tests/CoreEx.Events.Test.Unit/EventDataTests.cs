@@ -328,6 +328,15 @@ public class EventDataTests
         restored.ToObjectFromJson<string>().Should().Be("aGVsbG8=");
     }
 
+    [Test]
+    public void Json_ExplicitNullData_IsPreservedAsJsonPayload()
+    {
+        var restored = JsonSerializer.Deserialize<EventData>("{\"data\":null}", JsonDefaults.SerializerOptions)!;
+
+        restored.Data!.ToString().Should().Be("null");
+        JsonDocument.Parse(JsonSerializer.Serialize(restored, JsonDefaults.SerializerOptions)).RootElement.GetProperty("data").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
     [TestCase(true, "application/json")]
     [TestCase(false, "text/plain")]
     [TestCase(false, "application/json")]
