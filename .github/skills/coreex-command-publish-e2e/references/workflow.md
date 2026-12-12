@@ -55,7 +55,7 @@ If native output is requested or proposed, validate that selection against the r
 
 ### Step 1 — Adapter (`coreex-adapter`)
 
-Invoke [`coreex-adapter`](../coreex-adapter/SKILL.md) for:
+Invoke [`coreex-adapter`](../../coreex-adapter/SKILL.md) for:
 
 - **Interface** `IXxxAdapter` in `Application/Adapters/{Target}/` with a domain-idiomatic method, e.g. `CreateConfirmReservationCommand(string reservationId)` (synchronous, returns `void`/`Result` — it only *adds* to the publisher) and, if needed, an async `CancelReservationAsync(...)`.
 - **Implementation** in `Infrastructure/Adapters/{Target}/`. Build the command with `EventData.CreateCommand("{target}", "{entity}", "{action}").WithKey(id)` (or `CreateCommandWith` / `CreateCommand<T>` for a payload) and add it to the injected `IEventPublisher`.
@@ -95,7 +95,7 @@ public static CreateQueueOptions[]? GetQueues() =>
 
 ### Step 4 — API test (`coreex-test-api`)
 
-Invoke [`coreex-test-api`](../coreex-test-api/SKILL.md). For the triggering operation assert:
+Invoke [`coreex-test-api`](../../coreex-test-api/SKILL.md). For the triggering operation assert:
 
 ```csharp
 .ExpectSqlServerOutboxEvents(e => e.AssertMetadata("{destination}-{target}", "{parent}.{target}.{entity}.{action}", id));   // ExpectPostgresOutboxEvents / ExpectCosmosDbOutboxEvents provider-specifically.
@@ -108,7 +108,7 @@ Invoke [`coreex-test-api`](../coreex-test-api/SKILL.md). For the triggering oper
 
 ### Step 5 — Relay test (`coreex-test-relay`)
 
-Invoke [`coreex-test-relay`](../coreex-test-relay/SKILL.md). The relay host test publishes via the outbox, lets the live relay poll, then reads the queue:
+Invoke [`coreex-test-relay`](../../coreex-test-relay/SKILL.md). The relay host test publishes via the outbox, lets the live relay poll, then reads the queue:
 
 ```csharp
 var msgs = await Test.GetAndClearAzureServiceBusAsync(ServiceBusSessionReceiverOptions.CreateForQueue("{destination}-{target}"));
@@ -120,7 +120,7 @@ Assert subject and body. If the queue is missing from `ServiceBus.GetQueues()`, 
 
 ## Phase 4 — Aspire (`coreex-aspire`)
 
-When an `aspire/` folder exists, invoke [`coreex-aspire`](../coreex-aspire/SKILL.md):
+When an `aspire/` folder exists, invoke [`coreex-aspire`](../../coreex-aspire/SKILL.md):
 
 1. Add the queue to the Aspire topology class (`Contoso.Test.Aspire/ServiceBus.cs` equivalent), session-enabled, same name.
 2. Target **in the AppHost**: nothing else to wire for the broker; the E2E asserts the **effect in the target domain** (e.g. `GET` on the target API until the entity shows the confirmed state — bounded loop, not a fixed delay). There is no broker-peek helper on the Aspire tester; delivery is proven by the Relay test.

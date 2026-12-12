@@ -57,7 +57,7 @@ Invoke each applicable L1 skill in the order below. Pass the context resolved in
 
 ### Step 1 — `coreex-refdata` _(only if Phase 2 Q7 identified a brand-new reference-data type)_
 
-Invoke [`coreex-refdata`](../coreex-refdata/SKILL.md).
+Invoke [`coreex-refdata`](../../coreex-refdata/SKILL.md).
 
 Pass: reference-data type name, seed rows if known. This step must complete before Step 2, since the aggregate (and later the contract) may reference this type and it must already compile.
 
@@ -65,7 +65,7 @@ Pass: reference-data type name, seed rows if known. This step must complete befo
 
 ### Step 2 — `coreex-aggregate` _(only when `*.Domain` project exists)_
 
-Invoke [`coreex-aggregate`](../coreex-aggregate/SKILL.md).
+Invoke [`coreex-aggregate`](../../coreex-aggregate/SKILL.md).
 
 Pass: entity name, key properties, identifier type (resolved in Phase 2, Q4), mutation methods derived from the operations list (e.g. `Create` → a factory/constructor mutation, `Update` → an `Update(...)` method, `Delete` → a `Remove()` or soft-delete mutation).
 
@@ -77,7 +77,7 @@ The aggregate produces the domain object. Step 3 (`coreex-contract`) still runs 
 
 ### Step 3 — `coreex-contract`
 
-Invoke [`coreex-contract`](../coreex-contract/SKILL.md).
+Invoke [`coreex-contract`](../../coreex-contract/SKILL.md).
 
 Pass: entity name, properties list (name, type, required/optional), identifier type (confirm `string?` vs `int?` etc. if not obvious from the entity name or domain conventions).
 
@@ -85,7 +85,7 @@ Pass: entity name, properties list (name, type, required/optional), identifier t
 
 ### Step 4 — `coreex-db-migration` _(skip when `data-provider = None`)_
 
-Invoke [`coreex-db-migration`](../coreex-db-migration/SKILL.md).
+Invoke [`coreex-db-migration`](../../coreex-db-migration/SKILL.md).
 
 Pass: for relational providers, the table name (provider-appropriate casing) plus columns derived from the properties list with their SQL types; for Cosmos, the container/provisioning shape and persistence-model expectations derived from the same properties.
 
@@ -93,7 +93,7 @@ Pass: for relational providers, the table name (provider-appropriate casing) plu
 
 ### Step 5 — `coreex-repository` _(skip when `data-provider = None`)_
 
-Invoke [`coreex-repository`](../coreex-repository/SKILL.md).
+Invoke [`coreex-repository`](../../coreex-repository/SKILL.md).
 
 Pass: entity name, operations list (determines which CRUD delegates — GetAsync, QueryAsync, CreateAsync, UpdateAsync, DeleteAsync — to scaffold).
 
@@ -101,7 +101,7 @@ Pass: entity name, operations list (determines which CRUD delegates — GetAsync
 
 ### Step 6 — `coreex-validator`
 
-Invoke [`coreex-validator`](../coreex-validator/SKILL.md).
+Invoke [`coreex-validator`](../../coreex-validator/SKILL.md).
 
 Pass: contract type name, properties and their validation requirements (mandatory, max-length, ref-data, numeric range, etc.).
 
@@ -111,7 +111,7 @@ The L1 skill generates the validator **and** its unit test class (`*.Test.Unit/V
 
 ### Step 7 — `coreex-policy` _(only if a guard was confirmed in Phase 2)_
 
-Invoke [`coreex-policy`](../coreex-policy/SKILL.md).
+Invoke [`coreex-policy`](../../coreex-policy/SKILL.md).
 
 Pass: entity being guarded, guard type (EnsureExists / business rule / state check), adapter or repository dependency the policy will call.
 
@@ -121,7 +121,7 @@ The L1 skill generates the policy **and** its unit test class (`*.Test.Unit/Poli
 
 ### Step 8 — `coreex-app-service`
 
-Invoke [`coreex-app-service`](../coreex-app-service/SKILL.md).
+Invoke [`coreex-app-service`](../../coreex-app-service/SKILL.md).
 
 Pass: entity name, operations list, whether a policy was scaffolded in Step 7 (so the service wires the policy call), `rop-enabled` and `outbox-enabled` values from Feature Configuration.
 
@@ -129,7 +129,7 @@ Pass: entity name, operations list, whether a policy was scaffolded in Step 7 (s
 
 ### Step 9 — `coreex-api`
 
-Invoke [`coreex-api`](../coreex-api/SKILL.md).
+Invoke [`coreex-api`](../../coreex-api/SKILL.md).
 
 Pass: entity name, operations list, service interface name, idempotency key requirement for any `POST` operations.
 
@@ -137,7 +137,7 @@ Pass: entity name, operations list, service interface name, idempotency key requ
 
 ### Step 10 — `coreex-test-api`
 
-Invoke [`coreex-test-api`](../coreex-test-api/SKILL.md).
+Invoke [`coreex-test-api`](../../coreex-test-api/SKILL.md).
 
 Pass: entity name, operations list, seed data requirements. The seed data conversation can happen here if it was not pre-discussed — the L1 skill guides the developer through `read-data.seed.yaml` and `mutate-data.seed.yaml`.
 

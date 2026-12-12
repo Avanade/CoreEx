@@ -145,10 +145,10 @@ Tracked relational commands use `DatabaseOperationSubscriberBehavior` to wrap th
 | [`IEventFormatter`](./IEventFormatter.cs) | Formats/parses `EventData`, converts to/from `CloudEvent`, adds distributed-tracing headers. |
 | **[`EventFormatter`](./EventFormatter.cs)** | Default `IEventFormatter` implementation; handles CloudEvents attribute mapping, trace propagation, and (via `DataExcludePaths`) app-wide `JsonFilter`-based redaction of the event `Data` payload. |
 | **[`MessageType`](./MessageType.cs)** | Enum: `Event`, `Command`, `ReplyTo` — used in destination-name generation. |
-| **[`ReplyToSubscriberBehavior`](./Subscribing/ReplyToSubscriberBehavior.cs)** | Sends best-effort terminal command replies after transport settlement. |
-| **[`IEventReplyPublisher`](./Publishing/IEventReplyPublisher.cs)** | Transport abstraction used to publish replies independently of a handler's scoped publisher. |
-| **[`EventReplyPublisher`](./Publishing/EventReplyPublisher.cs)** | Default `IEventReplyPublisher`; publishes through a keyed `IEventPublisher` within a fresh inherited execution-context scope. |
-| **[`EventReplyInvoker`](./Subscribing/EventReplyInvoker.cs)** | Tracing boundary for each reply publication. |
+| **[`ReplyToSubscriberBehavior`](./Subscribing/Replies/ReplyToSubscriberBehavior.cs)** | Sends best-effort terminal command replies after transport settlement. |
+| **[`IEventReplyPublisher`](./Subscribing/Replies/IEventReplyPublisher.cs)** | Transport abstraction used to publish replies independently of a handler's scoped publisher. |
+| **[`EventReplyPublisher`](./Subscribing/Replies/EventReplyPublisher.cs)** | Default `IEventReplyPublisher`; publishes through a keyed `IEventPublisher` within a fresh inherited execution-context scope. |
+| **[`EventReplyInvoker`](./Subscribing/Replies/EventReplyInvoker.cs)** | Tracing boundary for each reply publication. |
 | **[`CloudEventTracingExtensions`](./CloudEventTracingExtensions.cs)** | `LinkTraceContext(Activity?, IEnumerable<CloudEvent>)` - links an activity to each event's originating W3C trace context; used by an outbox relay's publish span, not by ordinary publishing. |
 
 ## Namespaces

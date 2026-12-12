@@ -81,7 +81,7 @@ The HTTP integration is registered with `AddIdempotencyProvider()` and an explic
 
 > **Read vs write split**: Products separates read and write operations into distinct controllers (`ProductController` / `ProductReadController`, `MovementController` / `MovementReadController`). This keeps each controller focused and mirrors the CQRS-style split at the service level. There is no framework requirement to do this — it is a developer organizational choice.
 
-> **See also**: [`WebApi`](../../src/CoreEx.AspNetCore/WebApis/WebApi.cs) · [`[IdempotencyKey]`](../../src/CoreEx.AspNetCore/Http/IdempotencyKeyAttribute.cs) · [Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis)
+> **See also**: [`WebApi`](../../src/CoreEx.AspNetCore/Mvc/WebApi.cs) · [`[IdempotencyKey]`](../../src/CoreEx.AspNetCore/Mvc/IdempotencyKeyAttribute.cs) · [Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis)
 
 ### Tracked asynchronous commands (operations)
 
@@ -195,7 +195,7 @@ app.MapControllers();
 app.MapHealthChecks();
 ```
 
-> **See also**: [`AddMvcWebApi`](../../src/CoreEx.AspNetCore/WebApis/WebApiServiceCollectionExtensions.cs) · [`AddDynamicServicesUsing`](../../src/CoreEx/DependencyInjection/ServiceCollectionExtensions.cs)
+> **See also**: [`AddMvcWebApi`](../../src/CoreEx.AspNetCore/CoreExAspNetCoreExtensions.DependencyInjection.cs) · [`AddDynamicServicesUsing`](../../src/CoreEx/CoreExExtensions.DependencyInjection.cs)
 
 ---
 
@@ -267,7 +267,7 @@ Instead, every relay (SQL Server/Postgres via `DatabaseOutboxRelayBase`, and Cos
 - **`LinkTraceContext`** — adds one [`ActivityLink`](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/distributed-tracing-instrumentation-walkthroughs#activity-and-activitylink) per distinct originating trace onto the relay's own batch-level span — the correct W3C/OTel mechanism for a many-to-one, causally-related-but-not-nested fan-in operation.
 - **`EmitRelayMarkers`** — in addition, starts and immediately ends a small `outbox.relay.publish` marker `Activity` **per relayed event**, parented directly to that event's own originating `ActivityContext` (via `ActivitySource.StartActivity(name, kind, parentContext)`, not the relay's ambient activity) and tagged with `outbox.destination`/`outbox.event.id`/`outbox.event.type`. Each marker also carries a back-link to the batch-level relay span. This is what makes the relay hop deterministically visible from *within* the originating trace regardless of batch size — the piece that was previously missing from a PUT's own trace view. Markers are emitted on the dedicated `CoreEx.Events.Outbox.Relay` `ActivitySource`, registered via `WithCoreExEventsSources()` - named to sit alongside the batch-span sources `CoreEx.Database.Outbox.Relay` and `CoreEx.Cosmos.Outbox.Relay` as the `*.Outbox.Relay` family.
 
-> **See also**: [`PostgresOutboxRelay`](../../src/CoreEx.Database.Postgres/PostgresOutboxRelay.cs) · [`SqlServerOutboxRelay`](../../src/CoreEx.Database.SqlServer/SqlServerOutboxRelay.cs) · [Transactional Outbox pattern](https://learn.microsoft.com/en-us/azure/architecture/best-practices/transactional-outbox-cosmos) · [`MapHostedServices`](../../src/CoreEx.AspNetCore/WebApis/WebApiServiceCollectionExtensions.cs)
+> **See also**: [`PostgresOutboxRelay`](../../src/CoreEx.Database.Postgres/Outbox/PostgresOutboxRelay.cs) · [`SqlServerOutboxRelay`](../../src/CoreEx.Database.SqlServer/Outbox/SqlServerOutboxRelay.cs) · [Transactional Outbox pattern](https://learn.microsoft.com/en-us/azure/architecture/best-practices/transactional-outbox-cosmos) · [`MapHostedServices`](../../src/CoreEx.AspNetCore/CoreExAspNetCoreExtensions.DependencyInjection.cs)
 
 ---
 

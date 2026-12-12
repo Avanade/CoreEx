@@ -36,7 +36,7 @@ Resolve recorded project decisions first. Ask only unresolved behavioral or desi
 | # | Question | Why needed |
 |---|---|---|
 | 1 | What is the event or command subject? (e.g. `products.product.modified`, `shopping.basket.checkout`) | Drives subscriber subject registration and test assertions |
-| 2 | Which scenario does this subscriber implement? — **Command handler** (inbound command triggers a direct action — for commands prefer [`coreex-command-subscribe-e2e`](../coreex-command-subscribe-e2e/SKILL.md), which also covers the dedicated queue receiver, topology and Aspire), **Event-data-sync** (inbound event replicates data to a local store via `IXxxSyncAdapter`), or **Business-process** (inbound event triggers multi-step orchestration) | Determines which L1 steps run |
+| 2 | Which scenario does this subscriber implement? — **Command handler** (inbound command triggers a direct action — for commands prefer [`coreex-command-subscribe-e2e`](../../coreex-command-subscribe-e2e/SKILL.md), which also covers the dedicated queue receiver, topology and Aspire), **Event-data-sync** (inbound event replicates data to a local store via `IXxxSyncAdapter`), or **Business-process** (inbound event triggers multi-step orchestration) | Determines which L1 steps run |
 | 3 | Does a new DTO contract need to be created for the event/command payload, or does one already exist? | Gates Step 1 (`coreex-contract`) |
 | 4 | (Business-process and command scenarios) Does the handler need to persist state to a new local store shape (relational table or Cosmos container)? | Gates Steps 2 and 3 (migration + repository) |
 | 5 | (If `data-provider` was unrecorded) Does this solution have local persistence (`SqlServer` / `Postgres` / `Cosmos`)? | Required before Steps 2–3 can be evaluated |
@@ -53,7 +53,7 @@ Invoke each applicable L1 skill in the order below. Pass the context resolved in
 
 ### Step 1 — `coreex-contract` _(only if a new DTO type is needed)_
 
-Invoke [`coreex-contract`](../coreex-contract/SKILL.md).
+Invoke [`coreex-contract`](../../coreex-contract/SKILL.md).
 
 Pass: type name for the event/command payload, properties (name, type, required/optional). For event payloads, this is typically a flat DTO mirroring the published event shape.
 
@@ -63,7 +63,7 @@ Skip this step if the event/command DTO type already exists in the Contracts pro
 
 ### Step 2 — `coreex-db-migration` _(business-process scenario only, when `data-provider ≠ None` and a new local persistence shape is needed — relational table or Cosmos container)_
 
-Invoke [`coreex-db-migration`](../coreex-db-migration/SKILL.md).
+Invoke [`coreex-db-migration`](../../coreex-db-migration/SKILL.md).
 
 Pass: relational table name + columns, or the Cosmos container/persistence-model shape derived from the entity properties. This step is only needed when the business-process scenario creates a new locally-owned entity that does not yet have a persistence home.
 
@@ -71,7 +71,7 @@ Pass: relational table name + columns, or the Cosmos container/persistence-model
 
 ### Step 3 — `coreex-repository` _(only when Step 2 runs)_
 
-Invoke [`coreex-repository`](../coreex-repository/SKILL.md).
+Invoke [`coreex-repository`](../../coreex-repository/SKILL.md).
 
 Pass: entity name, operations needed by the app-service (typically CreateAsync/UpdateAsync/DeleteAsync for subscriber-driven persistence).
 
@@ -81,7 +81,7 @@ Steps 2 and 3 are always skipped together for **event-data-sync** scenarios — 
 
 ### Step 4 — `coreex-app-service` _(command handler and business-process scenarios)_
 
-Invoke [`coreex-app-service`](../coreex-app-service/SKILL.md).
+Invoke [`coreex-app-service`](../../coreex-app-service/SKILL.md).
 
 Pass: service name, operations triggered by the subscriber (typically one action method per subscriber scenario), whether a repository was scaffolded in Step 3, `rop-enabled` and `outbox-enabled` values from Feature Configuration.
 
@@ -91,7 +91,7 @@ Skip for **event-data-sync** scenarios — the subscriber calls `IXxxSyncAdapter
 
 ### Step 5 — `coreex-subscriber`
 
-Invoke [`coreex-subscriber`](../coreex-subscriber/SKILL.md).
+Invoke [`coreex-subscriber`](../../coreex-subscriber/SKILL.md).
 
 Pass: subject, DTO type (from Step 1 or the existing type), scenario type (command / event-data-sync / business-process), what the handler calls (app-service from Step 4, or `IXxxSyncAdapter` for sync scenarios), `messaging-provider` from Feature Configuration.
 
@@ -101,7 +101,7 @@ The L1 skill generates the subscriber class, `ValueValidator`, and `ErrorHandler
 
 ### Step 6 — `coreex-test-subscribe`
 
-Invoke [`coreex-test-subscribe`](../coreex-test-subscribe/SKILL.md).
+Invoke [`coreex-test-subscribe`](../../coreex-test-subscribe/SKILL.md).
 
 Pass: subscriber class name, subject, scenario type, expected outcome (success path, error path, unsubscribed-subject test). Seed data discussion can happen here if it was not pre-discussed.
 
