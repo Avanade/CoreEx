@@ -22,11 +22,11 @@ public sealed class ProofSubscriber(PostgresDatabase database, IUnitOfWork unitO
         if (deliveryAttempt == 1)
         {
             await args.SetOperationProgressAsync("first attempt", cancellationToken).ConfigureAwait(false);
-            args.SetOperationResultLocation("/not-the-result");
+            args.SetOperationResultLocation(new Uri("/not-the-result", UriKind.Relative));
             return new EventSubscriberRetryException("The proof deliberately retries after writing.");
         }
 
         await args.SetOperationProgressAsync("completed", cancellationToken).ConfigureAwait(false);
-        return args.SetOperationResultLocation($"/api/results/{value.Id:D}");
+        return args.SetOperationResultLocation(new Uri($"/api/results/{value.Id:D}", UriKind.Relative));
     }
 }

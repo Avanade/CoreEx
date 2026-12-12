@@ -382,7 +382,7 @@ public class InventoryAdjustSubscriber(IMovementService service) : SubscribedBas
 }
 ```
 
-`SetOperationResultData`, `SetOperationResultLocation` and `SetOperationProgressAsync` throw when no tracked operation is active, so a handler that also accepts untracked messages must not call them for those messages. The two result setters return `Result.Success` so they can be the handler's final `return`; that means the result was captured for this attempt, not that the operation completed, and invalid use is thrown rather than returned as a failure. Work on other connections or external systems is not made atomic by the behavior.
+`SetOperationResultData`, `SetOperationResultLocation` and `SetOperationProgressAsync` throw when no tracked operation is active, so a handler that also accepts untracked messages must check `args.IsTrackedOperation` before calling them. The two result setters return `Result.Success` so they can be the handler's final `return`; that means the result was captured for this attempt, not that the operation completed, and invalid use is thrown rather than returned as a failure. Work on other connections or external systems is not made atomic by the behavior.
 
 > **See also**: [`SubscribedBase`](../../src/CoreEx.Events/Subscribing/SubscribedBase.cs) · [`SubscribedBase<T>`](../../src/CoreEx.Events/Subscribing/SubscribedBase.cs) · [`ErrorHandler`](../../src/CoreEx.Events/Subscribing/ErrorHandler.cs) · [`AddSubscribedManager`](../../src/CoreEx.Azure.Messaging.ServiceBus) · [Competing Consumers pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers)
 

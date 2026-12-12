@@ -28,10 +28,11 @@ public abstract class DatabaseOperationSubscriberTestsBase
         var result = await RunAttemptAsync(provider, options, id, "tenant-a", async (services, args, ct) =>
         {
             AssertBindings(services);
+            args.IsTrackedOperation.Should().BeTrue();
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
             await args.SetOperationProgressAsync("half complete", ct);
-            return args.SetOperationResultLocation($"/results/{id:D}");
+            return args.SetOperationResultLocation(new Uri($"/results/{id:D}", UriKind.Relative));
         });
 
         result.IsSuccess.Should().BeTrue();
@@ -95,7 +96,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
         {
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
-            args.SetOperationResultLocation("/results/retried");
+            args.SetOperationResultLocation(new Uri("/results/retried", UriKind.Relative));
             return Result.Success;
         });
 
@@ -121,7 +122,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
             calls++;
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
-            args.SetOperationResultLocation("/not-a-result");
+            args.SetOperationResultLocation(new Uri("/not-a-result", UriKind.Relative));
             return new EventSubscriberDeadLetterException("Permanent failure.");
         });
 
@@ -147,7 +148,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
         {
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
-            args.SetOperationResultLocation("/not-a-result");
+            args.SetOperationResultLocation(new Uri("/not-a-result", UriKind.Relative));
             var requested = (await services.GetRequiredService<IOperationStore>().RequestCancelAsync(id, ct)).ThrowIfNull();
             requested.CancelRequestedOn.Should().NotBeNull();
             return Result.Success;
@@ -171,7 +172,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
         {
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
-            args.SetOperationResultLocation("/not-a-result");
+            args.SetOperationResultLocation(new Uri("/not-a-result", UriKind.Relative));
             var store = services.GetRequiredService<IOperationStore>();
             var current = (await store.GetByIdAsync(id, ct)).ThrowIfNull();
             var original = new OperationClaim(id, current.ClaimOwner.ThrowIfNull(), current.Attempt, current.ClaimExpiresOn ?? throw new InvalidOperationException("The claim has no expiry."), false);
@@ -201,7 +202,7 @@ public abstract class DatabaseOperationSubscriberTestsBase
         {
             await WriteBusinessAsync(services, options, id, ct);
             QueueEvent(services, id);
-            args.SetOperationResultLocation("/not-a-result");
+            args.SetOperationResultLocation(new Uri("/not-a-result", UriKind.Relative));
             return Result.Success;
         });
 

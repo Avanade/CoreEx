@@ -7,8 +7,9 @@ public class DatabaseOperationSubscriberExtensionsTests
     public void OperationExtensionMethods_RequireAnActiveClaim()
     {
         var args = new CoreEx.Events.Subscribing.EventSubscriberArgs();
+        CoreEx.Database.Operations.DatabaseOperationSubscriberExtensions.get_IsTrackedOperation(args).Should().BeFalse();
 
-        Action setLink = () => CoreEx.Database.Operations.DatabaseOperationSubscriberExtensions.SetOperationResultLocation(args, "/result");
+        Action setLink = () => CoreEx.Database.Operations.DatabaseOperationSubscriberExtensions.SetOperationResultLocation(args, new Uri("/result", UriKind.Relative));
         Action setData = () => CoreEx.Database.Operations.DatabaseOperationSubscriberExtensions.SetOperationResultData(args, new { value = 42 });
         Action setProgress = () => _ = CoreEx.Database.Operations.DatabaseOperationSubscriberExtensions.SetOperationProgressAsync(args, "working");
 

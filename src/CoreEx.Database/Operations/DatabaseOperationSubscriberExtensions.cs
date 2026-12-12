@@ -33,19 +33,20 @@ public static class DatabaseOperationSubscriberExtensions
     /// Sets the application-owned result link for the current tracked operation.
     /// </summary>
     /// <param name="args">The <see cref="EventSubscriberArgs"/>.</param>
-    /// <param name="resultLocation">The optional result link.</param>
+    /// <param name="resultLocation">The optional result link; relative or absolute.</param>
     /// <returns><see cref="Result.Success"/> so the call can be returned as the handler's final statement; it confirms the link was captured for this attempt, not that the operation has completed.</returns>
     /// <remarks>The link is persisted only when the current operation completes successfully; it is discarded on failure, cancellation and retry. It cannot be combined with inline result data. Invalid use is always thrown, never returned as a failed
     /// <see cref="Result"/>, so it cannot be silently discarded when the return value is ignored.</remarks>
     /// <exception cref="InvalidOperationException">There is no active claimed operation or a result data value is already set. When no operation is active, call
     /// <see cref="EnsureTrackedOperation(EventSubscriberArgs)"/> before business work and configure <see cref="DatabaseOperationSubscriberBehavior"/> in the subscriber's behavior pipeline.</exception>
-    public static Result SetOperationResultLocation(this EventSubscriberArgs args, string? resultLocation)
+    /// <exception cref="ArgumentException">The link exceeds <see cref="OperationLimits.MaxResultLocationLength"/> characters.</exception>
+    public static Result SetOperationResultLocation(this EventSubscriberArgs args, Uri? resultLocation)
     {
         var state = GetActiveState(args);
         if (resultLocation is not null && state.ResultData is not null)
             throw new InvalidOperationException("A result location and inline result data cannot both be set.");
 
-        state.ResultLocation = OperationCompletion.Succeeded(resultLocation).ResultLocation;
+        state.ResultLocation = OperationCompletion.Succeeded(resultLocation?.OriginalString).ResultLocation;
         return Result.Success;
     }
 
@@ -85,6 +86,13 @@ public static class DatabaseOperationSubscriberExtensions
 
     extension(EventSubscriberArgs args)
     {
+        /// <summary>
+        /// Indicates whether the current delivery attempt is being processed within an active tracked operation.
+        /// </summary>
+        /// <remarks>Use within handlers that support both tracked and untracked messages to determine whether the operation result and progress setters may be called; tracked-only handlers should instead call
+        /// <see cref="EnsureTrackedOperation(EventSubscriberArgs)"/>. This mirrors the reply <c>IsReplyRequested</c> check, except that the operation setters throw rather than no-op where there is no active operation.</remarks>
+        public bool IsTrackedOperation => TryGetState(args) is { Progress: not null };
+
         /// <summary>
         /// Gets the result link captured for the active attempt.
         /// </summary>
