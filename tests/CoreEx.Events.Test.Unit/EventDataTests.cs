@@ -304,6 +304,69 @@ public class EventDataTests
         ed.Key.Should().BeNull();
     }
 
+    [Test]
+    public void Json_JsonData_WritesRawJsonAndRoundTrips()
+    {
+        var ed = new EventData().WithValue(new[] { new { Name = "a", Quantity = 1.50m } });
+        var json = JsonSerializer.Serialize(ed, JsonDefaults.SerializerOptions);
+
+        using var doc = JsonDocument.Parse(json);
+        doc.RootElement.GetProperty("data").ValueKind.Should().Be(JsonValueKind.Array);
+        doc.RootElement.TryGetProperty("dataBase64", out _).Should().BeFalse();
+
+        var restored = JsonSerializer.Deserialize<EventData>(json, JsonDefaults.SerializerOptions)!;
+        restored.Data!.ToString().Should().Be(ed.Data!.ToString());
+        restored.Data.MediaType.Should().Be(ed.Data.MediaType);
+    }
+
+    [Test]
+    public void Json_JsonStringData_IsNotTreatedAsBase64()
+    {
+        var ed = new EventData().WithValue("aGVsbG8=");
+        var restored = JsonSerializer.Deserialize<EventData>(JsonSerializer.Serialize(ed, JsonDefaults.SerializerOptions), JsonDefaults.SerializerOptions)!;
+
+        restored.ToObjectFromJson<string>().Should().Be("aGVsbG8=");
+    }
+
+    [TestCase(true, "application/json")]
+    [TestCase(false, "text/plain")]
+    [TestCase(false, "application/json")]
+    public void Json_OpaqueNonJsonOrInvalidData_WritesBase64AndRoundTrips(bool opaque, string mediaType)
+    {
+        var bytes = opaque ? Encoding.UTF8.GetBytes("{ \"a\" :  1 }") : Encoding.UTF8.GetBytes("not json");
+        var ed = new EventData { Data = BinaryData.FromBytes(bytes, mediaType), IsDataOpaque = opaque };
+        var json = JsonSerializer.Serialize(ed, JsonDefaults.SerializerOptions);
+
+        using var doc = JsonDocument.Parse(json);
+        doc.RootElement.TryGetProperty("data", out _).Should().BeFalse();
+        doc.RootElement.GetProperty("dataBase64").GetString().Should().Be(Convert.ToBase64String(bytes));
+        doc.RootElement.GetProperty("dataContentType").GetString().Should().Be(mediaType);
+
+        var restored = JsonSerializer.Deserialize<EventData>(json, JsonDefaults.SerializerOptions)!;
+        restored.Data!.ToArray().Should().Equal(bytes);
+        restored.Data.MediaType.Should().Be(mediaType);
+    }
+
+    [Test]
+    public void Json_Attributes_ExcludesInternalAndRestoresPrimitives()
+    {
+        var ed = new EventData().SetAttribute("text", "value").SetAttribute("flag", true).SetAttribute("count", 42).SetAttribute("big", 5_000_000_000L).SetAttribute("_internal", "hidden");
+        var json = JsonSerializer.Serialize(ed, JsonDefaults.SerializerOptions);
+        json.Should().NotContain("_internal");
+
+        var restored = JsonSerializer.Deserialize<EventData>(json, JsonDefaults.SerializerOptions)!;
+        restored.Attributes.Should().BeEquivalentTo(new Dictionary<string, object?> { ["text"] = "value", ["flag"] = true, ["count"] = 42, ["big"] = 5_000_000_000L });
+    }
+
+    [Test]
+    public void Json_NoDataOrAttributes_OmitsProperties()
+    {
+        var json = JsonSerializer.Serialize(new EventData(), JsonDefaults.SerializerOptions);
+
+        json.Should().NotContain("\"data").And.NotContain("\"attributes\"");
+        JsonSerializer.Deserialize<EventData>(json, JsonDefaults.SerializerOptions)!.Data.Should().BeNull();
+    }
+
     private class TestValue : IIdentifier<string?>, IReadOnlyTenantId, IReadOnlyPartitionKey, IReadOnlyETag
     {
         public string? Id { get; set; }

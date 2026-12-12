@@ -101,7 +101,9 @@ public sealed partial class EventData : IIdentifier<string>, ITenantId, IPartiti
     /// <summary>
     /// Gets or sets the event data.
     /// </summary>
-    /// <remarks>This is set automatically by <see cref="WithValue{T}(T, IEnumerable{string})"/>. Assigning <see cref="BinaryData"/> directly does not copy its backing bytes; do not mutate those bytes after adding this event to a publisher queue. Use <see cref="WithData(BinaryData)"/> when the source buffer may be reused or changed.</remarks>
+    /// <remarks>This is set automatically by <see cref="WithValue{T}(T, IEnumerable{string})"/>. Assigning <see cref="BinaryData"/> directly does not copy its backing bytes; do not mutate those bytes after adding this event to a publisher queue. Use <see cref="WithData(BinaryData)"/> when the source buffer may be reused or changed.
+    /// <para>When serialized as <see cref="EventData"/> JSON this is written as raw JSON (<c>data</c>) where the content is JSON; otherwise, as Base64 (<c>dataBase64</c>). The media type is written as <c>dataContentType</c>.</para></remarks>
+    [JsonIgnore]
     public BinaryData? Data { get; set; }
 
     /// <summary>

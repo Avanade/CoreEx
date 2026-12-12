@@ -207,6 +207,7 @@ public class SubscriberBehaviorTests
         var args = new EventSubscriberArgs();
 
         (await subscriber.InvokeReceiveAsync(request, args)).IsSuccess.Should().BeTrue();
+        JsonDocument.Parse(args.ReplyResult!.Data!.ToString()).RootElement.GetProperty("value").GetInt32().Should().Be(42);
         publisher.Replies.Should().BeEmpty();
         await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
 
@@ -223,10 +224,35 @@ public class SubscriberBehaviorTests
         reply.TenantId.Should().Be(request.TenantId);
         reply.PartitionKey.Should().Be("order-1");
         reply.ReplyTo.Should().BeNull();
-        reply.GetReplyOutcome().Should().Be(EventReplyOutcome.Succeeded);
-        reply.GetReplyErrorCode().Should().BeNull();
+        reply.ReplyOutcome.Should().Be(EventReplyOutcome.Succeeded);
+        reply.ReplyErrorCode.Should().BeNull();
         reply.DataRef.Should().BeNull();
         JsonDocument.Parse(reply.Data!.ToString()).RootElement.GetProperty("value").GetInt32().Should().Be(42);
+    }
+
+    [Test]
+    public async Task ReplyBehavior_PublishesOpaqueBinaryResultWithoutChangingBytesOrMediaType()
+    {
+        var data = BinaryData.FromBytes([0, 1, 0xFE, 0xFF], "application/octet-stream");
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, args, _) => args.SetReplyResultData(data).AsTask());
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        var captured = args.ReplyResult!;
+        captured.Data!.ToArray().Should().Equal(data.ToArray());
+        captured.Data.MediaType.Should().Be("application/octet-stream");
+        captured.IsDataOpaque.Should().BeTrue();
+
+        var reply = publisher.Replies.Should().ContainSingle().Subject;
+        reply.Data!.ToArray().Should().Equal(data.ToArray());
+        reply.Data.MediaType.Should().Be("application/octet-stream");
+        reply.IsDataOpaque.Should().BeTrue();
     }
 
     [Test]
@@ -302,6 +328,42 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public async Task ReplyResult_IsNotCapturedWhereReplyIsNotRequested()
+    {
+        var serialized = false;
+        var subscriber = new TestSubscriber((_, args, _) => args.SetReplyResultData(new SerializationProbe(() => serialized = true)).AsTask());
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(EventData.CreateCommand("products", "product", "reserve"), args);
+
+        serialized.Should().BeFalse();
+        args.ReplyResult.Should().BeNull();
+        args.Properties.Should().NotContainKey("CoreEx.Events.Subscribing.Replies.ReplyState");
+        EventData.CreateCommand("products", "product", "reserve").IsReplyRequested.Should().BeFalse();
+        new EventData { MessageType = MessageType.Event, ReplyTo = "orders" }.IsReplyRequested.Should().BeFalse();
+        new EventData { MessageType = MessageType.Command, ReplyTo = "orders", DataRepresentation = MessageRepresentation.Native }.IsReplyRequested.Should().BeFalse();
+        new EventData { MessageType = MessageType.Command, ReplyTo = "orders" }.IsReplyRequested.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// Records whether it was serialized.
+    /// </summary>
+    private sealed class SerializationProbe(Action onSerialize)
+    {
+        /// <summary>
+        /// Gets the value; invoking the callback when read by the serializer.
+        /// </summary>
+        public int Value
+        {
+            get
+            {
+                onSerialize();
+                return 1;
+            }
+        }
+    }
+
+    [Test]
     public void ReplyBehavior_ReplyAttributesRoundTripThroughDefaultFormatter()
     {
         var formatter = new EventFormatter();
@@ -310,8 +372,8 @@ public class SubscriberBehaviorTests
 
         var restored = formatter.ConvertFromCloudEvent(formatter.ConvertToCloudEvent(reply));
 
-        restored.GetReplyOutcome().Should().Be(EventReplyOutcome.Failed);
-        restored.GetReplyErrorCode().Should().Be("NotFound");
+        restored.ReplyOutcome.Should().Be(EventReplyOutcome.Failed);
+        restored.ReplyErrorCode.Should().Be("NotFound");
     }
 
     [Test]
@@ -330,6 +392,12 @@ public class SubscriberBehaviorTests
             new SubscriberDisposition { Settlement = SubscriberSettlement.SettlementFailed, AttemptedSettlement = SubscriberSettlement.Completed },
             new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, IsCancelled = true },
             new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, Classification = ErrorHandling.CompleteAsWarning },
+            new SubscriberDisposition
+            {
+                Settlement = SubscriberSettlement.Completed,
+                Classification = ErrorHandling.CompleteAsInformation,
+                Error = new EventSubscriberHandledException(ErrorHandling.CompleteAsInformation, innerException: new NotFoundException { ErrorCode = "pending-reservation-not-found" })
+            },
             new SubscriberDisposition { Settlement = SubscriberSettlement.DeadLettered, Classification = ErrorHandling.DeadLetter }
         })
         {
@@ -338,23 +406,80 @@ public class SubscriberBehaviorTests
             await subscriber.NotifyDispositionAsync(args, disposition);
         }
 
-        publisher.Replies.Should().HaveCount(2);
-        publisher.Replies.Select(x => x.GetReplyOutcome()).Should().Equal(EventReplyOutcome.Failed, EventReplyOutcome.Failed);
-        publisher.Replies.Select(x => x.GetReplyErrorCode()).Should().Equal("CommandFailed", "CommandFailed");
-        publisher.Replies.Should().AllSatisfy(x => x.Data.Should().BeNull());
+        publisher.Replies.Should().HaveCount(3);
+        publisher.Replies.Select(x => x.ReplyOutcome).Should().Equal(EventReplyOutcome.Failed, EventReplyOutcome.Failed, EventReplyOutcome.Failed);
+        publisher.Replies.Select(x => x.ReplyErrorCode).Should().Equal("CommandFailed", "pending-reservation-not-found", "CommandFailed");
+        publisher.Replies.Should().AllSatisfy(x => x.Data!.MediaType.Should().Be(MediaTypeNames.Application.ProblemJson));
+
+        var details = publisher.Replies.Select(x => x.ToObjectFromJson<CoreEx.Http.Abstractions.ProblemDetails>()!).ToArray();
+        details.Select(x => x.Status).Should().Equal(500, 404, 500);
+        details[0].Title.Should().Be(new UnexpectedInternalException().Message);
+        details[0].Detail.Should().BeNull();
+        details[1].ErrorCode.Should().Be("pending-reservation-not-found");
     }
 
     [Test]
-    public async Task ReplyBehavior_IgnoresEventsRepliesAndNativeMessages()
+    public async Task ReplyBehavior_FailureIncludesValidationErrorsAndRoundTrips()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+
+        var vex = new ValidationException([CoreEx.Entities.MessageItem.CreateErrorMessage("name", "Name is required."), CoreEx.Entities.MessageItem.CreateErrorMessage("quantity", "Quantity must be positive."), CoreEx.Entities.MessageItem.CreateErrorMessage("name", "Name is too short.")]);
+        var args = new EventSubscriberArgs();
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, Classification = ErrorHandling.CompleteAsError, Error = new EventSubscriberHandledException(ErrorHandling.CompleteAsError, innerException: vex) });
+
+        var formatter = new EventFormatter();
+        var reply = publisher.Replies.Should().ContainSingle().Subject;
+        reply.Source = new Uri("urn:test");
+        var restored = formatter.ConvertFromCloudEvent(formatter.ConvertToCloudEvent(reply));
+
+        restored.Data!.MediaType.Should().Be(MediaTypeNames.Application.ProblemJson);
+        var details = restored.ToObjectFromJson<CoreEx.Http.Abstractions.ProblemDetails>()!;
+        details.Status.Should().Be(400);
+        details.ErrorType.Should().Be(vex.ErrorType);
+        details.ErrorCode.Should().Be(vex.ErrorCode);
+        details.Title.Should().Be(vex.Message);
+
+        var errors = (JsonElement)details.Extensions![CoreEx.Http.Abstractions.ProblemDetails.ErrorsKey]!;
+        errors.Deserialize<Dictionary<string, string[]>>().Should().BeEquivalentTo(new Dictionary<string, string[]>
+        {
+            ["name"] = ["Name is required.", "Name is too short."],
+            ["quantity"] = ["Quantity must be positive."]
+        });
+    }
+
+    [Test]
+    public async Task ReplyBehavior_FailureDetailsFormatterCanOmitData()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher) { FailureDetailsFormatter = _ => null });
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.ReplyTo = "orders";
+
+        var args = new EventSubscriberArgs();
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.DeadLettered, Classification = ErrorHandling.DeadLetter });
+
+        var reply = publisher.Replies.Should().ContainSingle().Subject;
+        reply.ReplyOutcome.Should().Be(EventReplyOutcome.Failed);
+        reply.Data.Should().BeNull();
+    }
+
+    [Test]
+    public async Task ReplyBehavior_IgnoresEventsRepliesNativeMessagesAndCommandsWithoutReplyTo()
     {
         var publisher = new RecordingReplyPublisher();
         var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
         subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
 
-        foreach (var messageType in new[] { MessageType.Event, MessageType.ReplyTo })
+        foreach (var message in new[] { new EventData { MessageType = MessageType.Event, ReplyTo = "orders" }, new EventData { MessageType = MessageType.ReplyTo, ReplyTo = "orders" }, EventData.CreateCommand("products", "product", "reserve") })
         {
             var args = new EventSubscriberArgs();
-            var message = new EventData { MessageType = messageType, ReplyTo = "orders" };
             await subscriber.InvokeReceiveAsync(message, args);
             await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
         }

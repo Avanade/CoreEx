@@ -6,7 +6,7 @@ namespace CoreEx.Events.Subscribing.Replies;
 /// <param name="replyPublisher">The independent reply publisher.</param>
 /// <remarks>Replies are sent after the transport settles the request. A reply failure cannot change that settlement; replies can be lost or duplicated when a send has an ambiguous outcome.
 /// <para>The reply outcome and any error code are published as the <see cref="EventReplyExtensions.OutcomeAttributeName"/> and <see cref="EventReplyExtensions.ErrorCodeAttributeName"/> attributes; a successful reply's
-/// <see cref="EventData.Data"/> (or <see cref="EventData.DataRef"/>) is only the handler's result, so it can be versioned independently.</para></remarks>
+/// <see cref="EventData.Data"/> (or <see cref="EventData.DataRef"/>) is only the handler's result, so it can be versioned independently. A failure reply's <see cref="EventData.Data"/> is the <see cref="FailureDetailsFormatter"/> problem details.</para></remarks>
 public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublisher) : ISubscriberBehavior
 {
     private const string ReplyOutcomeTagName = "reply.outcome";
@@ -46,11 +46,61 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
     public static string? DefaultTitleFormatter(EventData request, EventReplyOutcome outcome)
         => string.IsNullOrWhiteSpace(request.ThrowIfNull().Title) ? null : $"{request.Title}.reply.{outcome.ToString().ToLowerInvariant()}";
 
+    /// <summary>
+    /// Gets or sets the function that creates the failure reply <see cref="ProblemDetails"/> (published as <see cref="EventData.Data"/> with a <see cref="MediaTypeNames.Application.ProblemJson"/> content type) from the processing exception.
+    /// </summary>
+    /// <remarks>Defaults to <see cref="DefaultFailureDetailsFormatter"/>. A <see langword="null"/> result publishes the failure reply without data.</remarks>
+    public Func<Exception?, ProblemDetails?> FailureDetailsFormatter { get; set => field = value.ThrowIfNull(); } = DefaultFailureDetailsFormatter;
+
+    /// <summary>
+    /// Creates the default failure reply <see cref="ProblemDetails"/> from the first <see cref="IExtendedException"/> within the processing exception or its inner exceptions.
+    /// </summary>
+    /// <param name="error">The processing exception; <see langword="null"/> where unknown.</param>
+    /// <returns>The <see cref="ProblemDetails"/>.</returns>
+    /// <remarks>Mirrors the CoreEx HTTP problem details without the HTTP-specific members: the <see cref="ProblemDetails.Title"/>, <see cref="ProblemDetails.Detail"/>, <see cref="ProblemDetails.Status"/>, <see cref="ProblemDetails.ErrorType"/>,
+    /// <see cref="ProblemDetails.ErrorCode"/> and <see cref="IExtendedException.Extensions"/>; plus, for a <see cref="ValidationException"/>, the error messages grouped by property within the <see cref="ProblemDetails.ErrorsKey"/> extension.
+    /// <para>Any other exception results in the generic <see cref="UnexpectedInternalException"/> message only, so internal diagnostics are never exposed.</para></remarks>
+    public static ProblemDetails DefaultFailureDetailsFormatter(Exception? error)
+    {
+        var extended = GetExtendedException(error);
+        if (extended is null)
+            return new ProblemDetails { Title = new UnexpectedInternalException().Message, Status = (int)System.Net.HttpStatusCode.InternalServerError };
+
+        var details = new ProblemDetails
+        {
+            Title = extended.Message,
+            Detail = extended.Detail,
+            Status = (int)extended.StatusCode,
+            ErrorType = extended.ErrorType,
+            ErrorCode = extended.ErrorCode
+        };
+
+        if (extended is ValidationException { Messages.Count: > 0 } vex)
+        {
+            var errors = vex.Messages.GetMessagesForType(CoreEx.Entities.MessageType.Error)
+                .Where(x => x.Property is not null && x.Text is not null)
+                .GroupBy(x => x.Property!)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Text!.ToString()!).ToArray());
+
+            if (errors.Count > 0)
+                details.Extensions![ProblemDetails.ErrorsKey] = errors;
+        }
+
+        if (extended.HasExtensions)
+        {
+            foreach (var kvp in extended.Extensions)
+            {
+                details.Extensions!.TryAdd(kvp.Key, kvp.Value);
+            }
+        }
+
+        return details;
+    }
+
     /// <inheritdoc/>
     public async Task<Result> InvokeAsync(EventSubscriberArgs args, SubscriberBehaviorDelegate next, CancellationToken cancellationToken)
     {
-        var @event = args.Event;
-        if (args.IsNative || @event is not { MessageType: MessageType.Command } || string.IsNullOrWhiteSpace(@event.ReplyTo))
+        if (!args.IsReplyRequested)
             return await next(cancellationToken).ConfigureAwait(false);
 
         args.ResetReplyState();
@@ -61,16 +111,14 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
     public async Task OnDispositionAsync(EventSubscriberArgs args, SubscriberDisposition disposition, CancellationToken cancellationToken)
     {
         var request = args.Event;
-        if (args.IsNative || request is not { MessageType: MessageType.Command } || string.IsNullOrWhiteSpace(request.ReplyTo) || args.IsReplySuppressed)
+        if (!args.IsReplyRequested || request is null || args.IsReplySuppressed)
             return;
 
         var outcome = GetOutcome(disposition);
         if (outcome is null)
             return;
 
-        var errorCode = outcome == EventReplyOutcome.Failed
-            ? disposition.Error is IExtendedException { ErrorCode: { Length: > 0 } code } ? code : "CommandFailed"
-            : null;
+        var errorCode = outcome == EventReplyOutcome.Failed ? GetErrorCode(disposition.Error) ?? "CommandFailed" : null;
 
         var reply = new EventData
         {
@@ -90,13 +138,16 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
         if (errorCode is not null)
             reply.SetReplyErrorCode(errorCode);
 
-        if (outcome == EventReplyOutcome.Succeeded && args.ReplyResult is { } result)
+        if (outcome == EventReplyOutcome.Failed && FailureDetailsFormatter(disposition.Error) is { } details)
+            reply.Data = BinaryData.FromBytes(JsonSerializer.SerializeToUtf8Bytes(details, JsonDefaults.SerializerOptions), MediaTypeNames.Application.ProblemJson);
+        else if (outcome == EventReplyOutcome.Succeeded && args.ReplyResult is { } result)
         {
             reply.Data = result.Data;
             reply.DataSchema = result.DataSchema;
             reply.DataSchemaVersion = result.DataSchemaVersion;
             reply.DataRef = result.DataRef;
             reply.DataRefContentType = result.DataRefContentType;
+            reply.IsDataOpaque = result.IsDataOpaque;
         }
 
         using var timeoutSource = new CancellationTokenSource(ReplyTimeout);
@@ -125,4 +176,36 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
             SubscriberSettlement.DeadLettered => EventReplyOutcome.Failed,
             _ => null
         };
+
+    /// <summary>
+    /// Gets the first CoreEx error code from the processing exception or its inner exceptions.
+    /// </summary>
+    private static string? GetErrorCode(Exception? error)
+    {
+        while (error is not null)
+        {
+            if (error is IExtendedException { ErrorCode: { Length: > 0 } code })
+                return code;
+
+            error = error.InnerException;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Gets the first <see cref="IExtendedException"/> from the processing exception or its inner exceptions.
+    /// </summary>
+    private static IExtendedException? GetExtendedException(Exception? error)
+    {
+        while (error is not null)
+        {
+            if (error is IExtendedException extended)
+                return extended;
+
+            error = error.InnerException;
+        }
+
+        return null;
+    }
 }

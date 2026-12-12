@@ -8,6 +8,7 @@ global using CoreEx.DependencyInjection;
 global using CoreEx.Events;
 global using CoreEx.Events.Subscribing;
 global using CoreEx.Events.Subscribing.Exceptions;
+global using CoreEx.Events.Subscribing.Replies;
 global using CoreEx.Json;
 global using CoreEx.Results;
 global using CoreEx.Validation;

@@ -28,14 +28,6 @@ public static class EventReplyExtensions
     public static EventData SetReplyOutcome(this EventData @event, EventReplyOutcome outcome) => @event.ThrowIfNull().SetAttribute(OutcomeAttributeName, outcome.ToString().ToLowerInvariant());
 
     /// <summary>
-    /// Gets the reply outcome from the attribute.
-    /// </summary>
-    /// <param name="event">The reply <see cref="EventData"/>.</param>
-    /// <returns>The <see cref="EventReplyOutcome"/> where present and valid; otherwise, <see langword="null"/>.</returns>
-    public static EventReplyOutcome? GetReplyOutcome(this EventData @event)
-        => @event.ThrowIfNull().Attributes.TryGetValue(OutcomeAttributeName, out var value) && Enum.TryParse<EventReplyOutcome>(value?.ToString(), true, out var outcome) && Enum.IsDefined(outcome) ? outcome : null;
-
-    /// <summary>
     /// Sets the reply error code attribute.
     /// </summary>
     /// <param name="event">The reply <see cref="EventData"/>.</param>
@@ -43,12 +35,26 @@ public static class EventReplyExtensions
     /// <returns>The <see cref="EventData"/> to support fluent-style method-chaining.</returns>
     public static EventData SetReplyErrorCode(this EventData @event, string errorCode) => @event.ThrowIfNull().SetAttribute(ErrorCodeAttributeName, errorCode.ThrowIfNullOrEmpty());
 
-    /// <summary>
-    /// Gets the reply error code from the attribute.
-    /// </summary>
-    /// <param name="event">The reply <see cref="EventData"/>.</param>
-    /// <returns>The error code where present; otherwise, <see langword="null"/>.</returns>
-    public static string? GetReplyErrorCode(this EventData @event) => @event.ThrowIfNull().Attributes.TryGetValue(ErrorCodeAttributeName, out var value) ? value?.ToString() : null;
+    extension(EventData @event)
+    {
+        /// <summary>
+        /// Gets the reply outcome from the attribute; <see langword="null"/> where absent or invalid.
+        /// </summary>
+        public EventReplyOutcome? ReplyOutcome
+            => @event.ThrowIfNull().Attributes.TryGetValue(OutcomeAttributeName, out var value) && Enum.TryParse<EventReplyOutcome>(value?.ToString(), true, out var outcome) && Enum.IsDefined(outcome) ? outcome : null;
+
+        /// <summary>
+        /// Gets the reply error code from the attribute; <see langword="null"/> where absent.
+        /// </summary>
+        public string? ReplyErrorCode => @event.ThrowIfNull().Attributes.TryGetValue(ErrorCodeAttributeName, out var value) ? value?.ToString() : null;
+
+        /// <summary>
+        /// Indicates whether the event requests an automatic reply: a non-native <see cref="MessageType.Command"/> with a <see cref="EventData.ReplyTo"/>.
+        /// </summary>
+        /// <remarks>Handlers rarely need this as <see cref="SetReplyResultData{T}(EventSubscriberArgs, T)"/> and <see cref="SetReplyResultLocation(EventSubscriberArgs, Uri?, string?)"/> are no-ops where a reply is not requested;
+        /// use it to avoid computing an expensive reply result.</remarks>
+        public bool IsReplyRequested => @event.ThrowIfNull().MessageType == MessageType.Command && @event.DataRepresentation != MessageRepresentation.Native && !string.IsNullOrWhiteSpace(@event.ReplyTo);
+    }
 
     /// <summary>
     /// Sets the result location (published as the reply <see cref="EventData.DataRef"/>) included in a successful reply when the current command requests one.
@@ -57,9 +63,13 @@ public static class EventReplyExtensions
     /// <param name="resultLocation">The safe result location; <see langword="null"/> clears a previously set location.</param>
     /// <param name="contentType">The optional media type of the referenced result.</param>
     /// <returns><see cref="Result.Success"/> so the call can be returned as the final handler statement.</returns>
+    /// <remarks>This is a no-op where the current command does not request a reply (see the <see cref="EventData"/> <c>IsReplyRequested</c> extension property).</remarks>
     /// <exception cref="InvalidOperationException">A result data value has already been set.</exception>
     public static Result SetReplyResultLocation(this EventSubscriberArgs args, Uri? resultLocation, string? contentType = null)
     {
+        if (!args.ThrowIfNull().IsReplyRequested)
+            return Result.Success;
+
         var state = GetOrCreateReplyState(args);
         if (resultLocation is null)
         {
@@ -83,14 +93,39 @@ public static class EventReplyExtensions
     /// <param name="args">The <see cref="EventSubscriberArgs"/>.</param>
     /// <param name="value">The value; serialized immediately as per <see cref="EventData.WithValue{T}(T, IEnumerable{string})"/>, including any <see cref="SchemaAttribute"/> data schema and version.</param>
     /// <returns><see cref="Result.Success"/> so the call can be returned as the final handler statement.</returns>
+    /// <remarks>This is a no-op, and the <paramref name="value"/> is not serialized, where the current command does not request a reply (see the <see cref="EventData"/> <c>IsReplyRequested</c> extension property).</remarks>
     /// <exception cref="InvalidOperationException">A result location has already been set.</exception>
     public static Result SetReplyResultData<T>(this EventSubscriberArgs args, T? value)
     {
+        if (!args.ThrowIfNull().IsReplyRequested)
+            return Result.Success;
+
         var state = GetOrCreateReplyState(args);
         if (state.Result?.DataRef is not null)
             throw new InvalidOperationException("A reply result location and inline result data cannot both be set.");
 
         state.Result = new EventData().WithValue(value);
+        return Result.Success;
+    }
+
+    /// <summary>
+    /// Sets opaque result data (published as the reply <see cref="EventData.Data"/>) included in a successful reply when the current command requests one.
+    /// </summary>
+    /// <param name="args">The <see cref="EventSubscriberArgs"/>.</param>
+    /// <param name="data">The byte-exact result payload, including its optional media type.</param>
+    /// <returns><see cref="Result.Success"/> so the call can be returned as the final handler statement.</returns>
+    /// <remarks>This is a no-op where the current command does not request a reply (see the <see cref="EventData"/> <c>IsReplyRequested</c> extension property).</remarks>
+    /// <exception cref="InvalidOperationException">A result location has already been set.</exception>
+    public static Result SetReplyResultData(this EventSubscriberArgs args, BinaryData data)
+    {
+        if (!args.ThrowIfNull().IsReplyRequested)
+            return Result.Success;
+
+        var state = GetOrCreateReplyState(args);
+        if (state.Result?.DataRef is not null)
+            throw new InvalidOperationException("A reply result location and inline result data cannot both be set.");
+
+        state.Result = new EventData().WithData(data);
         return Result.Success;
     }
 
@@ -108,9 +143,14 @@ public static class EventReplyExtensions
         internal bool IsReplySuppressed => TryGetReplyState(args)?.IsSuppressed ?? false;
 
         /// <summary>
+        /// Indicates whether the current (non-native) event requests an automatic reply.
+        /// </summary>
+        internal bool IsReplyRequested => !args.IsNative && (args.Event?.IsReplyRequested ?? false);
+
+        /// <summary>
         /// Gets the reply result captured for the current attempt; only the data, data schema, and data reference properties are meaningful.
         /// </summary>
-        internal EventData? ReplyResult => TryGetReplyState(args)?.Result;
+        public EventData? ReplyResult => TryGetReplyState(args)?.Result;
     }
 
     /// <summary>

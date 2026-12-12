@@ -68,6 +68,10 @@ public class Program
 
         // Add Azure Service Bus client using Aspire.
         builder.AddAzureServiceBusClient("ServiceBus");
+        builder.Services.AddAzureServiceBusPublisher((_, c) =>
+        {
+            c.SessionIdStrategy = ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId;
+        }, addAsDefaultIEventPublisher: false);
 
         // Add event formatter and subscribed-manager.
         builder.Services.AddSubscribedManager((_, c) => c.AddSubscribersUsing<ReservationConfirmSubscriber>()); // Adds the SubscribedManager and dynamically links to the individual Subscribers.
@@ -93,7 +97,11 @@ public class Program
                 o.SessionProcessorOptions.MaxConcurrentSessions = 4;
                 return o;
             }, "receiver-commands")
-            .WithKeyedSubscribedSubscriber("subscriber-commands", (_, s) => s.Behaviors.Add(new DatabaseOperationSubscriberBehavior()))   // Tracked commands (e.g. inventory.adjust) complete atomically with the business transaction; observational behaviors may wrap this outside, but transaction-sensitive behaviors must be inside.
+            .WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) =>
+            {
+                s.Behaviors.Add(new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>()));
+                s.Behaviors.Add(new DatabaseOperationSubscriberBehavior());
+            })   // Tracked commands (e.g. inventory.adjust) complete atomically with the business transaction; observational behaviors may wrap this outside, but transaction-sensitive behaviors must be inside.
             .WithHostedService("hosted-subscriber-commands")
             .Build();
 

@@ -219,31 +219,64 @@ public sealed class ServiceBusPublisher(ServiceBusClient serviceBusClient, IDest
     }
 
     /// <summary>
+    /// Gets the <see cref="ServiceBusMessage.SessionId"/> that publishing assigns to a message with the specified <paramref name="partitionKey"/> for the <paramref name="destination"/>.
+    /// </summary>
+    /// <param name="destination">The destination (queue or topic) name.</param>
+    /// <param name="partitionKey">The <see cref="EventData.PartitionKey"/>; where <see langword="null"/>, the <see cref="NoPartitionKeySessionId"/> is used.</param>
+    /// <returns>The session identifier; or <see langword="null"/> where the effective strategy is <see cref="ServiceBusSessionStrategy.None"/>.</returns>
+    /// <remarks>Applies the same <see cref="DestinationSettings"/> overrides, <see cref="SessionIdStrategy"/> and <see cref="SessionIdPartitionSize"/> as publishing, so a receiver can accept the corresponding session.</remarks>
+    public string? GetSessionId(string destination, string? partitionKey)
+    {
+        var (strategy, partitionSize) = GetSessionSettings(destination.ThrowIfNullOrEmpty());
+        return CreateSessionId(strategy, partitionSize, partitionKey);
+    }
+
+    /// <summary>
     /// Sets the <see cref="ServiceBusMessage"/> <see cref="ServiceBusMessage.SessionId"/> based on the configured <see cref="SessionIdStrategy"/>.
     /// </summary>
     private ServiceBusMessage SetSessionId(ServiceBusMessage message, string destination)
     {
         message.ThrowIfNull();
-        var settings = DestinationSettings.TryGetValue(destination, out var destinationSettings) ? destinationSettings : null;
-        var strategy = settings?.SessionIdStrategy ?? SessionIdStrategy;
-        var partitionSize = settings?.SessionIdPartitionSize ?? SessionIdPartitionSize ?? PartitionKey.DefaultPartitionSize;
+        var (strategy, partitionSize) = GetSessionSettings(destination);
+        var sessionId = CreateSessionId(strategy, partitionSize, message.PartitionKey);
+        if (sessionId is null)
+            return message;
 
-        return strategy switch
-        {
-            ServiceBusSessionStrategy.UsePartitionKeyAsIs => message.Adjust(message => message.SessionId = message.PartitionKey ?? LogNoPartitionKeyFallback(message, NoPartitionKeySessionId, strategy)),
-            ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId => message.Adjust(message => message.SessionId = message.PartitionKey = PartitionKey.GetPartitionIdAsString(message.PartitionKey ?? LogNoPartitionKeyFallback(message, NoPartitionKeySessionId, strategy), PartitionKey.ValidatePartitionSize(partitionSize))),
-            _ => message
-        };
+        if (message.PartitionKey is null)
+            LogNoPartitionKeyFallback(message, NoPartitionKeySessionId, strategy);
+
+        message.SessionId = sessionId;
+        if (strategy == ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId)
+            message.PartitionKey = sessionId;
+
+        return message;
     }
+
+    /// <summary>
+    /// Gets the effective session strategy and partition size for the destination.
+    /// </summary>
+    private (ServiceBusSessionStrategy Strategy, int PartitionSize) GetSessionSettings(string destination)
+    {
+        var settings = DestinationSettings.TryGetValue(destination, out var destinationSettings) ? destinationSettings : null;
+        return (settings?.SessionIdStrategy ?? SessionIdStrategy, settings?.SessionIdPartitionSize ?? SessionIdPartitionSize ?? PartitionKey.DefaultPartitionSize);
+    }
+
+    /// <summary>
+    /// Creates the session identifier for the strategy, falling back to the <see cref="NoPartitionKeySessionId"/> where there is no partition key.
+    /// </summary>
+    private string? CreateSessionId(ServiceBusSessionStrategy strategy, int partitionSize, string? partitionKey) => strategy switch
+    {
+        ServiceBusSessionStrategy.UsePartitionKeyAsIs => partitionKey ?? NoPartitionKeySessionId,
+        ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId => PartitionKey.GetPartitionIdAsString(partitionKey ?? NoPartitionKeySessionId, PartitionKey.ValidatePartitionSize(partitionSize)),
+        _ => null
+    };
 
     /// <summary>
     /// Logs (at <see cref="LogLevel.Debug"/>) that an event with no <see cref="EventData.PartitionKey"/> is falling back to the specified <paramref name="fallbackValue"/> for session assignment.
     /// </summary>
-    private string LogNoPartitionKeyFallback(ServiceBusMessage message, string fallbackValue, ServiceBusSessionStrategy strategy)
+    private void LogNoPartitionKeyFallback(ServiceBusMessage message, string fallbackValue, ServiceBusSessionStrategy strategy)
     {
         if (Logger?.IsEnabled(LogLevel.Debug) ?? false)
             Logger.LogDebug("Event (Id={MessageId}) has no PartitionKey; falling back to '{FallbackValue}' for {SessionIdStrategy} session assignment.", message.MessageId, fallbackValue, strategy);
-
-        return fallbackValue;
     }
 }

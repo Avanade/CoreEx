@@ -1,4 +1,7 @@
 #pragma warning disable IDE0130 // Namespace does not match folder structure; by design.
+using System;
+using System.Threading.Tasks;
+
 namespace UnitTestEx;
 #pragma warning restore IDE0130 // Namespace does not match folder structure
 
@@ -398,6 +401,120 @@ public static partial class UnitTestExExtensions
                 await admin.CreateSubscriptionAsync(subscription, cancellationToken).ConfigureAwait(false);
             }
         }
+    }
+
+    #endregion
+
+    #region SendAndReceiveAzureServiceBusReplyAsync
+
+    /// <summary>
+    /// Gets the default time to wait for a reply: thirty seconds.
+    /// </summary>
+    public static readonly TimeSpan DefaultAzureServiceBusReplyTimeout = TimeSpan.FromSeconds(30);
+
+    private static readonly JsonSerializerOptions _debugJsonSerializerOptions = new() { WriteIndented = true };
+
+    /// <summary>
+    /// Sends the <paramref name="command"/> through the host's Azure Service Bus reply publisher, and waits for the broker reply caused by it.
+    /// </summary>
+    /// <param name="tester">The <see cref="ScopedTypeTester{TService}"/>.</param>
+    /// <param name="command">The <see cref="CoreEx.Events.MessageType.Command"/> <see cref="EventData"/>; its <see cref="EventData.ReplyTo"/> is required.</param>
+    /// <param name="replyTimeout">The maximum time to wait for the reply; defaults to <see cref="DefaultAzureServiceBusReplyTimeout"/>.</param>
+    /// <param name="replyDestination">The reply queue name (supports configuration-based resolution); defaults to the publisher's <see cref="IDestinationProvider"/> destination for a reply to <see cref="EventData.ReplyTo"/>.</param>
+    /// <returns>The reply <see cref="EventData"/> whose <see cref="EventData.CausationId"/> matches the command <see cref="EventData.Id"/>.</returns>
+    /// <remarks>The command is sent using the keyed <see cref="ServiceBusPublisher"/> that the host's <see cref="IEventReplyPublisher"/> uses, so command routing, reply routing and session identifiers follow the host's
+    /// configuration rather than being reimplemented. A session receiver is used where the reply destination has a session strategy; otherwise, a standard receiver.
+    /// <para>This exercises the real broker round trip, including the subscriber's settlement, and so requires the host's receiver to be running. Other replies received from the destination (or session) are completed
+    /// and discarded. The reply destination must differ from the command destination, otherwise this competes with the host for the same session.</para></remarks>
+    public static async Task<EventData> SendAndReceiveAzureServiceBusReplyAsync(this ScopedTypeTester<ExecutionContext> tester, EventData command, TimeSpan? replyTimeout = null, string? replyDestination = null)
+    {
+        tester.ThrowIfNull();
+        command.ThrowIfNull();
+        if (command.MessageType != CoreEx.Events.MessageType.Command)
+            throw new ArgumentException($"The {nameof(EventData)} must be a '{nameof(CoreEx.Events.MessageType.Command)}' to request a reply.", nameof(command));
+
+        if (string.IsNullOrWhiteSpace(command.ReplyTo))
+            throw new ArgumentException($"The {nameof(EventData)}.{nameof(EventData.ReplyTo)} must be set to request a reply.", nameof(command));
+
+        if (command.DataRepresentation == CoreEx.Events.MessageRepresentation.Native)
+            throw new ArgumentException($"A native {nameof(EventData)} is never replied to; the {nameof(ReplyToSubscriberBehavior)} skips native messages.", nameof(command));
+
+        var timeout = replyTimeout ?? DefaultAzureServiceBusReplyTimeout;
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero, nameof(replyTimeout));
+
+        var result = await tester.RunAsync(_ => SendAndReceiveAzureServiceBusReplyAsync(tester.Services, tester.Owner.Configuration, command, timeout, replyDestination)).ConfigureAwait(false);
+        return result.AssertSuccess().Value!;
+    }
+
+    /// <summary>
+    /// Sends the command, then receives and completes reply messages until the matching reply arrives or the timeout elapses.
+    /// </summary>
+    private static async Task<EventData> SendAndReceiveAzureServiceBusReplyAsync(IServiceProvider services, IConfiguration configuration, EventData command, TimeSpan timeout, string? replyDestination)
+    {
+        var key = services.GetService<IEventReplyPublisher>() is EventReplyPublisher erp ? erp.ServiceKey : ServiceBusPublisher.DefaultServiceKey;
+        var publisher = services.GetRequiredKeyedService<IEventPublisher>(key) as ServiceBusPublisher
+            ?? throw new InvalidOperationException($"The keyed '{key}' {nameof(IEventPublisher)} must be a {nameof(ServiceBusPublisher)} to send the command and resolve its reply session; a decorated or replaced publisher (for example, via {nameof(UseExpectedAzureServiceBusPublisher)}) is not supported.");
+
+        // Adding formats the command in place (for example, its title and partition key), so the reply destination and session are resolved afterwards.
+        publisher.Add(command);
+        var destination = replyDestination is null
+            ? publisher.DestinationProvider.CreateNew(CoreEx.Events.MessageType.ReplyTo, command.ReplyTo)
+            : CoreEx.Abstractions.Internal.GetValueFromConfigurationWhereApplicable(replyDestination, configuration);
+
+        var sessionId = publisher.GetSessionId(destination, command.ReplyPartitionKey ?? command.PartitionKey);
+        var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(UnitTestExExtensions).FullName!);
+        if (logger?.IsEnabled(LogLevel.Debug) ?? false)
+            LogCloudEvent(logger, "Sending command", publisher.DestinationProvider.CreateFrom(command), publisher.Formatter.ConvertToCloudEvent(command));
+
+        using var cts = new CancellationTokenSource(timeout);
+        await publisher.PublishAsync(cts.Token).ConfigureAwait(false);
+
+        var client = services.GetRequiredService<Asb.ServiceBusClient>();
+        var unmatched = new List<string>();
+
+        try
+        {
+            Asb.ServiceBusReceiver receiver = sessionId is null
+                ? client.CreateReceiver(destination)
+                : await client.AcceptSessionAsync(destination, sessionId, cancellationToken: cts.Token).ConfigureAwait(false);
+
+            await using (receiver.ConfigureAwait(false))
+            {
+                while (true)
+                {
+                    var message = await receiver.ReceiveMessageAsync(TimeSpan.FromSeconds(5), cts.Token).ConfigureAwait(false);
+                    if (message is null)
+                        continue;
+
+                    var replyCloudEvent = message.ToCloudEvent();
+                    var reply = publisher.Formatter.Parse(publisher.Formatter.ConvertFromCloudEvent(replyCloudEvent));
+                    await receiver.CompleteMessageAsync(message, cts.Token).ConfigureAwait(false);
+                    if (reply.CausationId == command.Id)
+                    {
+                        LogCloudEvent(logger, "Received reply", destination, replyCloudEvent);
+                        return reply;
+                    }
+
+                    LogCloudEvent(logger, "Discarded unmatched reply", destination, replyCloudEvent);
+                    unmatched.Add($"{reply.Id} ({reply.Title}; causation {reply.CausationId ?? "<none>"})");
+                }
+            }
+        }
+        catch (Exception ex) when (cts.IsCancellationRequested && (ex is OperationCanceledException || ex is Asb.ServiceBusException { Reason: Asb.ServiceBusFailureReason.ServiceTimeout }))
+        {
+            var session = sessionId is null ? string.Empty : $" session '{sessionId}' of";
+            var skipped = unmatched.Count == 0 ? "No other replies were received." : $"Discarded unmatched replies: {string.Join(", ", unmatched)}.";
+            throw new TimeoutException($"No reply for command '{command.Id}' ({command.Title}) was received from{session} '{destination}' within {timeout}. {skipped}", ex);
+        }
+    }
+
+    /// <summary>
+    /// Logs the full <see cref="CloudEvent"/> and its destination at <see cref="LogLevel.Debug"/>, matching the <see cref="EventPublisherDecorator"/> output.
+    /// </summary>
+    private static void LogCloudEvent(ILogger? logger, string action, string destination, CloudEvent cloudEvent)
+    {
+        if (logger?.IsEnabled(LogLevel.Debug) ?? false)
+            logger.LogDebug("{Action}:{NewLine}{Json}", action, Environment.NewLine, JsonSerializer.Serialize(new { destination, @event = cloudEvent.EncodeToJsonElement() }, _debugJsonSerializerOptions));
     }
 
     #endregion
