@@ -25,9 +25,6 @@ public abstract class ServiceBusReceiverBase<TSubscriber>(ServiceBusClient clien
             {
                 var scopedServiceProvider = ec.ServiceProvider.ThrowIfNull();
 
-                // Instantiate and configure the execution context.
-                Options.ExecutionContextConfigure?.Invoke(ec);
-
                 // Get the subscriber to process the message.
                 var subscriber = Options.SubscriberServiceKey is null
                     ? scopedServiceProvider.GetRequiredService<TSubscriber>()
@@ -139,7 +136,7 @@ public abstract class ServiceBusReceiverBase<TSubscriber>(ServiceBusClient clien
                     // Notify the participating behaviors once per delivery, after the settlement decision has been applied; failures are logged and suppressed by the subscriber.
                     await subscriber.NotifyDispositionAsync(esa, recorder.CreateDisposition(error, cancelled, paused), cancellationToken).ConfigureAwait(false);
                 }
-            }, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }, Options.ExecutionContextConfigure is null ? null : (_, ec) => Options.ExecutionContextConfigure(ec), cancellationToken).ConfigureAwait(false);
         }
         finally
         {

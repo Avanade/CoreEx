@@ -266,8 +266,6 @@ public abstract class TimerHostedServiceBase : HostedServiceBase
 
             await CoreEx.ExecutionContext.RunScopedAsync(ServiceProvider, async (ec, scopedCancellationToken) =>
             {
-                ExecutionContextConfigure?.Invoke(ec);
-
                 await HostedServiceInvoker.InvokeAsync(this, async (_, cancellationToken) =>
                 {
                     // Enable logging scope data.
@@ -328,7 +326,7 @@ public abstract class TimerHostedServiceBase : HostedServiceBase
                         }
                     }
                 }, scopedCancellationToken).ConfigureAwait(false);
-            }, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }, ExecutionContextConfigure is null ? null : (_, ec) => ExecutionContextConfigure(ec), cancellationToken).ConfigureAwait(false);
 
             if (immediate && ++consecutiveExecutionCount > MaxConsecutiveExecutions)
             {
