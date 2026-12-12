@@ -22,6 +22,7 @@ global using CoreEx.Entities.Abstractions;
 global using CoreEx.Entities;
 global using CoreEx.Events.Publishing;
 global using CoreEx.Events.Subscribing;
+global using CoreEx.Events.Subscribing.Replies;
 global using CoreEx.Events;
 global using CoreEx.Hosting;
 global using CoreEx.Http.Abstractions;

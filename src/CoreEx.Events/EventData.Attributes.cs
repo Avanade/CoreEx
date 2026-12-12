@@ -5,7 +5,9 @@ public partial class EventData
     /// <summary>
     /// Gets the additional attributes.
     /// </summary>
-    /// <remarks>Any attribute key with an underscore ('<c>_</c>') prefix denotes that it is <i>not</i> intended to be published unless explicitly implemented.</remarks>
+    /// <remarks>Any attribute key with an underscore ('<c>_</c>') prefix denotes that it is <i>not</i> intended to be published unless explicitly implemented.
+    /// <para>When serialized as <see cref="EventData"/> JSON the publishable attributes are written as <c>attributes</c>; deserialized values are restored as their CloudEvents-compatible primitive (<see cref="string"/>,
+    /// <see cref="bool"/>, <see cref="int"/> or <see cref="long"/>), otherwise as a <see cref="JsonElement"/>.</para></remarks>
     [JsonIgnore]
     public ConcurrentDictionary<string, object?> Attributes { get; } = new(StringComparer.OrdinalIgnoreCase);
 

@@ -47,10 +47,36 @@ public class ProblemDetails
     /// </summary>
     /// <param name="extensionsKey">The <see cref="Extensions"/> key to use to retrieve the validation errors.</param>
     /// <remarks>Each key in the dictionary represents a field or property name, and the associated value is an array of related error messages for that field.</remarks>
-    public IDictionary<string, string[]>? GetValidationErrors(string? extensionsKey = ErrorsKey) 
-        => Extensions is not null && Extensions.TryGetValue(extensionsKey ?? ErrorsKey, out var errorsObj) && errorsObj is IDictionary<string, object?> errorsDict
-            ? errorsDict.ToDictionary(kvp => kvp.Key, kvp => (kvp.Value as IEnumerable<string>)?.ToArray() ?? [])
-            : null;
+    public IDictionary<string, string[]>? GetValidationErrors(string? extensionsKey = ErrorsKey)
+    {
+        if (Extensions is null || !Extensions.TryGetValue(extensionsKey ?? ErrorsKey, out var errorsObj))
+            return null;
+
+        if (errorsObj is IDictionary<string, string[]> typedErrorsDictionary)
+            return typedErrorsDictionary.ToDictionary(kvp => kvp.Key, kvp => GetValidationErrorMessages(kvp.Value));
+
+        if (errorsObj is IDictionary<string, object?> errorsDictionary)
+            return errorsDictionary.ToDictionary(kvp => kvp.Key, kvp => GetValidationErrorMessages(kvp.Value));
+
+        if (errorsObj is JsonElement { ValueKind: JsonValueKind.Object } errorsElement)
+            return errorsElement.EnumerateObject().ToDictionary(property => property.Name, property => GetValidationErrorMessages(property.Value));
+
+        return null;
+    }
+
+    /// <summary>
+    /// Gets validation messages from an in-memory or JSON-deserialized validation error value.
+    /// </summary>
+    private static string[] GetValidationErrorMessages(object? value)
+    {
+        if (value is IEnumerable<string> messages)
+            return [.. messages];
+
+        if (value is JsonElement { ValueKind: JsonValueKind.Array } messagesElement)
+            return [.. messagesElement.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!)];
+
+        return [];
+    }
 
     /// <summary>
     /// Gets or sets the extensions for the problem details.

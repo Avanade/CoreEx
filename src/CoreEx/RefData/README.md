@@ -8,6 +8,8 @@
 
 `ReferenceDataOrchestrator` is the central singleton that manages one or more `IReferenceDataProvider` implementations, loads their collections into an `IReferenceDataCache` (backed by `IHybridCache`), and exposes a unified async API for querying any reference data type by CLR type, name, or code. It also maintains an `AsyncLocal` current instance, so JSON converters and validator rules can resolve reference data without explicit orchestrator injection.
 
+On a cache miss, the provider load runs in a separate worker task and a fresh DI scope using `ExecutionContext.RunScopedInheritedAsync`. It inherits approved execution metadata from a snapshot of the caller; the ambient transaction, service provider, timestamp, messages and attributes are not flowed into the provider scope.
+
 The `IReferenceDataContext` scoping mechanism allows per-request filtering: e.g. returning only `IsActive` items for public API responses while allowing infrastructure to load all items. The `[ReferenceData<T>]` source-generator attribute on a contract property wires up the JSON code serialization and validator integration automatically.
 
 ## Key capabilities

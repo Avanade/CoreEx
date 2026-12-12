@@ -1,6 +1,7 @@
 using CoreEx.Http;
 using CoreEx.Http.Abstractions;
 using System.Net;
+using System.Text.Json;
 
 namespace CoreEx.Test.Unit.Http;
 
@@ -62,6 +63,39 @@ public class ProblemDetailsExceptionTests
         ex.Extensions.Should().ContainKey("custom").WhoseValue.Should().Be("value");
         ex.Extensions.Should().NotContainKey(HttpNames.ErrorCodeName);
         ex.Extensions.Should().NotContainKey(HttpNames.ErrorTypeName);
+    }
+
+    [Test]
+    public void GetValidationErrors_DeserializedProblemDetails_ReturnsErrorsGroupedByProperty()
+    {
+        var expected = new Dictionary<string, string[]>
+        {
+            ["name"] = ["Name is required.", "Name is too short."],
+            ["quantity"] = ["Quantity must be positive."]
+        };
+        var json = JsonSerializer.Serialize(new { errors = expected });
+        var problemDetails = JsonSerializer.Deserialize<ProblemDetails>(json, JsonDefaults.SerializerOptions);
+
+        problemDetails.Should().NotBeNull();
+        problemDetails!.GetValidationErrors().Should().BeEquivalentTo(expected);
+    }
+
+    [Test]
+    public void GetValidationErrors_InMemoryProblemDetails_ReturnsErrorsGroupedByProperty()
+    {
+        var expected = new Dictionary<string, string[]>
+        {
+            ["name"] = ["Name is required."]
+        };
+        var problemDetails = new ProblemDetails
+        {
+            Extensions = new Dictionary<string, object?>
+            {
+                [ProblemDetails.ErrorsKey] = expected
+            }
+        };
+
+        problemDetails.GetValidationErrors().Should().BeEquivalentTo(expected);
     }
 
     [Test]

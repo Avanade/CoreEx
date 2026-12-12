@@ -62,7 +62,7 @@ See the [Extended Exceptions](#extended-exceptions) section below for the full l
 
 ## Workflow correlation
 
-`ExecutionContext.CorrelationId` is optional workflow metadata, independent of trace IDs, message IDs and causation. Null means absent; CoreEx never generates a fallback. A non-null value must contain 1-256 visible ASCII characters without whitespace or commas. Casing is preserved, and invalid programmatic assignments throw `ArgumentException` without changing the previous value. `CreateCopy()` copies it; `RunScopedAsync()` retains explicit-only metadata propagation.
+`ExecutionContext.CorrelationId` is optional workflow metadata, independent of trace IDs, message IDs and causation. Null means absent; CoreEx never generates a fallback. A non-null value must contain 1-256 visible ASCII characters without whitespace or commas. Casing is preserved, and invalid programmatic assignments throw `ArgumentException` without changing the previous value. `CreateCopy()` copies context metadata; `RunScopedAsync()` does not inherit metadata, while `RunScopedInheritedAsync()` invokes the virtual `InheritFrom()` hook.
 
 Automatic workflow correlation is enabled by default. Set `CoreEx:Correlation:Enabled` to `false` in host configuration to disable automatic HTTP capture/validation and response echo, HTTP-client propagation, event creation snapshots, receive enrichment, correlation logging scopes and the `correlation.id` activity attribute. Configure it consistently before starting the host; do not change it during an execution. Explicitly assigned context, HTTP and event values remain application-owned, and stored or explicitly supplied message correlation is still formatted and relayed. This setting does not remove existing `messaging.message.conversation_id` transport tags or control third-party instrumentation. `WithCorrelationId` still validates explicit values. Configuration is resolved from the host or the ambient `ExecutionContext.ServiceProvider`; independently invoked receive helpers without either have no host configuration and default to enabled.
 
@@ -76,7 +76,7 @@ See [HTTP capture and responses](../CoreEx.AspNetCore/README.md#http-correlation
 
 ## Nested scoped execution
 
-Use `ExecutionContext.RunScopedAsync` for independently scoped units within an existing request, invocation, or file coordinator. It creates an async DI scope, resolves `ExecutionContext` through the registered factory, invokes optional context configuration before the operation resolves business services, and awaits the operation and scope disposal. Both value-returning and non-value-returning overloads are available. Results return unchanged; faults and cancellation propagate.
+Use `ExecutionContext.RunScopedAsync` for independently scoped units within an existing request, invocation, or file coordinator when no context metadata should be inherited. Use `ExecutionContext.RunScopedInheritedAsync` when approved metadata should flow from the ambient context, or pass an explicit parent when ambient flow is suppressed. Both methods create an async DI scope, resolve `ExecutionContext` through the registered factory, invoke optional context configuration, then await the operation and scope disposal. Value-returning and non-value-returning overloads are available. Results return unchanged; faults and cancellation propagate.
 
 ```csharp
 var result = await ExecutionContext.RunScopedAsync(serviceProvider, async (context, ct) =>
@@ -95,9 +95,19 @@ var result = await ExecutionContext.RunScopedAsync(serviceProvider, async (conte
 }, cancellationToken: cancellationToken).ConfigureAwait(false);
 ```
 
-The parent is detached non-destructively before DI resolution and restored after disposal on success, Result failure, configuration/factory/operation/disposal faults, or cancellation. The caller retains its ambient context while the asynchronous unit is pending; nested and concurrent units use separate scopes and contexts. Ordinary `AddExecutionContext` resolution retains its existing reset-and-replace behavior; this helper does not change host middleware or timer ownership.
+Use the inherited variant when approved metadata from the caller should flow into the child scope:
 
-Registered factories must return fresh scope-owned contexts, not singleton or parent instances. No parent fields are copied implicitly: deliberately select trusted user/tenant/culture and approved metadata in `configure`, including custom properties on derived contexts. Do not copy the parent service provider, timestamp, messages, mutable accumulators, or operation state. Registration callbacks run during context resolution; context-dependent business services must be resolved only after the helper's configuration callback. The helper does not establish a transaction or idempotency guarantee, retry operations, or make unawaited work safe. DI owns dependency disposal; if a dependency's disposal throws, the helper still disposes its context and restores the parent, but cannot guarantee disposal of other services that DI skipped.
+```csharp
+await ExecutionContext.RunScopedInheritedAsync(serviceProvider, async (context, ct) =>
+{
+    var service = context.ServiceProvider.ThrowIfNull().GetRequiredService<OrderService>();
+    await service.ExecuteAsync(order, ct).ConfigureAwait(false);
+}, cancellationToken: cancellationToken).ConfigureAwait(false);
+```
+
+The parent is detached non-destructively before DI resolution and the original ambient context is restored after disposal on success, Result failure, configuration/factory/operation/disposal faults, or cancellation. The caller retains its ambient context while the asynchronous unit is pending; nested and concurrent units use separate scopes and contexts. Ordinary root `AddExecutionContext` resolution retains its existing reset-and-replace behavior.
+
+Registered factories must return fresh scope-owned contexts, not singleton or parent instances. By default, no parent fields are inherited. `RunScopedInheritedAsync` calls `InheritFrom` to copy user, tenant, correlation, UI culture, related-text preference, and operation type; derived contexts can override it for trusted custom metadata. The `configure` callback runs afterwards and may override or clear inherited values. Service provider, timestamp, messages and attributes remain child-local; this does not copy active operation state. Registration callbacks run during context resolution; context-dependent business services must be resolved only after the helper's configuration callback. The helper does not establish a transaction or idempotency guarantee, retry operations, or make unawaited work safe. DI owns dependency disposal; if a dependency's disposal throws, the helper still disposes its context and restores the parent, but cannot guarantee disposal of other services that DI skipped.
 
 ## Optional patch values
 

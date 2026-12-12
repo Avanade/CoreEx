@@ -40,6 +40,8 @@ If the developer means an event, stop and use `coreex-app-service` — nothing o
 - Receiving/handling a command — `coreex-command-subscribe-e2e`
 - A synchronous call that needs an answer — `coreex-adapter` (typed HTTP client)
 
+Where the sender needs an asynchronous outcome, set `EventData.ReplyTo` to the sender's own domain; a target with `ReplyToSubscriberBehavior` replies best effort (`.reply.succeeded` / `.reply.failed` titles) to the sender's command queue `{Destination}-{sender-domain}`, which the sender must receive via [`coreex-command-subscribe-e2e`](../coreex-command-subscribe-e2e/SKILL.md). Replies are not guaranteed — time out and deduplicate by `CausationId`.
+
 ## Workflow Overview
 
 1. **Read Feature Configuration** — `messaging-provider` must be `ServiceBus`; `outbox-enabled` decides outbox vs direct; `rop-enabled` decides `Result<T>` vs exceptions.

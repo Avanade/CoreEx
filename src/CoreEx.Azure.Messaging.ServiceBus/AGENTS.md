@@ -135,6 +135,8 @@ internal static readonly ErrorHandler DefaultErrorHandler = new ErrorHandler()
     .Add<NotFoundException>(_ => ErrorHandling.CompleteAsInformation);
 ```
 
+Set the receiver options' `MaxDeliveryCount` to the entity's maximum delivery count (or lower) so the final allowed delivery of a `Retry`, `None` or unclassified failure is settled by the receiver as per MaxDeliveryErrorHandling (default DeadLetter; also Catastrophic or CompleteAs*) rather than abandoned; this yields a terminal disposition (for example, a failure command reply) that a broker-initiated dead-letter would not. It defaults to `null` (disabled); a value above the entity maximum has no effect, and `Catastrophic` handling is unchanged. Functions hosts set the equivalent `FunctionServiceBusOptions` (`MaxDeliveryCount`/`MaxDeliveryErrorHandling`) passed to `FunctionReceiveAsync`.
+
 ## Do Not
 
 - Do not register `AddAzureServiceBusPublisher` as the default publisher when using the transactional outbox — pass `addAsDefaultIEventPublisher: false`.

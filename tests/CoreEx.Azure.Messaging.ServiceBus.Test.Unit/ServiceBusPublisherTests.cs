@@ -135,4 +135,21 @@ public class ServiceBusPublisherTests : WithGenericTester<EntryPoint>
                 await sbp.PublishAsync();
             }).AssertSuccess();
     });
+
+    [Test]
+    public void GetSessionId_MatchesPublishingStrategyAndDestinationSettings()
+    {
+        var client = new ServiceBusClient("Endpoint=sb://localhost/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        var sbp = new ServiceBusPublisher(client) { SessionIdStrategy = ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId, SessionIdPartitionSize = 8 };
+        sbp.DestinationSettings["as-is"] = new() { SessionIdStrategy = ServiceBusSessionStrategy.UsePartitionKeyAsIs };
+        sbp.DestinationSettings["none"] = new() { SessionIdStrategy = ServiceBusSessionStrategy.None };
+        sbp.DestinationSettings["small"] = new() { SessionIdPartitionSize = 2 };
+
+        sbp.GetSessionId("default", "abc").Should().Be(Data.PartitionKey.GetPartitionIdAsString("abc", 8));
+        sbp.GetSessionId("small", "abc").Should().Be(Data.PartitionKey.GetPartitionIdAsString("abc", 2));
+        sbp.GetSessionId("as-is", "abc").Should().Be("abc");
+        sbp.GetSessionId("as-is", null).Should().Be(ServiceBusPublisher.DefaultNoPartitionKeySessionId);
+        sbp.GetSessionId("default", null).Should().Be(Data.PartitionKey.GetPartitionIdAsString(ServiceBusPublisher.DefaultNoPartitionKeySessionId, 8));
+        sbp.GetSessionId("none", "abc").Should().BeNull();
+    }
 }

@@ -15,11 +15,15 @@ public static partial class CoreExReferenceDataExtensions
     /// <param name="healthCheck">Indicates whether a corresponding <see cref="ReferenceDataOrchestratorHealthCheck"/> should be configured.</param>
     /// <param name="healthCheckName">The health check name; defaults to '<c>reference-data-orchestrator</c>'.</param>
     /// <returns>The <see cref="IServiceCollection"/>.</returns>
-    /// <remarks>Also, registers the <see cref="ReferenceDataHybridCache"/> as the required <see cref="IReferenceDataCache"/> scoped service.</remarks>
+    /// <remarks>Also, registers the <see cref="ReferenceDataHybridCache"/> as the required <see cref="IReferenceDataCache"/> scoped service.
+    /// <para>The host must register a scoped <see cref="CoreEx.ExecutionContext"/> (see <c>AddExecutionContext()</c>) as cache-miss loads execute within a new scope; an <see cref="InvalidOperationException"/> is thrown when the <see cref="ReferenceDataOrchestrator"/> is resolved without one.</para></remarks>
     public static IServiceCollection AddReferenceDataOrchestrator(this IServiceCollection services, Func<IServiceProvider, ReferenceDataOrchestrator> orchestratorFactory, bool healthCheck = true, string? healthCheckName = "reference-data-orchestrator")
     {
         services.ThrowIfNull().AddSingleton(sp =>
         {
+            if (sp.GetService<IServiceProviderIsService>() is { } isService && !isService.IsService(typeof(CoreEx.ExecutionContext)))
+                throw new InvalidOperationException($"The {nameof(ReferenceDataOrchestrator)} requires a scoped '{nameof(CoreEx.ExecutionContext)}' service registration; ensure 'AddExecutionContext()' is invoked during service configuration.");
+
             var orchestrator = orchestratorFactory(sp);
             if (orchestrator == null)
                 throw new InvalidOperationException("The ReferenceDataOrchestrator factory returned a null value.");

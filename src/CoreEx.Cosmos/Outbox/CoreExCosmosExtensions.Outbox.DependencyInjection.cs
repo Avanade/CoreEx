@@ -32,7 +32,7 @@ public static class CoreExCosmosOutboxExtensions
     /// destination <see cref="IEventPublisher"/>, since the choice of destination is host-specific. A destination <see cref="IEventPublisher"/> (e.g. an Azure Service Bus one, via
     /// <c>CoreEx.Azure.Messaging.ServiceBus</c>'s <c>AddAzureServiceBusPublisher</c>) must also be registered, or every batch throws once the Change Feed Processor delivers it - see
     /// <see cref="CosmosDbOutboxRelayProcessor.ProcessBatchAsync(IReadOnlyCollection{CosmosDbOutboxEvent}, CancellationToken)"/> remarks and the package <c>AGENTS.md</c>/<c>README.md</c> "Outbox Relay"
-    /// section for a worked example. <see cref="CosmosDbEventPublisher"/> (the outbox <i>write-side</i> publisher) must never be registered for this role.</para></remarks>
+    /// section for a worked example. The host must also register scoped execution contexts with <c>AddExecutionContext()</c>; the relay creates one for each batch. <see cref="CosmosDbEventPublisher"/> (the outbox <i>write-side</i> publisher) must never be registered for this role.</para></remarks>
     public static IHostApplicationBuilder AddCosmosDbOutboxRelayHostedService(this IHostApplicationBuilder builder, string containerId, int? servicesCount = null, string? leaseContainerId = null, string? serviceKeyPrefix = null,
         Action<IServiceProvider, CosmosDbOutboxRelayOptions>? configureOptions = null, Action<IServiceProvider, CosmosDbOutboxRelayHostedService>? configure = null)
     {

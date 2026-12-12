@@ -19,7 +19,7 @@ public class ReservationConfirmSubscriber : SubscribedBase
     protected async override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default)
     {
         var referenceId = @event.Key.Required();
-        await _service.ConfirmReservationAsync(referenceId).ConfigureAwait(false);
-        return Result.Success;
+        var movements = await _service.ConfirmReservationAsync(referenceId, cancellationToken).ConfigureAwait(false);
+        return args.SetReplyResultData(movements);
     }
 }

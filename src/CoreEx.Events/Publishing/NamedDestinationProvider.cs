@@ -10,7 +10,7 @@ namespace CoreEx.Events.Publishing;
 /// <item><description><see cref="MessageType.Event"/>: the <see cref="Destination"/>; the <see cref="EventData.DomainName"/> is ignored.</description></item>
 /// <item><description><see cref="MessageType.Command"/>: the <see cref="Destination"/> followed by the <see cref="AppendSeparatorCharacter"/> and the <see cref="EventData.DomainName"/> (the <i>target</i> domain). Where the domain name is <see langword="null"/> or empty the command is
 /// <i>self-addressed</i>; that is, the <see cref="IHostSettings.DomainName"/> of the current host is used (matching the <see cref="EventFormatter"/> title defaulting). An <see cref="InvalidOperationException"/> is thrown where there is no <see cref="IHostSettings"/> available to resolve it.</description></item>
-/// <item><description>Any other <see cref="MessageType"/> (i.e. <see cref="MessageType.ReplyTo"/>) is not supported and will result in a <see cref="NotSupportedException"/>.</description></item>
+/// <item><description><see cref="MessageType.ReplyTo"/>: the <see cref="Destination"/> followed by the <see cref="AppendSeparatorCharacter"/> and the target requester domain in <see cref="EventData.DomainName"/>.</description></item>
 /// </list>
 /// <para>The command domain segment is normalized to invariant lowercase; the base destination and explicitly supplied destination names are unchanged.</para>
 /// <para>Where a dead-letter destination is requested, the <see cref="AppendSeparatorCharacter"/> and '<c>dead-letter</c>' are appended to the resulting name.</para>
@@ -37,6 +37,19 @@ public class NamedDestinationProvider : IDestinationProvider
     public Func<string, string> DomainNameFormatter { get; init => field = value.ThrowIfNull(); } = dn => dn.ToLowerInvariant();
 
     /// <summary>
+    /// Gets or sets the optional requester domains that are allowed to receive replies.
+    /// </summary>
+    /// <remarks>Defaults to <see langword="null"/>, meaning any requester domain that passes the <see cref="ReplyToDomainValidator"/> is allowed. Broker send permissions remain the primary access control; this allowlist is optional defence in depth.</remarks>
+    public ISet<string>? AllowedReplyToDomains { get; set; }
+
+    /// <summary>
+    /// Gets or sets the optional validator applied to the formatted requester domain of a <see cref="MessageType.ReplyTo"/> message.
+    /// </summary>
+    /// <remarks>The requester domain originates from an incoming message so is untrusted. Defaults to <see cref="IsSimpleDomainToken"/>, which suits most brokers (including Azure Service Bus) and prevents a reply targeting an arbitrary entity path.
+    /// Replace where the messaging subsystem permits other valid names, or set to <see langword="null"/> to defer validation to the messaging subsystem.</remarks>
+    public Func<string, bool>? ReplyToDomainValidator { get; set; } = IsSimpleDomainToken;
+
+    /// <summary>
     /// Gets the base destination name (i.e. topic).
     /// </summary>
     /// <remarks>Where not explicitly set (initialized), the '<c>CoreEx:Events:Destination</c>' configuration setting is used (or '<c>default</c>' where not configured). The configured value is resolved on first access and then retained.
@@ -60,8 +73,46 @@ public class NamedDestinationProvider : IDestinationProvider
         {
             MessageType.Event => CreateFrom(Destination, isDeadLetter),
             MessageType.Command => CreateFrom($"{Destination}{AppendSeparatorCharacter}{GetCommandDomainName(domainName)}", isDeadLetter),
+            MessageType.ReplyTo => CreateFrom($"{Destination}{AppendSeparatorCharacter}{GetReplyDomainName(domainName)}", isDeadLetter),
             _ => throw new NotSupportedException($"The message type '{messageType}' is not supported.")
         };
+    }
+
+    /// <summary>
+    /// Gets the required target requester domain name for a reply.
+    /// </summary>
+    private string GetReplyDomainName(string? domainName)
+    {
+        if (string.IsNullOrWhiteSpace(domainName))
+            throw new InvalidOperationException($"A domain name is required for '{nameof(MessageType.ReplyTo)}' messages.");
+
+        var formatted = DomainNameFormatter(domainName);
+        if (ReplyToDomainValidator is not null && !ReplyToDomainValidator(formatted))
+            throw new InvalidOperationException($"The requester domain '{formatted}' is not a valid reply domain name.");
+
+        if (AllowedReplyToDomains is not null && !AllowedReplyToDomains.Contains(formatted))
+            throw new InvalidOperationException($"The requester domain '{formatted}' is not allowed to receive replies.");
+
+        return formatted;
+    }
+
+    /// <summary>
+    /// Determines whether the value is a simple domain token: starts with an ASCII letter or digit, followed by ASCII letters, digits, '<c>.</c>', '<c>_</c>' or '<c>-</c>'.
+    /// </summary>
+    /// <param name="value">The value to validate.</param>
+    /// <returns><see langword="true"/> where a simple domain token; otherwise, <see langword="false"/>.</returns>
+    public static bool IsSimpleDomainToken(string value)
+    {
+        if (string.IsNullOrEmpty(value) || !char.IsAsciiLetterOrDigit(value[0]))
+            return false;
+
+        foreach (var c in value)
+        {
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-'))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>

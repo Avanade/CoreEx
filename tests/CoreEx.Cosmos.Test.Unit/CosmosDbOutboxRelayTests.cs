@@ -31,6 +31,7 @@ public class CosmosDbOutboxRelayTests : CosmosTestBase
     private static ServiceProvider CreateServiceProvider(IEventPublisher eventPublisher)
     {
         var services = new ServiceCollection();
+        services.AddExecutionContext();
         services.AddScoped<ICosmosDb>(_ => CreateCosmosDb());
         services.AddSingleton(eventPublisher);
         return services.BuildServiceProvider();
@@ -356,6 +357,7 @@ public class CosmosDbOutboxRelayTests : CosmosTestBase
         var cosmosDb = new CosmosDb(client, TestDatabase.Id);
         var publisher = new TestEventPublisher();
         using var sp = new ServiceCollection()
+            .AddExecutionContext()
             .AddScoped<ICosmosDb>(_ => new CosmosDb(client, TestDatabase.Id))
             .AddSingleton<IEventPublisher>(publisher).BuildServiceProvider();
         var processor = new CosmosDbOutboxRelayProcessor(sp, containerId, NullLogger<CosmosDbOutboxRelayProcessor>.Instance)

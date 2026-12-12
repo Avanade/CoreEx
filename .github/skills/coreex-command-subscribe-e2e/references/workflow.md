@@ -51,11 +51,11 @@ Subject rule: `{parent}.{domain}.{entity}.{action}` (e.g. `contoso.products.rese
 
 ## Phase 4 — L1 Sequence
 
-1. **Contract** ([`coreex-contract`](../coreex-contract/SKILL.md)) — payload only. The command's contract is owned and versioned here; publishers conform to it.
-2. **Migration + repository** ([`coreex-db-migration`](../coreex-db-migration/SKILL.md), [`coreex-repository`](../coreex-repository/SKILL.md)) — only when new state is persisted.
-3. **Validator/policy** ([`coreex-validator`](../coreex-validator/SKILL.md), [`coreex-policy`](../coreex-policy/SKILL.md)) — payload validation via `ValueValidator` in the subscriber; I/O guards via a policy.
-4. **App service** ([`coreex-app-service`](../coreex-app-service/SKILL.md)) — the action; mutation + any events inside `_unitOfWork.TransactionAsync(...)`. **Commands must be idempotent**: delivery is at-least-once, so re-applying an already-applied command must succeed (or map to `CompleteAsInformation`).
-5. **Subscriber** ([`coreex-subscriber`](../coreex-subscriber/SKILL.md)) — `[ScopedService, Subscribe("...")]` on a `SubscribedBase` (or `SubscribedBase<T>`). Set `ErrorHandler` for the expected outcomes from Q5, e.g.:
+1. **Contract** ([`coreex-contract`](../../coreex-contract/SKILL.md)) — payload only. The command's contract is owned and versioned here; publishers conform to it.
+2. **Migration + repository** ([`coreex-db-migration`](../../coreex-db-migration/SKILL.md), [`coreex-repository`](../../coreex-repository/SKILL.md)) — only when new state is persisted.
+3. **Validator/policy** ([`coreex-validator`](../../coreex-validator/SKILL.md), [`coreex-policy`](../../coreex-policy/SKILL.md)) — payload validation via `ValueValidator` in the subscriber; I/O guards via a policy.
+4. **App service** ([`coreex-app-service`](../../coreex-app-service/SKILL.md)) — the action; mutation + any events inside `_unitOfWork.TransactionAsync(...)`. **Commands must be idempotent**: delivery is at-least-once, so re-applying an already-applied command must succeed (or map to `CompleteAsInformation`).
+5. **Subscriber** ([`coreex-subscriber`](../../coreex-subscriber/SKILL.md)) — `[ScopedService, Subscribe("...")]` on a `SubscribedBase` (or `SubscribedBase<T>`). Set `ErrorHandler` for the expected outcomes from Q5, e.g.:
 
 ```csharp
 internal static readonly ErrorHandler DefaultErrorHandler = new ErrorHandler()
@@ -75,6 +75,7 @@ builder.Services.AzureServiceBusReceiving()
     {
         var o = ServiceBusSessionReceiverOptions.CreateForQueue("{destination}-{domain}");
         o.SessionProcessorOptions.MaxConcurrentSessions = 4;
+        o.MaxDeliveryCount = 10;    // Match the queue's maximum delivery count; the final retrying delivery is settled (dead-lettered) by CoreEx.
         return o;
     }, "receiver-commands")
     .WithKeyedSubscribedSubscriber("subscriber-commands")
@@ -83,6 +84,7 @@ builder.Services.AzureServiceBusReceiving()
 ```
 
 - The hosted-service key is also the **health-check name** and the `/hosted-services/<key>/...` pause/resume name — keep it descriptive.
+- Ask whether requesters expect **best-effort replies** (`EventData.ReplyTo`). If so, add the reply behavior: `.WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) => s.Behaviors.Add(new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>())))`; the handler needs no reply code unless it returns a result via `args.SetReplyResultData(...)`. See [command replies](/.github/instructions/coreex-event-subscribers.instructions.md#command-replies-best-effort).
 - The queue must be session-enabled in topology. Its publisher may use `CoreEx:Host:ServiceBus:Destinations:{exact-queue-name}` for a destination-specific session strategy or bucket count; that producer-side setting is independent of this receiver's `MaxConcurrentSessions`.
 - A missing queue makes the hosted service fail to start (health check goes unhealthy) — that is the symptom to expect if topology is skipped.
 - The receiving Subscribe host does **not** need an outbound publisher unless the handler emits events.
@@ -99,7 +101,7 @@ new CreateQueueOptions("{destination}-{domain}") { RequiresSession = true }
 
 ## Phase 6 — Subscribe tests (`coreex-test-subscribe`)
 
-Invoke [`coreex-test-subscribe`](../coreex-test-subscribe/SKILL.md). Per command:
+Invoke [`coreex-test-subscribe`](../../coreex-test-subscribe/SKILL.md). Per command:
 
 - **Success**: build the command, resolve the **keyed** subscriber, receive it, assert the state change / outbox events:
 
@@ -121,7 +123,7 @@ r.IsSuccess.Should().BeTrue();
 
 ## Phase 7 — Aspire (`coreex-aspire`)
 
-When an `aspire/` folder exists, invoke [`coreex-aspire`](../coreex-aspire/SKILL.md):
+When an `aspire/` folder exists, invoke [`coreex-aspire`](../../coreex-aspire/SKILL.md):
 
 1. Add the queue (session-enabled) to the Aspire topology class, same name.
 2. The Subscribe host must be in the AppHost with `WithReference` to the service bus and its database (existing pattern).

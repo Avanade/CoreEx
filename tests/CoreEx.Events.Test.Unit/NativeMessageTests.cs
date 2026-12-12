@@ -85,7 +85,7 @@ public class NativeMessageTests
     }
 
     [Test]
-    public void NativeMarker_DoesNotRequireMessageType()
+    public void NativeMarker_WithoutMessageTypeDefaultsToEvent()
     {
         var envelope = new CloudEvent([CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudEventAttributeType.Boolean)]) { Id = "id", Type = "test", Source = new Uri("urn:test") };
         envelope[CloudEventExtensionAttributes.NativeName] = true;

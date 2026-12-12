@@ -81,7 +81,7 @@ The HTTP integration is registered with `AddIdempotencyProvider()` and an explic
 
 > **Read vs write split**: Products separates read and write operations into distinct controllers (`ProductController` / `ProductReadController`, `MovementController` / `MovementReadController`). This keeps each controller focused and mirrors the CQRS-style split at the service level. There is no framework requirement to do this — it is a developer organizational choice.
 
-> **See also**: [`WebApi`](../../src/CoreEx.AspNetCore/WebApis/WebApi.cs) · [`[IdempotencyKey]`](../../src/CoreEx.AspNetCore/Http/IdempotencyKeyAttribute.cs) · [Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis)
+> **See also**: [`WebApi`](../../src/CoreEx.AspNetCore/Mvc/WebApi.cs) · [`[IdempotencyKey]`](../../src/CoreEx.AspNetCore/Mvc/IdempotencyKeyAttribute.cs) · [Minimal APIs](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis)
 
 ### Tracked asynchronous commands (operations)
 
@@ -195,7 +195,7 @@ app.MapControllers();
 app.MapHealthChecks();
 ```
 
-> **See also**: [`AddMvcWebApi`](../../src/CoreEx.AspNetCore/WebApis/WebApiServiceCollectionExtensions.cs) · [`AddDynamicServicesUsing`](../../src/CoreEx/DependencyInjection/ServiceCollectionExtensions.cs)
+> **See also**: [`AddMvcWebApi`](../../src/CoreEx.AspNetCore/CoreExAspNetCoreExtensions.DependencyInjection.cs) · [`AddDynamicServicesUsing`](../../src/CoreEx/CoreExExtensions.DependencyInjection.cs)
 
 ---
 
@@ -267,7 +267,7 @@ Instead, every relay (SQL Server/Postgres via `DatabaseOutboxRelayBase`, and Cos
 - **`LinkTraceContext`** — adds one [`ActivityLink`](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/distributed-tracing-instrumentation-walkthroughs#activity-and-activitylink) per distinct originating trace onto the relay's own batch-level span — the correct W3C/OTel mechanism for a many-to-one, causally-related-but-not-nested fan-in operation.
 - **`EmitRelayMarkers`** — in addition, starts and immediately ends a small `outbox.relay.publish` marker `Activity` **per relayed event**, parented directly to that event's own originating `ActivityContext` (via `ActivitySource.StartActivity(name, kind, parentContext)`, not the relay's ambient activity) and tagged with `outbox.destination`/`outbox.event.id`/`outbox.event.type`. Each marker also carries a back-link to the batch-level relay span. This is what makes the relay hop deterministically visible from *within* the originating trace regardless of batch size — the piece that was previously missing from a PUT's own trace view. Markers are emitted on the dedicated `CoreEx.Events.Outbox.Relay` `ActivitySource`, registered via `WithCoreExEventsSources()` - named to sit alongside the batch-span sources `CoreEx.Database.Outbox.Relay` and `CoreEx.Cosmos.Outbox.Relay` as the `*.Outbox.Relay` family.
 
-> **See also**: [`PostgresOutboxRelay`](../../src/CoreEx.Database.Postgres/PostgresOutboxRelay.cs) · [`SqlServerOutboxRelay`](../../src/CoreEx.Database.SqlServer/SqlServerOutboxRelay.cs) · [Transactional Outbox pattern](https://learn.microsoft.com/en-us/azure/architecture/best-practices/transactional-outbox-cosmos) · [`MapHostedServices`](../../src/CoreEx.AspNetCore/WebApis/WebApiServiceCollectionExtensions.cs)
+> **See also**: [`PostgresOutboxRelay`](../../src/CoreEx.Database.Postgres/Outbox/PostgresOutboxRelay.cs) · [`SqlServerOutboxRelay`](../../src/CoreEx.Database.SqlServer/Outbox/SqlServerOutboxRelay.cs) · [Transactional Outbox pattern](https://learn.microsoft.com/en-us/azure/architecture/best-practices/transactional-outbox-cosmos) · [`MapHostedServices`](../../src/CoreEx.AspNetCore/CoreExAspNetCoreExtensions.DependencyInjection.cs)
 
 ---
 
@@ -349,8 +349,13 @@ builder.Services.AzureServiceBusReceiving()
 
 // A second receiver for the domain's command queue (commands are addressed to a single consuming domain by the NamedDestinationProvider).
 builder.Services.AzureServiceBusReceiving()
-    .WithSessionReceiver(_ => ServiceBusSessionReceiverOptions.CreateForQueue("contoso-products"), "receiver-commands")
-    .WithKeyedSubscribedSubscriber("subscriber-commands")
+    .WithSessionReceiver(_ =>
+    {
+        var o = ServiceBusSessionReceiverOptions.CreateForQueue("contoso-products");
+        o.MaxDeliveryCount = 10;   // Matches the queue; the final retrying delivery is dead-lettered by CoreEx so a failure reply is sent.
+        return o;
+    }, "receiver-commands")
+    .WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) => s.Behaviors.Add(new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>())))
     .WithHostedService("hosted-subscriber-commands")
     .Build();
 
@@ -360,9 +365,11 @@ app.MapHostedServices();  // Exposes pause/resume management endpoints.
 
 A single host can consume both a topic subscription and a command queue; each receiver, subscriber and hosted service needs its own service key (the optional `serviceKey` on `WithReceiver`/`WithSessionReceiver`). Publishing hosts register `AddNamedDestinationProvider()` so events go to the shared topic and commands to `{topic}-{domain}` queues; relay hosts need no provider as the destination is persisted in the outbox.
 
+**Command replies.** The command subscriber adds `ReplyToSubscriberBehavior`, so a command published with `EventData.ReplyTo` receives a best-effort `Succeeded`/`Failed` reply after settlement on the requester's `{topic}-{requester-domain}` queue; handlers can return a result via `args.SetReplyResultData(...)`. `MaxDeliveryCount` ensures the final retrying delivery is settled (and replied to) by CoreEx rather than dead-lettered silently by the broker. See [best-effort command replies](../../src/CoreEx.Events/README.md#best-effort-command-replies).
+
 `AddSubscribersUsing<T>()` scans the assembly containing `T` and auto-registers every class decorated with `[Subscribe]`, so adding a new subscriber requires only creating the class — no `Program.cs` edits are needed.
 
-**Tracked commands.** The command receiver adds `DatabaseOperationSubscriberBehavior` so it wraps the handler and any transaction-sensitive behaviors; purely observational behaviors may wrap it outside. The host registers `AddPostgresOperationStore()` on the same scoped `PostgresDatabase` as the unit of work and outbox. For a tracked command the behavior claims the operation, runs the handler inside the outermost unit-of-work transaction, and completes the operation in that transaction. The business changes, the handler's outbox events and the result data therefore commit or roll back together; untracked messages pass through unchanged. The pipeline does not enforce the registration, its ordering or the shared database. A tracked-only handler should call `args.EnsureTrackedOperation()` before business work.
+**Tracked commands.** The command receiver adds `DatabaseOperationSubscriberBehavior` so it wraps the handler and any transaction-sensitive behaviors; purely observational behaviors may wrap it outside. The host registers `AddPostgresOperationStore()` on the same scoped `PostgresDatabase` as the unit of work and outbox. For a tracked command the behavior claims the operation, runs the handler inside the outermost unit-of-work transaction, and completes the operation in that transaction. The business changes, the handler's outbox events and the result data therefore commit or roll back together; untracked messages pass through unchanged. The pipeline does not enforce the registration, its ordering or the shared database. The operation APIs are extensions in `CoreEx.Database.Operations` and store per-delivery state in `EventSubscriberArgs.Properties`; import that namespace in the handler project. A tracked-only handler should call `args.EnsureTrackedOperation()` before business work.
 
 ```csharp
 // Program.cs (Subscribe host) — the existing command receiver; no separate host or pipeline.
@@ -382,7 +389,7 @@ public class InventoryAdjustSubscriber(IMovementService service) : SubscribedBas
 }
 ```
 
-`SetOperationResultData`, `SetOperationResultLocation` and `SetOperationProgressAsync` throw when no tracked operation is active, so a handler that also accepts untracked messages must not call them for those messages. The two result setters return `Result.Success` so they can be the handler's final `return`; that means the result was captured for this attempt, not that the operation completed, and invalid use is thrown rather than returned as a failure. Work on other connections or external systems is not made atomic by the behavior.
+`SetOperationResultData`, `SetOperationResultLocation` and `SetOperationProgressAsync` throw when no tracked operation is active, so a handler that also accepts untracked messages must check `args.IsTrackedOperation` before calling them. The two result setters return `Result.Success` so they can be the handler's final `return`; that means the result was captured for this attempt, not that the operation completed, and invalid use is thrown rather than returned as a failure. Work on other connections or external systems is not made atomic by the behavior.
 
 > **See also**: [`SubscribedBase`](../../src/CoreEx.Events/Subscribing/SubscribedBase.cs) · [`SubscribedBase<T>`](../../src/CoreEx.Events/Subscribing/SubscribedBase.cs) · [`ErrorHandler`](../../src/CoreEx.Events/Subscribing/ErrorHandler.cs) · [`AddSubscribedManager`](../../src/CoreEx.Azure.Messaging.ServiceBus) · [Competing Consumers pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/competing-consumers)
 

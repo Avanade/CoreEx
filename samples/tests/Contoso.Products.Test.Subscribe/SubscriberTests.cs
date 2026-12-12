@@ -10,6 +10,7 @@ public partial class SubscriberTests : WithApiTester<Contoso.Products.Subscribe.
     {
         await Test.MigratePostgresDataAsync<TestData>(["mutate-data.seed.yaml"], DbMigration.ConfigureMigrationArgs).ConfigureAwait(false);
         await Test.ClearFusionCacheAsync().ConfigureAwait(false);
+        await Test.ResetAzureServiceBusAsync(Common.ServiceBus.GetQueues(), Common.ServiceBus.GetTopicsAndSubscriptions()).ConfigureAwait(false);
 
         Test.UseExpectedPostgresOutboxPublisher();
     }

@@ -279,6 +279,40 @@ public class CorrelationTests
         processor.Values.Should().Equal("parent", null, "child", "parent");
     }
 
+    [Test]
+    public async Task TimerExecutionContextConfigure_CorrelationIsCapturedByLoggingScope()
+    {
+        var processor = new CorrelationLogProcessor("probe");
+        using var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
+            .AddLogging(builder => builder.AddOpenTelemetry(options =>
+            {
+                options.IncludeScopes = true;
+                options.AddProcessor(processor);
+            }))
+            .AddExecutionContext()
+            .BuildServiceProvider();
+        var factory = services.GetRequiredService<ILoggerFactory>();
+        var timer = new CorrelationTimer(services, factory.CreateLogger("timer"), factory.CreateLogger("probe"))
+        {
+            FirstInterval = TimeSpan.FromMilliseconds(5),
+            Interval = TimeSpan.FromMinutes(1),
+            ExecutionContextConfigure = ec => ec.CorrelationId = "timer"
+        };
+
+        await timer.StartAsync(CancellationToken.None);
+        try
+        {
+            await timer.Executed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            await timer.StopAsync(CancellationToken.None);
+        }
+
+        processor.Values.Should().Equal("timer");
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task FactoryClients_PropagateAcrossRetriesAndRespectRequestOverrides(bool typed)
@@ -458,6 +492,22 @@ public class CorrelationTests
 
     private sealed class CorrelationInvoker : CoreEx.Invokers.InvokerBase<object> { }
 
+    private sealed class CorrelationTimer(IServiceProvider serviceProvider, ILogger logger, ILogger probe) : CoreEx.Hosting.TimerHostedServiceBase(serviceProvider, logger)
+    {
+        public TaskCompletionSource Executed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override Task<bool> OnExecuteAsync(ExecutionContext executionContext, CancellationToken cancellationToken)
+        {
+            if (!Executed.Task.IsCompleted)
+            {
+                probe.LogInformation("Executed.");
+                Executed.TrySetResult();
+            }
+
+            return Task.FromResult(false);
+        }
+    }
+
     private sealed class ActivityProcessor : OpenTelemetry.BaseProcessor<Activity>
     {
         public List<string?> Values { get; } = [];
@@ -473,7 +523,7 @@ public class CorrelationTests
         }
     }
 
-    private sealed class CorrelationLogProcessor : OpenTelemetry.BaseProcessor<LogRecord>
+    private sealed class CorrelationLogProcessor(string? categoryName = null) : OpenTelemetry.BaseProcessor<LogRecord>
     {
         private readonly List<List<object?>> _scopes = [];
 
@@ -481,6 +531,9 @@ public class CorrelationTests
 
         public override void OnEnd(LogRecord data)
         {
+            if (categoryName is not null && data.CategoryName != categoryName)
+                return;
+
             var scopes = new List<object?>();
             data.ForEachScope((scope, state) => state.Add(scope.Scope), scopes);
             _scopes.Add(scopes);

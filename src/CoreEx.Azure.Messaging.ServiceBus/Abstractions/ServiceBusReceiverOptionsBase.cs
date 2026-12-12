@@ -79,6 +79,36 @@ public abstract class ServiceBusReceiverOptionsBase
     } = ErrorHandling.None;
 
     /// <summary>
+    /// Gets or sets the maximum delivery count at which a failure that would otherwise be redelivered is instead converted to the <see cref="MaxDeliveryErrorHandling"/>; <see langword="null"/> (default) disables.
+    /// </summary>
+    /// <remarks>Set to the entity's configured maximum delivery count (or lower). On reaching it, a <see cref="ErrorHandling.Retry"/>, <see cref="ErrorHandling.None"/> or unclassified failure is settled by the receiver
+    /// as per the <see cref="MaxDeliveryErrorHandling"/> rather than abandoned, producing a terminal settlement and disposition (for example, a failure reply) where the broker would otherwise dead-letter the message
+    /// silently. A value greater than the entity's maximum has no effect as the broker dead-letters first. <see cref="ErrorHandling.Catastrophic"/> handling is unchanged.
+    /// <para>Must be greater than zero; otherwise, an <see cref="ArgumentOutOfRangeException"/> is thrown.</para></remarks>
+    public int? MaxDeliveryCount
+    {
+        get;
+        set
+        {
+            if (value.HasValue)
+                ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(value.Value, 0);
+
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the <see cref="ErrorHandling"/> to use when the <see cref="MaxDeliveryCount"/> has been reached; defaults to <see cref="ErrorHandling.DeadLetter"/>.
+    /// </summary>
+    /// <remarks>Valid values are <see cref="ErrorHandling.DeadLetter"/>, <see cref="ErrorHandling.Catastrophic"/>, <see cref="ErrorHandling.CompleteAsSilent"/>, <see cref="ErrorHandling.CompleteAsInformation"/>,
+    /// <see cref="ErrorHandling.CompleteAsWarning"/> or <see cref="ErrorHandling.CompleteAsError"/>; leave the <see cref="MaxDeliveryCount"/> unset to defer to the broker instead.</remarks>
+    public ErrorHandling MaxDeliveryErrorHandling
+    {
+        get;
+        set => field = value.ThrowWhen(value => !ServiceBusReceiverBase.IsValidMaxDeliveryErrorHandling(value));
+    } = ErrorHandling.DeadLetter;
+
+    /// <summary>
     /// Indicates whether to initiate a pause on the underlying receiver when a <see cref="ErrorHandling.Catastrophic"/> error occurs; defaults to <see langword="true"/>.
     /// </summary>
     /// <remarks>Where the receiver has been paused, it will then need to be manually resumed.</remarks>

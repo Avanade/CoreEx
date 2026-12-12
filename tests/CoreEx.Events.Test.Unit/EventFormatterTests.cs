@@ -22,6 +22,8 @@ public class EventFormatterTests
             AuthTypeAttributeName = "at",
             AuthIdAttributeName = "aid",
             ReplyToAttributeName = "rt",
+            ReplyPartitionKeyAttributeName = "rpk",
+            MessageTypeAttributeName = "mt",
             TitlePrefix = "prefix",
             SourceBaseUri = new Uri("https://base/"),
             DomainName = "dn"
@@ -35,6 +37,8 @@ public class EventFormatterTests
         ef.AuthTypeAttributeName.Should().Be("at");
         ef.AuthIdAttributeName.Should().Be("aid");
         ef.ReplyToAttributeName.Should().Be("rt");
+        ef.ReplyPartitionKeyAttributeName.Should().Be("rpk");
+        ef.MessageTypeAttributeName.Should().Be("mt");
         ef.TitlePrefix.Should().Be("prefix");
         ef.SourceBaseUri.Should().Be(new Uri("https://base/"));
         ef.DomainName.Should().Be("dn");
@@ -125,6 +129,15 @@ public class EventFormatterTests
     }
 
     [Test]
+    public void ConvertToCloudEvent_Event_OmitsMessageTypeAndRoundTrips()
+    {
+        var ef = new EventFormatter { PartitionKeyIsRequired = false };
+        var ce = ef.ConvertToCloudEvent(new EventData { Id = "id1", Title = "dom.ent.act", Source = new Uri("urn:src") });
+        ce[ef.MessageTypeAttributeName].Should().BeNull();
+        ef.ConvertFromCloudEvent(ce).MessageType.Should().Be(MessageType.Event);
+    }
+
+    [Test]
     public void Format_Command_NoDomainName_SelfAddressesUsingFormatterDomain()
     {
         var ef = new EventFormatter { TitlePrefix = "pre", DomainName = "self", PartitionKeyIsRequired = false };
@@ -208,6 +221,8 @@ public class EventFormatterTests
             Key = "k1",
             PartitionKey = "pk1",
             ReplyTo = "reply",
+            ReplyPartitionKey = "reply-key",
+            MessageType = MessageType.Command,
             UserType = AuthenticationType.AccountUser,
             UserId = "user1",
             TraceParent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
@@ -234,6 +249,8 @@ public class EventFormatterTests
         ce[ef.TenantIdAttributeName].Should().Be(ed.TenantId);
         ce.GetPartitionKey().Should().Be(ed.PartitionKey);
         ce[ef.ReplyToAttributeName].Should().Be(ed.ReplyTo);
+        ce[ef.ReplyPartitionKeyAttributeName].Should().Be(ed.ReplyPartitionKey);
+        ce[ef.MessageTypeAttributeName].Should().Be("command");
         ce[ef.AuthTypeAttributeName].Should().Be("user");
         ce[ef.AuthIdAttributeName].Should().Be(ed.UserId);
         ce[ef.TraceParentAttributeName].Should().Be(ed.TraceParent);
@@ -253,6 +270,8 @@ public class EventFormatterTests
         ed2.DataSchemaVersion.Should().Be(ed.DataSchemaVersion);
         ed2.TenantId.Should().Be(ed.TenantId);
         ed2.ReplyTo.Should().Be(ed.ReplyTo);
+        ed2.ReplyPartitionKey.Should().Be(ed.ReplyPartitionKey);
+        ed2.MessageType.Should().Be(ed.MessageType);
         ed2.UserType.Should().Be(ed.UserType);
         ed2.UserId.Should().Be(ed.UserId);
         ed2.TraceParent.Should().Be(ed.TraceParent);
@@ -262,6 +281,14 @@ public class EventFormatterTests
         ed2.Title.Should().Be(ed.Title);
         ed2.Attributes.Should().ContainKey("foo");
         ed2.Attributes.Should().NotContainKey("_internal");
+    }
+
+    [Test]
+    public void Convert_LegacyCloudEvent_WithoutMessageType_DefaultsToEvent()
+    {
+        var cloudEvent = new CloudEvent { Id = "legacy", Type = "products.product.updated", Source = new Uri("urn:products") };
+
+        new EventFormatter().ConvertFromCloudEvent(cloudEvent).MessageType.Should().Be(MessageType.Event);
     }
 
     [Test]

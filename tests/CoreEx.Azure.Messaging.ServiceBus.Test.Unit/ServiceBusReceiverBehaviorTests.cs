@@ -219,6 +219,55 @@ public class ServiceBusReceiverBehaviorTests
         behavior.Dispositions.Should().BeEmpty();
     }
 
+    [Test]
+    public async Task Dispatched_UnmatchedSubscriberInvokesOptedInBehaviorAndCallback()
+    {
+        var (receiver, behavior, actions) = CreateDispatched("test.entity.unknown", includeUnmatched: true);
+
+        await receiver.ProcessAsync(actions);
+
+        actions.Settlements.Should().Equal("complete");
+        behavior.Attempts.Should().ContainSingle();
+        behavior.Subscribers.Should().ContainSingle().Which.Should().BeNull();
+        behavior.Events.Should().ContainSingle().Which!.Title.Should().Be("test.entity.unknown");
+        behavior.Dispositions.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Settlement = SubscriberSettlement.Completed, Classification = (ErrorHandling?)ErrorHandling.CompleteAsSilent });
+    }
+
+    [Test]
+    public async Task Dispatched_AmbiguousSubscriberIsNotDeferredAsUnmatched()
+    {
+        var (receiver, behavior, actions) = CreateDispatched("test.entity.created", includeUnmatched: true, ambiguous: true);
+
+        await receiver.ProcessAsync(actions);
+
+        actions.Settlements.Should().ContainSingle();
+        behavior.Attempts.Should().BeEmpty();
+        behavior.Dispositions.Should().BeEmpty();
+    }
+
+    [TestCase(3, "dead-letter", SubscriberSettlement.DeadLettered)]
+    [TestCase(2, "abandon", SubscriberSettlement.Abandoned)]
+    public async Task MaxDeliveryCount_DeadLettersRetryOnFinalDelivery(int deliveryCount, string expected, SubscriberSettlement settlement)
+    {
+        var (receiver, behavior, actions) = Create((_, _) => Task.FromResult<Result>(new EventSubscriberRetryException("Transient.")), o => o.MaxDeliveryCount = 3, deliveryCount);
+
+        await receiver.ProcessAsync(actions);
+
+        actions.Settlements.Should().Equal(expected);
+        behavior.Dispositions.Should().ContainSingle().Which.Settlement.Should().Be(settlement);
+    }
+
+    [Test]
+    public async Task MaxDeliveryErrorHandling_CompletesWhereConfigured()
+    {
+        var (receiver, behavior, actions) = Create((_, _) => Task.FromResult<Result>(new EventSubscriberRetryException("Transient.")), o => { o.MaxDeliveryCount = 3; o.MaxDeliveryErrorHandling = ErrorHandling.CompleteAsWarning; }, 3);
+
+        await receiver.ProcessAsync(actions);
+
+        actions.Settlements.Should().Equal("complete");
+        behavior.Dispositions.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Settlement = SubscriberSettlement.Completed, Classification = (ErrorHandling?)ErrorHandling.CompleteAsWarning });
+    }
+
     [TestCase(false, true)]
     [TestCase(true, false)]
     public async Task TrackedRedelivery_UsesOneDeliveryScopeWhilePreprocessingRetryStaysInProcess(bool retryBeforeBehavior, bool includeAttributes)
@@ -251,26 +300,31 @@ public class ServiceBusReceiverBehaviorTests
         actions.Settlements.Should().Equal(retryBeforeBehavior ? "complete" : "abandon");
     }
 
-    private static (TestReceiver<NativeSubscriber> Receiver, RecordingBehavior Behavior, RecordingActions Actions) Create(Func<ServiceBusReceivedMessage, CancellationToken, Task<Result>> receive, Action<ServiceBusReceiverOptions>? configure = null)
+    private static (TestReceiver<NativeSubscriber> Receiver, RecordingBehavior Behavior, RecordingActions Actions) Create(Func<ServiceBusReceivedMessage, CancellationToken, Task<Result>> receive, Action<ServiceBusReceiverOptions>? configure = null, int deliveryCount = 0)
     {
         var behavior = new RecordingBehavior();
         var subscriber = new NativeSubscriber(receive);
         subscriber.Behaviors.Add(behavior);
 
         var services = new ServiceCollection().AddExecutionContext().AddSingleton(subscriber).BuildServiceProvider();
-        var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{}"), messageId: "message-id");
+        var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{}"), messageId: "message-id", deliveryCount: deliveryCount);
         return (new TestReceiver<NativeSubscriber>(CreateClient(), CreateOptions(configure), services), behavior, new RecordingActions(message));
     }
 
-    private static (TestReceiver<ServiceBusSubscribedSubscriber> Receiver, RecordingBehavior Behavior, RecordingActions Actions) CreateDispatched(string type)
+    private static (TestReceiver<ServiceBusSubscribedSubscriber> Receiver, RecordingBehavior Behavior, RecordingActions Actions) CreateDispatched(string type, bool includeUnmatched = false, bool ambiguous = false)
     {
-        var behavior = new RecordingBehavior();
+        var behavior = new RecordingBehavior { IncludeUnmatched = includeUnmatched };
         var services = new ServiceCollection()
             .AddExecutionContext()
             .AddScoped<CreatedSubscribed>()
+            .AddScoped<DuplicateCreatedSubscribed>()
             .AddSingleton(sp =>
             {
-                var subscriber = new ServiceBusSubscribedSubscriber(new SubscribedManager().AddSubscriber<CreatedSubscribed>(), new EventFormatter(), NullLogger<ServiceBusSubscriberBase>.Instance);
+                var manager = new SubscribedManager().AddSubscriber<CreatedSubscribed>();
+                if (ambiguous)
+                    manager.AddSubscriber<DuplicateCreatedSubscribed>();
+
+                var subscriber = new ServiceBusSubscribedSubscriber(manager, new EventFormatter(), NullLogger<ServiceBusSubscriberBase>.Instance);
                 subscriber.Behaviors.Add(behavior);
                 return subscriber;
             })
@@ -421,6 +475,8 @@ public class ServiceBusReceiverBehaviorTests
     {
         public bool ThrowOnDisposition { get; set; }
 
+        public bool IncludeUnmatched { get; init; }
+
         public List<int> Attempts { get; } = [];
 
         public List<SubscriberDisposition> Dispositions { get; } = [];
@@ -446,6 +502,12 @@ public class ServiceBusReceiverBehaviorTests
 
     [Subscribe("test.entity.created")]
     private sealed class CreatedSubscribed : SubscribedBase
+    {
+        protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default) => Result.SuccessTask;
+    }
+
+    [Subscribe("test.entity.created")]
+    private sealed class DuplicateCreatedSubscribed : SubscribedBase
     {
         protected override Task<Result> OnReceiveAsync(EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken = default) => Result.SuccessTask;
     }

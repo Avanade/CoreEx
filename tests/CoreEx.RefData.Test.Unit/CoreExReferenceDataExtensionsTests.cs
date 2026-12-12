@@ -20,6 +20,7 @@ public class CoreExReferenceDataExtensionsTests
     {
         var sc = new ServiceCollection();
         sc.AddSingleton(Mock.Of<ILogger<ReferenceDataOrchestrator>>());
+        sc.AddExecutionContext();
         return sc;
     }
 
@@ -46,6 +47,18 @@ public class CoreExReferenceDataExtensionsTests
 
         Action act = () => sp.GetRequiredService<ReferenceDataOrchestrator>();
         act.Should().Throw<InvalidOperationException>().WithMessage("*factory returned a null*");
+    }
+
+    [Test]
+    public void NoExecutionContextRegistered_ThrowsOnResolve()
+    {
+        var sc = new ServiceCollection();
+        sc.AddSingleton(Mock.Of<ILogger<ReferenceDataOrchestrator>>());
+        sc.AddReferenceDataOrchestrator(DefaultFactory);
+        using var sp = sc.BuildServiceProvider();
+
+        Action act = () => sp.GetRequiredService<ReferenceDataOrchestrator>();
+        act.Should().Throw<InvalidOperationException>().WithMessage("*AddExecutionContext()*");
     }
 
     [Test]

@@ -43,3 +43,5 @@ products:
     - { movement_id: ^3, product_id: ^31, quantity: -3, reference_id: ^1000, movement_kind_code: I, movement_status_code: P, unit_of_measure_code: EA }
     - { movement_id: ^4, product_id: ^24, quantity: -2, reference_id: ^1001, movement_kind_code: I, movement_status_code: P, unit_of_measure_code: EA }
     - { movement_id: ^5, product_id: ^28, quantity: -1, reference_id: ^1001, movement_kind_code: I, movement_status_code: P, unit_of_measure_code: EA }
+    - { movement_id: ^6, product_id: ^28, quantity: -1, reference_id: ^1002, movement_kind_code: I, movement_status_code: P, unit_of_measure_code: EA }
+    - { movement_id: ^7, product_id: ^28, quantity: -1, reference_id: ^1003, movement_kind_code: I, movement_status_code: P, unit_of_measure_code: EA }
