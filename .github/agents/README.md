@@ -59,7 +59,7 @@ The manifest records only `coreex-version`. Package adoption is determined from 
 
 `CoreEx.Template` packages the documentation at release time. `coreex-ai` installs it; `/coreex-docs-sync` reinstalls the bundle from the release matching the project's CoreEx NuGet version.
 
-**`.github/docs/coreex/`** — 12 architecture/setup docs:
+**`.github/docs/coreex/`** — 14 architecture/setup docs:
 
 | File | Content |
 |------|---------|
@@ -75,10 +75,14 @@ The manifest records only `coreex-version`. Package adoption is determined from 
 | `aspire.md` | Aspire orchestration for local distributed development and E2E testing |
 | `local-dev.md` | Local infrastructure, connection strings, and startup sequences |
 | `application-scaffolding-guide.md` | Choosing and composing solution/host templates |
+| `messaging.md` | Events vs commands, outbox, settlement, duplicates, command replies (automatic and deferred), tracked operations, orchestration guidance |
+| `orchestration.md` | Durable Task SDK hosting with the Durable Task Scheduler and orchestration patterns |
 
 **`.github/docs/coreex/agents/`** — 22 per-package AI usage guides, including `CoreEx.IO`, `CoreEx.Cosmos`, `CoreEx.Azure.Functions`, `CoreEx.Azure.Storage.Blobs` and `CoreEx.Redis`. All guides are synced unconditionally so the agent can guide on packages the project hasn't adopted. The cache also includes File and relational Database configuration references under `files/` and `database/`, plus their schemas under `schema/`.
 
 **`.github/docs/coreex/manifest.txt`** — records `coreex-version`, stamped by the installed template release.
+
+The cache is read-only in consumer repositories: `README.md` and a banner at the top of every cached markdown file say so, because `/coreex-docs-sync` replaces the whole bundle. Local guidance belongs in the consumer's own `AGENTS.md` or instruction files; the sources are maintained in the CoreEx repository.
 
 ### Staleness triggers
 

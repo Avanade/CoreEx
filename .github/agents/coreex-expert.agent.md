@@ -85,10 +85,14 @@ Check `.github/docs/coreex/` for a local cache first (see [Local doc cache](#loc
 - [Testing](https://github.com/Avanade/CoreEx/blob/main/samples/docs/testing.md) — unit, integration, API, Subscribe, and Relay test patterns with concrete examples.
 - [Tooling](https://github.com/Avanade/CoreEx/blob/main/samples/docs/tooling.md) — `*.CodeGen` and `*.Database` project run order, generated-file ownership, schema generation.
 - [Aspire](https://github.com/Avanade/CoreEx/blob/main/samples/docs/aspire.md) — Aspire orchestration for local distributed development and E2E testing.
+- [Messaging](https://github.com/Avanade/CoreEx/blob/main/docs/messaging.md) — broker-neutral transport model, events vs commands, outbox, settlement, duplicates, automatic and deferred command replies, tracked operations, and when to choose a reply, domain event, tracked operation or orchestration.
+- [Orchestration](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md) — Durable Task SDK hosting with the Durable Task Scheduler and orchestration patterns.
 
 ## Local doc cache
 
 `dotnet new coreex-ai` bakes `.github/instructions/`, `.github/skills/`, `.github/prompts/`, this agent, and the doc cache below into the project **at the exact `CoreEx.Template` version installed** — it is a version-pinned snapshot, not a live fetch. `/coreex-docs-sync` re-applies that same install (`dotnet new coreex-ai --force`, pinned to the version matching the project's referenced `CoreEx` NuGet package) to refresh the whole bundle at once. There is no live GitHub `main` fetch anywhere in this flow — prefer local copies over GitHub URLs whenever they are present.
+
+Never edit or recommend editing files under `.github/docs/coreex/`: they carry a do-not-edit banner and are replaced wholesale on refresh. Put project-specific guidance in the consumer's own `AGENTS.md` or instruction files, and raise CoreEx documentation corrections against the CoreEx repository.
 
 | Folder | Contents |
 |---|---|

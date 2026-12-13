@@ -819,6 +819,8 @@ public class ProductRepository : Repository<Product>
 
 ## Messaging & Events
 
+> See the [Messaging guide](messaging.md) for how events, commands, the outbox, settlement, command replies, tracked operations and orchestration fit together.
+
 ### EventData Abstraction
 
 **Pattern:** Format-agnostic event envelope that decouples event definition from transport.
@@ -977,7 +979,7 @@ Use orchestration when a process needs one or more of these characteristics:
 
 CoreEx samples include orchestration hosted in standard .NET worker processes using the Durable Task SDK with a DTS backend, including local emulator support and containerized hosting alignment.
 
-See [Orchestration with the Durable Task SDK](orchestration.md) for detailed guidance and examples.
+See [Orchestration with the Durable Task SDK](orchestration.md) for detailed guidance and examples, and [orchestration guidance](messaging.md#orchestration-guidance) for choosing between replies, domain events, tracked operations and orchestration.
 
 ---
 

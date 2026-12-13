@@ -138,6 +138,26 @@ public abstract class DatabaseOperationSubscriberTestsBase
     }
 
     [Test]
+    public async Task DeferredReply_IsRejectedAndRollsBackBusinessAndOutbox()
+    {
+        var options = new FixtureOptions();
+        using var provider = CreateProvider(options);
+        var id = await CreateOperationAsync(provider);
+
+        var result = await RunAttemptAsync(provider, options, id, null, async (services, args, ct) =>
+        {
+            await WriteBusinessAsync(services, options, id, ct);
+            QueueEvent(services, id);
+            CoreEx.Events.Subscribing.Replies.EventReplyExtensions.DeferReply(args).Should().NotBeNull();
+            return Result.Success;
+        }, replyTo: "orders");
+
+        result.Error.Should().BeOfType<EventSubscriberDeadLetterException>();
+        (await ReadStateAsync(provider, id)).Status.Should().Be(OperationStatus.Failed);
+        (await ReadCountsAsync(provider, id)).Should().Be((0, 0));
+    }
+
+    [Test]
     public async Task CancellationBeforeCompletion_RollsBackBusinessAndOutbox()
     {
         var options = new FixtureOptions();
@@ -376,19 +396,25 @@ public abstract class DatabaseOperationSubscriberTestsBase
         });
 
     private Task<Result> RunAttemptAsync(ServiceProvider provider, FixtureOptions options, Guid id, string? tenant,
-        Func<IServiceProvider, EventSubscriberArgs, CancellationToken, Task<Result>> handler, string operationName = "submit", Action<IServiceProvider>? configure = null)
+        Func<IServiceProvider, EventSubscriberArgs, CancellationToken, Task<Result>> handler, string operationName = "submit", Action<IServiceProvider>? configure = null, string? replyTo = null)
         => InScopeAsync(provider, tenant, services =>
         {
             configure?.Invoke(services);
             PrepareAttempt(services, options);
-            return InvokeAsync(id, tenant, operationName, handler, default);
+            return InvokeAsync(id, tenant, operationName, handler, default, replyTo: replyTo);
         });
 
-    private static Task<Result> InvokeAsync(Guid id, string? tenant, string operationName, Func<IServiceProvider, EventSubscriberArgs, CancellationToken, Task<Result>> handler, CancellationToken cancellationToken, string? eventTenantOverride = null, bool disableTenantCheck = false, EventFormatter? formatter = null)
+    private static Task<Result> InvokeAsync(Guid id, string? tenant, string operationName, Func<IServiceProvider, EventSubscriberArgs, CancellationToken, Task<Result>> handler, CancellationToken cancellationToken, string? eventTenantOverride = null, bool disableTenantCheck = false, EventFormatter? formatter = null, string? replyTo = null)
     {
         var subscriber = new TestSubscriber(handler, formatter) { TenantIdMismatchHandling = disableTenantCheck ? null : ErrorHandling.Catastrophic };
         subscriber.Behaviors.Add(new DatabaseOperationSubscriberBehavior());
         var @event = new EventData { Id = Guid.NewGuid().ToString("D"), Title = "proof.domain.command.submit", Source = new Uri("urn:proof"), TenantId = eventTenantOverride ?? tenant, OperationId = id.ToString("D"), OperationName = operationName };
+        if (replyTo is not null)
+        {
+            @event.MessageType = CoreEx.Events.MessageType.Command;
+            @event.ReplyTo = replyTo;
+        }
+
         return subscriber.ReceiveAsync(new EventFormatter().ConvertToCloudEvent(@event), new EventSubscriberArgs(), cancellationToken);
     }
 
