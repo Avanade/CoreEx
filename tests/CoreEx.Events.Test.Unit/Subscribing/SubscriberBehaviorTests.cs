@@ -407,8 +407,9 @@ public class SubscriberBehaviorTests
     {
         var publisher = new RecordingReplyPublisher();
         var subscriber = new TestSubscriber((_, args, _) => args.SetReplyResultLocation(new Uri("https://products/reservations/1"), "application/json").AsTask());
-        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher) { TitleFormatter = (r, o) => $"custom.{r.Action}.{o}" });
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher, new EventReplyOptions { TitleFormatter = (c, o) => $"custom.{c.RequestTitle}.{o}" }));
         var request = EventData.CreateCommand("products", "product", "reserve");
+        request.Title = "reserve";
         request.ReplyTo = "orders";
         var args = new EventSubscriberArgs();
 
@@ -424,7 +425,7 @@ public class SubscriberBehaviorTests
 
     [Test]
     public void ReplyBehavior_DefaultTitleFormatterDefersWhereRequestHasNoTitle()
-        => ReplyToSubscriberBehavior.DefaultTitleFormatter(new EventData(), EventReplyOutcome.Failed).Should().BeNull();
+        => EventReplyOptions.DefaultTitleFormatter(new EventReplyContext { ReplyTo = "orders" }, EventReplyOutcome.Failed).Should().BeNull();
 
     [TestCase(0)]
     [TestCase(-1)]
@@ -586,7 +587,7 @@ public class SubscriberBehaviorTests
     public void ReplyBehavior_DefaultFailureDetailsFormatter_SuppressesNonErrorExtendedException()
     {
         var uiex = new UnexpectedInternalException("Sensitive diagnostic.") { Detail = "Sensitive detail." };
-        var details = ReplyToSubscriberBehavior.DefaultFailureDetailsFormatter(new EventSubscriberHandledException(ErrorHandling.DeadLetter, innerException: uiex));
+        var details = EventReplyOptions.DefaultFailureDetailsFormatter(new EventSubscriberHandledException(ErrorHandling.DeadLetter, innerException: uiex));
 
         details.Title.Should().Be(new UnexpectedInternalException().Message);
         details.Detail.Should().BeNull();
@@ -633,7 +634,7 @@ public class SubscriberBehaviorTests
     {
         var publisher = new RecordingReplyPublisher();
         var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
-        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher) { FailureDetailsFormatter = _ => null });
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher, new EventReplyOptions { FailureDetailsFormatter = _ => null }));
         var request = EventData.CreateCommand("products", "product", "reserve");
         request.ReplyTo = "orders";
 
@@ -813,6 +814,148 @@ public class SubscriberBehaviorTests
         reply.ReplyOutcome.Should().Be(EventReplyOutcome.Failed);
         reply.ReplyErrorCode.Should().Be(ReplyToSubscriberBehavior.NotSubscribedErrorCode);
         reply.ToObjectFromJson<CoreEx.Http.Abstractions.ProblemDetails>()!.ErrorCode.Should().Be(ReplyToSubscriberBehavior.NotSubscribedErrorCode);
+    }
+
+    [Test]
+    public async Task DeferReply_SuppressesSuccessReplyAndPersistedContextCreatesMatchingReply()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var options = new EventReplyOptions { TitleFormatter = (c, o) => $"{c.RequestTitle}.reply.{o.ToString().ToLowerInvariant()}" };
+        EventReplyContext? deferred = null;
+        var subscriber = new TestSubscriber((_, args, _) =>
+        {
+            deferred = args.DeferReply()?.WithAttribute("allocationid", "a-1");
+            return Result.SuccessTask;
+        });
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher, options));
+        var request = EventData.CreateCommand("products", "allocation", "allocate").WithKey("order-1");
+        request.Title = "contoso.products.allocation.allocate.v1";
+        request.ReplyTo = "orders";
+        request.ReplyPartitionKey = "order-partition";
+        request.CorrelationId = "workflow-1";
+        request.TenantId = "tenant-a";
+        request.SetAttribute("orderversion", "3");
+        var args = new EventSubscriberArgs();
+
+        (await subscriber.InvokeReceiveAsync(request, args)).IsSuccess.Should().BeTrue();
+        args.IsReplyDeferred.Should().BeTrue();
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+        publisher.Replies.Should().BeEmpty();
+
+        var json = JsonSerializer.Serialize(deferred);
+        using (var document = JsonDocument.Parse(json))
+        {
+            document.RootElement.GetProperty("replyTo").GetString().Should().Be("orders");
+            document.RootElement.GetProperty("requestId").GetString().Should().Be(request.Id);
+            document.RootElement.GetProperty("attributes").EnumerateObject().Select(x => x.Name).Should().Equal("allocationid");
+        }
+
+        using var ec = new CoreEx.ExecutionContext { TenantId = "other-tenant", CorrelationId = "other-workflow" };
+        CoreEx.ExecutionContext.SetCurrent(ec);
+        var reply = EventData.CreateReply(JsonSerializer.Deserialize<EventReplyContext>(json)!, options).WithValue(new { allocated = true });
+
+        reply.MessageType.Should().Be(MessageType.ReplyTo);
+        reply.DomainName.Should().Be("orders");
+        reply.Entity.Should().Be("Reply");
+        reply.Action.Should().Be("Succeeded");
+        reply.Title.Should().Be("contoso.products.allocation.allocate.v1.reply.succeeded");
+        reply.Key.Should().Be("order-1");
+        reply.CausationId.Should().Be(request.Id);
+        reply.CorrelationId.Should().Be("workflow-1");
+        reply.TenantId.Should().Be("tenant-a");
+        reply.PartitionKey.Should().Be("order-partition");
+        reply.ReplyOutcome.Should().Be(EventReplyOutcome.Succeeded);
+        reply.Attributes.Keys.Should().BeEquivalentTo("allocationid", EventReplyExtensions.OutcomeAttributeName);
+        reply.Attributes["allocationid"].Should().Be("a-1");
+    }
+
+    [Test]
+    public async Task DeferReply_TerminalFailureStillSendsAutomaticFailureReply()
+    {
+        var publisher = new RecordingReplyPublisher();
+        var subscriber = new TestSubscriber((_, args, _) =>
+        {
+            args.DeferReply();
+            return Task.FromResult<Result>(new BusinessException("Allocation rejected.") { ErrorCode = "AllocationRejected" });
+        });
+        subscriber.Behaviors.Add(new ReplyToSubscriberBehavior(publisher));
+        var request = EventData.CreateCommand("products", "allocation", "allocate");
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        var result = await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed, Classification = ErrorHandling.CompleteAsError, Error = result.Error });
+
+        var reply = publisher.Replies.Should().ContainSingle().Subject;
+        reply.ReplyOutcome.Should().Be(EventReplyOutcome.Failed);
+        reply.ReplyErrorCode.Should().Be("AllocationRejected");
+    }
+
+    [Test]
+    public async Task DeferReply_ReturnsNullWhereNoReplyRequested()
+    {
+        EventReplyContext? deferred = new() { ReplyTo = "unset" };
+        var subscriber = new TestSubscriber((_, args, _) => { deferred = args.DeferReply(); return Result.SuccessTask; });
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(EventData.CreateCommand("products", "allocation", "allocate"), args);
+
+        deferred.Should().BeNull();
+        args.IsReplyDeferred.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task DeferReply_RejectsInvalidReplyDestinationUpFront()
+    {
+        using var services = new ServiceCollection().AddNamedDestinationProvider("contoso", p => p.AllowedReplyToDomains = new HashSet<string> { "orders" }).BuildServiceProvider();
+        using var ec = new CoreEx.ExecutionContext { ServiceProvider = services };
+        CoreEx.ExecutionContext.SetCurrent(ec);
+        Exception? error = null;
+        var subscriber = new TestSubscriber((_, args, _) =>
+        {
+            try { args.DeferReply(); } catch (Exception ex) { error = ex; }
+            return Result.SuccessTask;
+        });
+        var request = EventData.CreateCommand("products", "allocation", "allocate");
+        request.ReplyTo = "shopping";
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(request, args);
+
+        error.Should().BeOfType<EventSubscriberDeadLetterException>();
+        args.IsReplyDeferred.Should().BeFalse();
+    }
+
+    [TestCase("Upper")]
+    [TestCase("with-dash")]
+    [TestCase("replyoutcome")]
+    [TestCase("tenantid")]
+    [TestCase("id")]
+    [TestCase("dataref")]
+    [TestCase("coreexanything")]
+    public void ReplyContext_RejectsInvalidOrReservedAttributeNames(string name)
+    {
+        var context = new EventReplyContext { ReplyTo = "orders" };
+
+        ((Action)(() => context.WithAttribute(name, "value"))).Should().Throw<ArgumentException>();
+        ((Action)(() => JsonSerializer.Deserialize<EventReplyContext>("{\"replyTo\":\"orders\",\"attributes\":{\"" + name + "\":\"value\"}}"))).Should().Throw<ArgumentException>();
+    }
+
+    [Test]
+    public void CreateFailedReply_UsesExplicitProblemDetailsOrDefaultErrorCode()
+    {
+        var context = new EventReplyContext { ReplyTo = "orders", RequestTitle = "contoso.products.allocation.allocate.v1" };
+
+        var rejected = EventData.CreateFailedReply(context, new CoreEx.Http.Abstractions.ProblemDetails { Title = "Out of stock.", ErrorCode = "OutOfStock" });
+        rejected.Title.Should().Be("contoso.products.allocation.allocate.v1.reply.failed");
+        rejected.ReplyErrorCode.Should().Be("OutOfStock");
+        rejected.Data!.MediaType.Should().Be(MediaTypeNames.Application.ProblemJson);
+        rejected.ToObjectFromJson<CoreEx.Http.Abstractions.ProblemDetails>()!.Title.Should().Be("Out of stock.");
+
+        var unknown = EventData.CreateFailedReply(context, new InvalidOperationException("Sensitive."));
+        unknown.ReplyErrorCode.Should().Be(EventReplyExtensions.FailedErrorCode);
+        unknown.ToObjectFromJson<CoreEx.Http.Abstractions.ProblemDetails>()!.Title.Should().Be(new UnexpectedInternalException().Message);
+        new EventReplyContext { ReplyTo = "orders" }.Attributes.Should().BeNull();
     }
 
     private static CloudEvent CreateCloudEvent(EventData @event)

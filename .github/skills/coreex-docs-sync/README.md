@@ -58,6 +58,7 @@ No arguments required.
 .claude/commands/**
 .github/docs/coreex/
   manifest.txt                             ← coreex-version, stamped by the template — not hand-written
+  README.md                                ← do-not-edit notice; every cached .md also starts with a do-not-edit banner
   local-dev.md
   layers.md
   patterns.md
@@ -70,6 +71,8 @@ No arguments required.
   tooling.md
   aspire.md
   application-scaffolding-guide.md
+  messaging.md
+  orchestration.md
   database/*.md                          ← DbEx configuration and provisioning
   files/*.md                             ← File configuration and migration
   schema/{coreex-dbex,coreex-files}.json

@@ -172,6 +172,8 @@ The included [change log](CHANGELOG.md) details all key changes per published ve
 
 → **[Functions and File Processing Guide](./docs/getting-started-functions.md)** — build a Blob-to-Service-Bus integration with a mocked HTTP backend.
 
+→ **[Messaging Guide](./docs/messaging.md)** — events vs commands, the transactional outbox, settlement, duplicates, automatic and deferred command replies, tracked operations, and orchestration guidance.
+
 ## Samples
 
 The repository includes [Contoso reference samples](./samples/README.md) that implement a fully working multi-domain service topology — Products, Shopping, and Orders — each with an API host, an Outbox Relay host, and an Event Subscriber host.

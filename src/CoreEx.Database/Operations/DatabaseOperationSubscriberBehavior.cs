@@ -146,6 +146,10 @@ public sealed class DatabaseOperationSubscriberBehavior : ISubscriberBehavior
                     if (work.IsFailure)
                         return work;
 
+                    // A deferred reply would complete the operation before the deferred work finishes; the rejection also rolls back the stored reply context.
+                    if (args.IsReplyDeferred)
+                        return new EventSubscriberDeadLetterException("A deferred reply is not supported within a tracked operation.");
+
                     if (!ReferenceEquals(transaction, database.CurrentTransaction) || !ReferenceEquals(transaction.Connection, database.Connection))
                         return new EventSubscriberDeadLetterException("The tracked operation business transaction changed during execution.");
 

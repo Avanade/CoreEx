@@ -129,6 +129,7 @@ The subscriber wires FusionCache with both in-memory (L1) and Redis distributed 
 
 - `.github/docs/coreex/hosts-layer.md` -- subscriber host startup patterns
 - `.github/docs/coreex/patterns.md` -- event and messaging patterns
+- `.github/docs/coreex/messaging.md` -- settlement, duplicates, command replies (automatic and deferred) and orchestration guidance
 - `.github/docs/coreex/local-dev.md` -- running locally with .NET Aspire
 <!-- #if implement-servicebus -->
 - `.github/docs/coreex/agents/CoreEx.Azure.Messaging.ServiceBus.md` -- Service Bus receiver, session config, subscriber patterns

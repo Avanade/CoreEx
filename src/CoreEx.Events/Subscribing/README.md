@@ -52,7 +52,7 @@ When enabled, typed payloads are cleaned once per deserialization with the same 
 | Namespace | Description | Documentation |
 |-----------|-------------|---------------|
 | **`CoreEx.Events.Subscribing.Exceptions`** | Subscriber-specific exception types raised by the error handling pipeline. | [📖 README](./Exceptions/README.md) |
-| **`CoreEx.Events.Subscribing.Replies`** | Best-effort command replies: `ReplyToSubscriberBehavior`, `IEventReplyPublisher`, `EventReplyPublisher`, `EventReplyExtensions`, `EventReplyOutcome`, `EventReplyInvoker`. | [📖 README](./Replies/README.md) |
+| **`CoreEx.Events.Subscribing.Replies`** | Command replies: `ReplyToSubscriberBehavior`, `IEventReplyPublisher`, `EventReplyPublisher`, `EventReplyExtensions`, `EventReplyContext`, `EventReplyOptions`, `EventReplyOutcome`, `EventReplyInvoker`. | [📖 README](./Replies/README.md) |
 
 ## Related namespaces
 

@@ -1,7 +1,7 @@
 namespace CoreEx.Events.Subscribing.Replies;
 
 /// <summary>
-/// Provides reply extension methods for <see cref="EventData"/> (reply attributes) and <see cref="EventSubscriberArgs"/> (handler reply results).
+/// Provides reply extension methods for <see cref="EventData"/> (reply attributes and the shared reply factories) and <see cref="EventSubscriberArgs"/> (handler reply results and deferral).
 /// </summary>
 /// <remarks>The reply metadata is carried using the standard <see cref="EventData.Attributes"/>; with the default <see cref="EventFormatter"/> these are published as CloudEvents extension attributes. The per-delivery reply
 /// state is carried using the standard <see cref="EventSubscriberArgs.Properties"/>, demonstrating how a behavior can extend the subscriber pipeline without changing its core types.</remarks>
@@ -18,6 +18,11 @@ public static class EventReplyExtensions
     /// Gets the reply error code attribute name.
     /// </summary>
     public const string ErrorCodeAttributeName = "replyerrorcode";
+
+    /// <summary>
+    /// Gets the reply error code used where a failure has no known CoreEx error code.
+    /// </summary>
+    public const string FailedErrorCode = "CommandFailed";
 
     /// <summary>
     /// Sets the reply outcome attribute.
@@ -135,12 +140,129 @@ public static class EventReplyExtensions
     /// <param name="args">The <see cref="EventSubscriberArgs"/>.</param>
     public static void SuppressReply(this EventSubscriberArgs args) => GetOrCreateReplyState(args).IsSuppressed = true;
 
+    /// <summary>
+    /// Defers the reply for the current command: the handler takes ownership of sending it later, and the automatic success reply is not sent.
+    /// </summary>
+    /// <param name="args">The <see cref="EventSubscriberArgs"/>.</param>
+    /// <returns>The <see cref="EventReplyContext"/> to persist with the handler's state; or <see langword="null"/> where the current command does not request a reply (so it can be called unconditionally).</returns>
+    /// <remarks>A deferral stands only when the attempt succeeds. Where the attempt fails terminally, the automatic <see cref="EventReplyOutcome.Failed"/> reply is still sent by the <see cref="ReplyToSubscriberBehavior"/>, as the context
+    /// was not persisted. Committing the transaction that stores the context must therefore be the handler's final action; any failure after that commit results in both a failure reply and a later deferred reply.
+    /// <para>The reply destination is validated using the registered <see cref="IDestinationProvider"/> (where any) so an invalid requester domain is rejected now rather than when the deferred reply is added to a later unit of work.
+    /// Later, create the reply with the <see cref="EventData"/> <c>CreateReply</c> or <c>CreateFailedReply</c> extension methods and publish it through the transactional outbox together with the completion state.</para>
+    /// <para>Not supported within a tracked operation (see <c>CoreEx.Database.Operations</c>), as completing the operation would misreport the deferred work as finished.</para></remarks>
+    /// <exception cref="EventSubscriberDeadLetterException">The requester domain is not a valid reply destination.</exception>
+    public static EventReplyContext? DeferReply(this EventSubscriberArgs args)
+    {
+        if (!args.ThrowIfNull().IsReplyRequested)
+            return null;
+
+        var context = EventReplyContext.CreateFrom(args.Event!)!;
+
+        if (ExecutionContext.GetService<IDestinationProvider>() is { } destinationProvider)
+        {
+            try
+            {
+                destinationProvider.CreateNew(MessageType.ReplyTo, context.ReplyTo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new EventSubscriberDeadLetterException("The command reply destination is invalid; the reply cannot be deferred.", ex);
+            }
+        }
+
+        GetOrCreateReplyState(args).IsDeferred = true;
+        return context;
+    }
+
+    extension(EventData)
+    {
+        /// <summary>
+        /// Creates a <see cref="EventReplyOutcome.Succeeded"/> reply from the <see cref="EventReplyContext"/>.
+        /// </summary>
+        /// <param name="context">The <see cref="EventReplyContext"/>.</param>
+        /// <param name="options">The <see cref="EventReplyOptions"/>; defaults to the registered options, or <see cref="EventReplyOptions.Default"/>.</param>
+        /// <returns>The reply <see cref="EventData"/>; set any result using <c>WithValue</c>, <c>WithData</c> or <c>WithDataRef</c>.</returns>
+        /// <remarks>This is the same factory used for automatic replies, so the title, attributes, routing and metadata are identical. The tenant and correlation come from the <paramref name="context"/>, not the ambient
+        /// <see cref="ExecutionContext"/>. Publish through the transactional outbox (for example, <c>IUnitOfWork.Events</c>) together with the completion state; duplicates are possible, so requesters deduplicate by
+        /// <see cref="EventData.CausationId"/>.</remarks>
+        public static EventData CreateReply(EventReplyContext context, EventReplyOptions? options = null) => CreateReplyCore(context, EventReplyOutcome.Succeeded, null, null, EventReplyOptions.Resolve(options));
+
+        /// <summary>
+        /// Creates a <see cref="EventReplyOutcome.Failed"/> reply from the <see cref="EventReplyContext"/> and processing exception.
+        /// </summary>
+        /// <param name="context">The <see cref="EventReplyContext"/>.</param>
+        /// <param name="error">The processing exception; <see langword="null"/> where unknown.</param>
+        /// <param name="options">The <see cref="EventReplyOptions"/>; defaults to the registered options, or <see cref="EventReplyOptions.Default"/>.</param>
+        /// <returns>The reply <see cref="EventData"/>.</returns>
+        /// <remarks>The error code is that of a known (<see cref="IExtendedException.IsError"/>) CoreEx error; otherwise, '<c>CommandFailed</c>'. The data is the <see cref="EventReplyOptions.FailureDetailsFormatter"/> problem details.</remarks>
+        public static EventData CreateFailedReply(EventReplyContext context, Exception? error, EventReplyOptions? options = null)
+        {
+            var resolved = EventReplyOptions.Resolve(options);
+            return CreateReplyCore(context, EventReplyOutcome.Failed, EventReplyOptions.GetErrorCode(error), resolved.FailureDetailsFormatter(error), resolved);
+        }
+
+        /// <summary>
+        /// Creates a <see cref="EventReplyOutcome.Failed"/> reply from the <see cref="EventReplyContext"/> and explicit <see cref="ProblemDetails"/>.
+        /// </summary>
+        /// <param name="context">The <see cref="EventReplyContext"/>.</param>
+        /// <param name="details">The <see cref="ProblemDetails"/> published as the reply data; its <see cref="ProblemDetails.ErrorCode"/> (or '<c>CommandFailed</c>') is the reply error code.</param>
+        /// <param name="options">The <see cref="EventReplyOptions"/>; defaults to the registered options, or <see cref="EventReplyOptions.Default"/>.</param>
+        /// <returns>The reply <see cref="EventData"/>.</returns>
+        /// <remarks>Use where a business failure is determined without an exception; the <paramref name="details"/> are published as-is, so must not contain internal diagnostics.</remarks>
+        public static EventData CreateFailedReply(EventReplyContext context, ProblemDetails details, EventReplyOptions? options = null)
+            => CreateReplyCore(context, EventReplyOutcome.Failed, details.ThrowIfNull().ErrorCode, details, EventReplyOptions.Resolve(options));
+    }
+
+    /// <summary>
+    /// Creates the reply; shared by the automatic and deferred reply paths.
+    /// </summary>
+    private static EventData CreateReplyCore(EventReplyContext context, EventReplyOutcome outcome, string? errorCode, ProblemDetails? details, EventReplyOptions options)
+    {
+        context.ThrowIfNull();
+        var reply = new EventData
+        {
+            DomainName = context.ReplyTo,
+            Entity = "Reply",
+            Action = outcome.ToString(),
+            Title = options.TitleFormatter(context, outcome),
+            Key = context.RequestKey,
+            MessageType = MessageType.ReplyTo,
+            TenantId = context.TenantId,
+            CorrelationId = context.CorrelationId,
+            CausationId = context.RequestId,
+            PartitionKey = context.PartitionKey
+        };
+
+        if (context.Attributes is not null)
+        {
+            foreach (var kvp in context.Attributes)
+            {
+                reply.SetAttribute(kvp.Key, kvp.Value);
+            }
+        }
+
+        reply.SetReplyOutcome(outcome);
+        if (outcome == EventReplyOutcome.Failed)
+            reply.SetReplyErrorCode(string.IsNullOrEmpty(errorCode) ? FailedErrorCode : errorCode);
+
+        if (details is not null)
+            reply.Data = BinaryData.FromBytes(JsonSerializer.SerializeToUtf8Bytes(details, JsonDefaults.SerializerOptions), MediaTypeNames.Application.ProblemJson);
+
+        return reply;
+    }
+
     extension(EventSubscriberArgs args)
     {
         /// <summary>
         /// Indicates whether the current command's automatic reply is suppressed.
         /// </summary>
         internal bool IsReplySuppressed => TryGetReplyState(args)?.IsSuppressed ?? false;
+
+        /// <summary>
+        /// Indicates whether the current attempt has deferred its reply (see <see cref="DeferReply(EventSubscriberArgs)"/>).
+        /// </summary>
+        public bool IsReplyDeferred => TryGetReplyState(args)?.IsDeferred ?? false;
+
 
         /// <summary>
         /// Indicates whether the current (non-native) event requests an automatic reply.
@@ -191,5 +313,10 @@ public static class EventReplyExtensions
         /// Gets or sets whether the reply is suppressed.
         /// </summary>
         public bool IsSuppressed { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the reply is deferred.
+        /// </summary>
+        public bool IsDeferred { get; set; }
     }
 }

@@ -1,0 +1,238 @@
+# Messaging with CoreEx
+
+This guide explains how CoreEx messaging fits together: events and commands, the transactional outbox, receiving and settlement, duplicates, command replies, tracked operations, and when to reach for orchestration. It is a conceptual guide; each section links to the package documentation that owns the detail.
+
+## Table of Contents
+
+- [At a glance](#at-a-glance)
+- [Transport model and terminology](#transport-model-and-terminology)
+- [Events vs commands](#events-vs-commands)
+- [Publishing: transactional outbox and relay](#publishing-transactional-outbox-and-relay)
+- [Receiving: settlement and error handling](#receiving-settlement-and-error-handling)
+- [Duplicates and the inbox](#duplicates-and-the-inbox)
+- [Unmatched messages](#unmatched-messages)
+- [Command replies](#command-replies)
+- [Tracked operations](#tracked-operations)
+- [Orchestration guidance](#orchestration-guidance)
+- [Related documentation](#related-documentation)
+
+## At a glance
+
+| Need | Use | Delivery |
+|---|---|---|
+| Tell anyone interested that something happened | Domain event (`MessageType.Event`) on the shared broadcast destination | At least once, via the outbox |
+| Ask exactly one domain to do something | Command (`MessageType.Command`) on the owning domain's command destination | At least once, via the outbox |
+| Learn the outcome of a command you sent | Command reply (`EventData.ReplyTo`) | Automatic: best effort. Deferred: durable via the replier's outbox |
+| Let an HTTP client poll a long-running in-domain request | Tracked operation (`/operations/{id}`) | Durable state in the operation store |
+| Coordinate several steps, waits, timeouts and compensation | Orchestration (Durable Task) | Durable, replayed workflow state |
+
+Every CoreEx message delivery is at least once. Handlers must be idempotent, and anything that matters must be persisted in the same transaction as the messages it causes.
+
+## Transport model and terminology
+
+CoreEx messaging is described in broker-neutral terms: a **destination** (resolved by `IDestinationProvider`), a **partition key** (ordering scope), and a **settlement** outcome (complete, retry, dead-letter). A transport maps these onto its own primitives. CoreEx ships an Azure Service Bus transport (`CoreEx.Azure.Messaging.ServiceBus`); the samples, and the diagrams in this guide, use it. Terms such as *queue*, *topic*, *subscription* and *session* in this guide refer to that Service Bus topology unless stated otherwise.
+
+Brokers fall into two broad models, and the difference matters more than the names:
+
+- **Queue-based brokers** (Azure Service Bus, RabbitMQ) track each message individually. A message is locked to one competing consumer and then completed, abandoned (redelivered) or dead-lettered on its own, regardless of the messages around it.
+- **Log-based brokers** (Apache Kafka, Azure Event Hubs) append messages to partitioned, retained logs. A consumer group reads each partition in order and records how far it has got (its offset); there is no per-message settlement, lock or dead-letter.
+
+The mapping below is analogous, not equivalent; CoreEx does not provide a Kafka transport, and a log-based transport would need to supply the mechanisms marked as application-built.
+
+| CoreEx concept | Azure Service Bus (queue-based) | Kafka (log-based) |
+|---|---|---|
+| Broadcast destination (events) | Topic, with a subscription per consuming domain | Topic, with a consumer group per consuming domain |
+| Command destination (one owning domain) | Queue | Topic consumed only by the owning domain's consumer group |
+| Partition key (ordering scope) | Session: ordered and locked per key, unbounded keys | Partition: keys hashed onto a fixed number of partitions, so unrelated keys share an order |
+| Scale-out | Competing consumers per entity, or per session | At most one consumer per partition within a group |
+| Settle success | Complete the message | Commit the offset |
+| Retry | Abandon (or lock expiry) for redelivery, up to the max delivery count | Application-built: retry in place (blocks the partition) or forward to a retry topic (breaks per-key order) |
+| Dead-letter | Built-in dead-letter sub-queue | Application-built dead-letter topic |
+| Redelivery after failure | Lock lost or abandoned | Re-read from the last committed offset after a restart or rebalance |
+
+The consequences for handler design are the same either way: delivery is at least once, so handlers are idempotent; ordering holds only within a partition key; and a failing message must end up retried or parked somewhere deliberate. On a log, advancing the offset past a failure without forwarding the message loses it, and blocking on it stalls every other key in the partition, so retry and dead-letter choices are an explicit trade-off between per-key order and throughput rather than broker defaults.
+
+## Events vs commands
+
+An **event** states a fact in the past tense (`contoso.products.product.created`). The publisher does not know or care who listens; any number of domains subscribe. A **command** is an instruction addressed to one domain (`contoso.products.allocation.allocate`), and only that domain consumes it; a command is never subscribed to by another domain.
+
+`NamedDestinationProvider` (the default for new solutions) encodes the difference in routing: events go to the shared broadcast destination, commands to the owning domain's `{destination}-{domain}` command destination, and replies to the requester's own command destination. The sample's Service Bus topology realises these as a topic, queues and the requester's queue respectively:
+
+```mermaid
+flowchart LR
+    subgraph Products
+        PP[Publisher]
+    end
+    PP -- "event: product.created" --> T[(topic: contoso)]
+    T --> SO[Orders subscription]
+    T --> SS[Shopping subscription]
+    O[Orders] -- "command: allocation.allocate" --> Q[(queue: contoso-products)]
+    Q --> PS[Products.Subscribe]
+    PS -- "reply" --> QO[(queue: contoso-orders)]
+    QO --> OS[Orders.Subscribe]
+```
+
+Commands create coupling: the sender knows the receiver and its contract. Prefer events between domains, and use a command when the sender genuinely needs a specific domain to act (and possibly to learn the outcome). See [event vs command destination routing](./capabilities.md#event-vs-command-destination-routing) and [`CoreEx.Events`](../src/CoreEx.Events/README.md).
+
+## Publishing: transactional outbox and relay
+
+Application services add `EventData` to `IUnitOfWork.Events` inside `TransactionAsync`. With an outbox configured, the events are written to an outbox table (or the Cosmos container) in the same transaction as the business change, so either both commit or neither does. A separate Relay host later forwards them to the broker in order per partition key.
+
+```mermaid
+sequenceDiagram
+    participant Svc as Application service
+    participant DB as Database (business + outbox)
+    participant Relay as Relay host
+    participant SB as Broker (e.g. Service Bus)
+    Svc->>DB: BEGIN
+    Svc->>DB: write business state
+    Svc->>DB: write outbox event(s)
+    Svc->>DB: COMMIT
+    loop Poll / change feed
+        Relay->>DB: claim batch (lease)
+        Relay->>SB: send
+        Relay->>DB: mark dispatched
+    end
+```
+
+The relay can send a batch more than once (for example, after a crash between send and mark), so the outbox gives *no lost messages*, not *exactly once*. Publishing directly to the broker skips the outbox; use it only where there is no local state to keep consistent (for example, a database-free forwarding flow), and tolerate duplicates. The destination is resolved when the event is added, so a routing error fails the unit of work rather than the relay. See [Unit-of-work with integrated outbox](./capabilities.md#unit-of-work-with-integrated-outbox) and [Outbox relay](./capabilities.md#outbox-relay-with-partitioning).
+
+## Receiving: settlement and error handling
+
+A receiver (for Service Bus, a queue or subscription receiver, or an Azure Functions trigger) hands each message to a subscriber; `SubscribedManager` dispatches it to the matching `SubscribedBase` handler, and subscriber behaviors wrap the handler. The handler's outcome is classified by `ErrorHandling`, which determines how the message is settled (the table uses Service Bus settlement; a log-based transport would map these onto offset commits and its own retry and dead-letter destinations):
+
+| Classification | Typical cause | Settlement |
+|---|---|---|
+| (success) | Handler succeeded | Completed |
+| `CompleteAsSilent` / `CompleteAsInformation` / `CompleteAsWarning` / `CompleteAsError` | Expected terminal outcome (for example, not found) | Completed, logged at the given level |
+| `Retry` | Transient failure (`IExtendedException.IsTransient` with `AutoTransientHandling`) | Retried in-process (`MessageResiliency`), then abandoned for broker redelivery, or converted as per the receiver's `RetryErrorHandling` |
+| `DeadLetter` | Poison or invalid message | Dead-lettered |
+| `None` | Unhandled exception | Handled as per the receiver's `UnhandledErrorHandling` (for example, retried or dead-lettered) |
+| `Catastrophic` | The receiver cannot safely continue | Bubbles to the host as `EventSubscriberCatastrophicException` |
+
+Service Bus also dead-letters by itself when a message exceeds its maximum delivery count or TTL; CoreEx never observes those outcomes. Set the receiver's `MaxDeliveryCount` (or `FunctionServiceBusOptions.MaxDeliveryCount`) to the entity's maximum delivery count so the final retrying delivery is settled by CoreEx as per `MaxDeliveryErrorHandling` (default `DeadLetter`) instead, which produces a terminal outcome (and a failure reply where one is requested). See [`CoreEx.Events.Subscribing`](../src/CoreEx.Events/Subscribing/README.md) and [`CoreEx.Azure.Messaging.ServiceBus`](../src/CoreEx.Azure.Messaging.ServiceBus/README.md).
+
+## Duplicates and the inbox
+
+At-least-once delivery means a handler can see the same message twice: relay resend, broker redelivery after an abandoned or lost lock, or a requester retry. Prefer handlers that are naturally idempotent (upsert by key, conditional state transitions, ETags). Where that is impractical, an application-provided `IEventSubscriberInbox` (`SubscribedManager.RequiresInbox(...)` or `SubscribedBase.RequiresInboxCheck`) checks the message before the handler runs; a duplicate is classified as a skip using `InboxFailureHandling` and receives no reply. An inbox record must be written in the same transaction as the handler's effects to be reliable.
+
+## Unmatched messages
+
+A message that no subscriber matches is settled using `SubscribedManager.NotSubscribedHandling` without running behaviors. A behavior can opt in with `ISubscriberBehavior.IncludeUnmatched`, in which case the message is decoded and only the opted-in behaviors run with `args.IsUnmatched` set. `ReplyToSubscriberBehavior` opts in by default so a command with no handler (for example, an unsupported version) receives a `Failed` reply with the `NotSubscribed` error code; disable that on receivers that also see other domains' messages. Unmatched events on the shared broadcast destination are normal: every domain sees every event and subscribes to a few.
+
+## Command replies
+
+A requester sets `EventData.ReplyTo` to its own domain (and optionally `ReplyPartitionKey`) on a command. Replies are titled `{request-title}.reply.succeeded` or `.reply.failed`, carry the `replyoutcome` and `replyerrorcode` attributes, and use the request ID as their `CausationId`. Requesters must time out and deduplicate by `CausationId` either way. See [best-effort command replies](../src/CoreEx.Events/README.md#best-effort-command-replies) and [deferred command replies](../src/CoreEx.Events/README.md#deferred-command-replies).
+
+### Automatic replies
+
+`ReplyToSubscriberBehavior` replies after the command settles: `Succeeded` for a completed success, `Failed` for a terminal `CompleteAs*` failure or a dead-letter. The handler needs no reply code, but can attach a result with `args.SetReplyResultData(...)`. The reply is published directly to the broker after settlement, independently of the handler's outbox, so it is **best effort**: a crash between settlement and send loses it.
+
+```mermaid
+sequenceDiagram
+    participant R as Requester
+    participant Q as Target command destination
+    participant H as Target handler
+    participant B as ReplyToSubscriberBehavior
+    participant RQ as Requester command destination
+    R->>Q: command (ReplyTo = requester)
+    Q->>H: deliver
+    H-->>Q: success / terminal failure
+    Q-->>B: settled
+    B->>RQ: reply (best effort)
+    RQ->>R: reply.succeeded / reply.failed
+```
+
+### Deferred replies
+
+Where the command starts work that completes later (for example, an allocation back-ordered until stock arrives), the automatic reply would only acknowledge receipt. The handler takes ownership instead: `args.DeferReply()` returns a serializable `EventReplyContext` and stops the automatic success reply. The handler persists the context with its state and commits; later, the code that completes the work adds `EventData.CreateReply(context)` (or `CreateFailedReply(...)`) to the outbox in the same transaction as the completion state, so the reply is **durable**.
+
+```mermaid
+sequenceDiagram
+    participant R as Requester
+    participant H as Target handler
+    participant DB as Target database
+    participant W as Later work (e.g. restock)
+    participant RQ as Requester command destination
+    R->>H: command (ReplyTo = requester)
+    H->>H: context = args.DeferReply()
+    H->>DB: COMMIT pending state + context (final action)
+    Note over H: success: automatic reply suppressed
+    W->>DB: BEGIN, complete work
+    W->>DB: outbox: CreateReply(context)
+    W->>DB: COMMIT
+    DB-->>RQ: relay sends reply
+    RQ->>R: reply.succeeded
+```
+
+Rules that keep deferral safe:
+
+- **A deferral stands only if the attempt succeeds.** If the deferring attempt fails terminally, the automatic `Failed` reply is still sent, because the context was never persisted and nobody else would reply. Committing the context must therefore be the handler's last action.
+- **Redelivery is normal.** On a redelivered command, call `DeferReply()` again and keep the stored context, or reply straight away where the work has meanwhile completed.
+- **Invalid requesters are rejected up front.** `DeferReply()` validates the reply destination, so a bad `ReplyTo` dead-letters the command instead of breaking the later transaction that publishes the reply.
+- **Context attributes are metadata, not state.** `EventReplyContext.Attributes` carry small correlation values copied onto the reply, added by the handler or an extension with `WithAttribute`; requesters correlate replies by `CausationId` and `Key`, not by echoed request attributes. Business state belongs in the handler's own tables.
+- **Formatting is shared.** Register one `EventReplyOptions` so automatic and deferred replies use the same title and failure formatting.
+- **Not within tracked operations.** Completing a tracked operation would misreport deferred work as finished, so `DatabaseOperationSubscriberBehavior` rejects a deferral.
+
+There is no interim "accepted" reply: if a caller needs progress, expose it as a tracked operation or domain events.
+
+## Tracked operations
+
+A tracked operation gives an HTTP client a durable handle on asynchronous in-domain work: the API creates an operation row and a self-addressed command in one transaction and returns `202 Accepted` with `/operations/{id}`; the domain's subscriber (wrapped by `DatabaseOperationSubscriberBehavior`) claims the operation, runs the handler, and completes the operation atomically with the business effects. The client polls status, fetches the result, or requests cancellation. Tracked operations suit single-command work owned by one domain; they are not a workflow engine. See [async operations design](./design/async-operations-design.md) and [tracked relational subscribers](../src/CoreEx.Database/README.md#tracked-relational-subscribers).
+
+## Orchestration guidance
+
+### Choosing the mechanism
+
+| Question | Prefer |
+|---|---|
+| Does another domain need to know something happened, without the publisher caring who? | Domain event |
+| Does the sender need one specific domain to act, and to know the result? | Command with reply (automatic for quick work, deferred for long-running work) |
+| Does an external client need to poll the progress and result of one domain's asynchronous work? | Tracked operation |
+| Are there several steps, waits, timeouts or compensations whose state must survive restarts? | Orchestration |
+
+### Choreography vs orchestration
+
+In **choreography**, each domain reacts to others' events and publishes its own; nothing owns the end-to-end process. It keeps domains decoupled and suits simple, linear flows, but the overall process is implicit, so timeouts, compensation and "where is order 42?" are hard to answer.
+
+In **orchestration**, one process manager (in CoreEx samples, a Durable Task orchestration hosted with the Durable Task Scheduler) owns the process state: it sends commands, waits for replies or events, applies timeouts and runs compensation. It costs a component and explicit coupling to the commands it sends, but makes the process visible, testable and recoverable. Use it when the flow has real waits, deadlines or compensation; keep domains reacting to events where it does not. See [orchestration with the Durable Task SDK](./orchestration.md) for hosting and Durable Task patterns.
+
+### Orchestration practices
+
+```mermaid
+sequenceDiagram
+    participant API as Orders.Api
+    participant OS as Orders.Subscribe
+    participant Orch as Orchestration
+    participant P as Products
+    API->>API: order + process command (outbox)
+    API-->>OS: process command
+    OS->>Orch: start (instance id = order id)
+    Orch->>P: allocate command (activity, outbox, ReplyTo = orders)
+    alt reply arrives
+        P-->>OS: reply (automatic or deferred)
+        OS->>Orch: raise event (instance id from reply Key)
+    else timeout or cancel request
+        Orch->>P: allocation.cancel (idempotent, final)
+    end
+```
+
+- **Start through the outbox.** Saving business state and then calling the orchestration client is a dual write: the start can fail after the commit. Instead, write the state and a self-addressed "process" command in one outbox transaction; the subscriber starts the orchestration with a deterministic instance ID (for example, the order ID) and treats "already exists" as success.
+- **Keep orchestrations deterministic and activities thin.** Orchestrator code replays, so it performs no I/O; activities call application services or adapters, which own business rules and transactions.
+- **Send commands from activities via the outbox.** An activity that changes local state and sends a command writes both in one unit of work. Activities can be retried, so the command and its handler must tolerate duplicates.
+- **Wait on replies, not broadcast events,** when the orchestration is waiting for a specific command's outcome: a reply goes only to the requester's command destination and its `Key` (set to the instance ID on the command) identifies the instance to raise the event on. Waiting on another domain's broadcast events couples the process to that domain's event model.
+- **Pair every wait with a timer.** Wait for the first of the reply, a cancellation request or a durable timer (`WhenAny`), with the timeout supplied as orchestration input so tests can shorten it.
+- **Make timeout and cancel final.** A timed-out or cancelled orchestration sends an idempotent cancel command. The receiving domain must treat cancel as terminal whichever arrives first, so a late success is undone, not resurrected.
+- **Expect late and duplicate replies.** A reply raised on a finished instance is discarded, and duplicates arrive by `CausationId`; the subscriber that raises events must tolerate both.
+- **When the orchestration owns a reply,** carry the `EventReplyContext` from `DeferReply()` in the orchestration input, and make starting the orchestration the deferring handler's final action. The orchestration's final activity creates the reply with `CreateReply`/`CreateFailedReply`, writing it through the outbox with the final state; handled failures reply `Failed` after compensation. A terminated instance sends nothing, so the requester still needs its own timeout.
+- **Establish the execution context in activities.** Activities run outside a CoreEx request or subscriber scope; propagate correlation and tenant through the orchestration input and establish an `ExecutionContext` per activity before calling services that publish or persist.
+
+## Related documentation
+
+- [`CoreEx.Events`](../src/CoreEx.Events/README.md): `EventData`, formatting, publishing, subscribing, behaviors and replies.
+- [`CoreEx.Azure.Messaging.ServiceBus`](../src/CoreEx.Azure.Messaging.ServiceBus/README.md): the shipped transport; Service Bus publishing, receivers, sessions and settlement.
+- [`CoreEx.Database`](../src/CoreEx.Database/README.md): relational outbox relay and tracked subscribers.
+- [`CoreEx.Cosmos`](../src/CoreEx.Cosmos/README.md): Cosmos transactional outbox and change-feed relay.
+- [Async operations design](./design/async-operations-design.md): tracked operations end to end.
+- [Orchestration with the Durable Task SDK](./orchestration.md): Durable Task hosting and patterns.
+- [Capabilities](./capabilities.md): the wider CoreEx capability catalog.
