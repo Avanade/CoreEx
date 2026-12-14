@@ -15,6 +15,7 @@ This document explains when and how to incorporate workflow orchestration into a
 - [External Events and Human Approval](#external-events-and-human-approval)
 - [Auditability and Replay](#auditability-and-replay)
 - [DTS Dashboard for Observability and Management](#dts-dashboard-for-observability-and-management)
+- [CoreEx Integration (CoreEx.DurableTask)](#coreex-integration-coreexdurabletask)
 - [Project Layout](#project-layout)
 - [Worker Host Setup](#worker-host-setup)
 - [Client Registration](#client-registration)
@@ -492,6 +493,21 @@ The dashboard and OpenTelemetry traces are complementary:
 - OpenTelemetry is distributed-call centric across services and infrastructure.
 
 Using both gives complete coverage: orchestration state transitions plus end-to-end dependency traces.
+
+---
+
+## CoreEx Integration (CoreEx.DurableTask)
+
+The [`CoreEx.DurableTask`](../src/CoreEx.DurableTask/README.md) package adds CoreEx conventions to the Durable Task SDK without owning the host; worker, client and backend registration remain as shown below.
+
+| Concern | Use |
+|---|---|
+| Correlation, tenant and user in activities | Derive orchestrators from `CoreExTaskOrchestrator<TInput, TOutput>` and activities from `CoreExTaskActivity<TInput, TOutput>`; the `DurableContext` envelope travels in the input (`DurableInput<T>`) and establishes the scoped `ExecutionContext` per activity. |
+| Idempotent starts | `DurableTaskClient.StartIfAbsentAsync(name, instanceId, value)`, using the business key as the instance ID; an existing instance is never terminated or replaced. |
+| Awaiting a command's reply | `NewRequestId(context)` for the command `Id`, then `WaitForReplyAsync(context, requestId, timeout)` (`null` on timeout); a derived `DurableReplySubscriber` in the requester's Subscribe host raises each reply on the per-request wait name `Reply:{requestId}` (an orchestration-internal external event name, not a message title), so concurrent requests are supported. |
+| Owning a deferred reply | Pass the `EventReplyContext` from `DeferReply()` to `StartIfAbsentAsync`; the final activity calls `DurableContext.TryCreateReply()` / `TryCreateFailedReply(...)` and adds the reply to the unit of work with the completion state. |
+
+The SDK has no worker middleware and orchestration tags are not visible to activities, which is why the context travels in the input. See [messaging orchestration practices](./messaging.md#orchestration-practices) for when to use replies, events and timeouts.
 
 ---
 

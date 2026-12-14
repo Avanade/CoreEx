@@ -82,6 +82,7 @@ param(
         "src\CoreEx.Database.Postgres",
         "src\CoreEx.Database.SqlServer",
         "src\CoreEx.DomainDriven",
+        "src\CoreEx.DurableTask",
         "src\CoreEx.EntityFrameworkCore",
         "src\CoreEx.Events",
         "src\CoreEx.IO",

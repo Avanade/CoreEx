@@ -175,6 +175,7 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Azure.Functions.md"
                 ".github/docs/coreex/agents/CoreEx.Azure.Storage.Blobs.md"
                 ".github/docs/coreex/agents/CoreEx.Redis.md"
+                ".github/docs/coreex/agents/CoreEx.DurableTask.md"
                 ".claude/commands/coreex-functions.md"
                 ".github/agents/coreex-expert.agent.md"
                 ".github/skills/coreex-bootstrap/SKILL.md"
@@ -237,6 +238,7 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Azure.Functions.md"          = "AutoCompleteMessages = false"
                 ".github/docs/coreex/agents/CoreEx.Azure.Storage.Blobs.md"      = "BlobReadSource.CreateAsync"
                 ".github/docs/coreex/agents/CoreEx.Redis.md"                    = "AddRedisCoordination"
+                ".github/docs/coreex/agents/CoreEx.DurableTask.md"              = "StartIfAbsentAsync"
                 ".github/instructions/coreex-files.instructions.md"            = 'applyTo: "**/*-file.yaml;**/Files/**/*.cs;!**/Files/**/*.g.cs"'
                 ".github/docs/coreex/agents/CoreEx.IO.md"                       = "CsvRoutedFileProcessor"
                 ".github/docs/coreex/files/CodeGeneration.md"                  = "runtimeProjectPath"
@@ -303,6 +305,7 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Azure.Functions.md"
                 ".github/docs/coreex/agents/CoreEx.Azure.Storage.Blobs.md"
                 ".github/docs/coreex/agents/CoreEx.Redis.md"
+                ".github/docs/coreex/agents/CoreEx.DurableTask.md"
                 ".claude/commands/coreex-functions.md"
                 ".github/docs/coreex/manifest.txt"
                 ".github/coreex-ai-workflows.md"

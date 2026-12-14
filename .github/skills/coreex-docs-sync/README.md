@@ -92,6 +92,7 @@ No arguments required.
     CoreEx.Database.Postgres.md
     CoreEx.Database.SqlServer.md
     CoreEx.DomainDriven.md
+    CoreEx.DurableTask.md
     CoreEx.EntityFrameworkCore.md
     CoreEx.Events.md
     CoreEx.IO.md
@@ -101,7 +102,7 @@ No arguments required.
     CoreEx.Validation.md
 ```
 
-All of the above are part of one `dotnet new coreex-ai --force` bundle. All 22 package guides and the File and Database configuration references and schemas ship regardless of which packages the project uses. The expert reads package references each session to distinguish installed packages from candidates for adoption.
+All of the above are part of one `dotnet new coreex-ai --force` bundle. All 23 package guides and the File and Database configuration references and schemas ship regardless of which packages the project uses. The expert reads package references each session to distinguish installed packages from candidates for adoption.
 
 ## Reference
 

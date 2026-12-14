@@ -91,6 +91,7 @@ Keeps the template-owned CoreEx assets in `.github/instructions/`, `.github/skil
     CoreEx.Database.Postgres.md
     CoreEx.Database.SqlServer.md
     CoreEx.DomainDriven.md
+    CoreEx.DurableTask.md
     CoreEx.EntityFrameworkCore.md
     CoreEx.Events.md
     CoreEx.IO.md

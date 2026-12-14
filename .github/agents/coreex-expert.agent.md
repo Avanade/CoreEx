@@ -64,6 +64,7 @@ If a guide is not cached locally, fetch from GitHub:
 - [CoreEx.Database.Postgres](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Database.Postgres/AGENTS.md) — PostgreSQL `IDatabase`, outbox, error-code conventions.
 - [CoreEx.Database.SqlServer](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Database.SqlServer/AGENTS.md) — SQL Server `IDatabase`, session context, outbox, error-code conventions.
 - [CoreEx.DomainDriven](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.DomainDriven/AGENTS.md) — `Entity<TId,TSelf>`, `Aggregate<TId,TSelf>`, `PersistenceState`.
+- [CoreEx.DurableTask](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.DurableTask/AGENTS.md) — Durable Task orchestration base classes, `DurableContext` propagation, idempotent starts and command reply waits.
 - [CoreEx.EntityFrameworkCore](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.EntityFrameworkCore/AGENTS.md) — `EfDb<TDbContext>`, `EfDbModel`, dynamic query, `ValueConverterBridge`.
 - [CoreEx.Events](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Events/AGENTS.md) — `EventData`, `IEventFormatter`, `IEventPublisher`, `SubscribedManager`.
 - [CoreEx.RefData](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.RefData/AGENTS.md) — `ReferenceData<TSelf>`, `ReferenceDataHybridCache`, `ReferenceDataOrchestrator`.

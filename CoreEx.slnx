@@ -167,6 +167,7 @@
     <Project Path="src/CoreEx.Database.SqlServer/CoreEx.Database.SqlServer.csproj" />
     <Project Path="src/CoreEx.Database/CoreEx.Database.csproj" />
     <Project Path="src/CoreEx.DomainDriven/CoreEx.DomainDriven.csproj" />
+    <Project Path="src/CoreEx.DurableTask/CoreEx.DurableTask.csproj" />
     <Project Path="src/CoreEx.EntityFrameworkCore/CoreEx.EntityFrameworkCore.csproj" />
     <Project Path="src/CoreEx.Events/CoreEx.Events.csproj" />
     <Project Path="src/CoreEx.IO/CoreEx.IO.csproj" />
@@ -197,6 +198,7 @@
     <Project Path="tests/CoreEx.Database.SqlServer.Test.Unit/CoreEx.Database.SqlServer.Test.Unit.csproj" />
     <Project Path="tests/CoreEx.Database.Test.Unit/CoreEx.Database.Test.Unit.csproj" />
     <Project Path="tests/CoreEx.DomainDriven.Test.Unit/CoreEx.DomainDriven.Test.Unit.csproj" />
+    <Project Path="tests/CoreEx.DurableTask.Test.Unit/CoreEx.DurableTask.Test.Unit.csproj" />
     <Project Path="tests/CoreEx.Events.Test.Unit/CoreEx.Events.Test.Unit.csproj" />
     <Project Path="tests/CoreEx.IO.Test.Unit/CoreEx.IO.Test.Unit.csproj" />
     <Project Path="tests/CoreEx.RefData.Test.Unit/CoreEx.RefData.Test.Unit.csproj" />
