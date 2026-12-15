@@ -450,7 +450,7 @@ jobs:
 
     - name: Install Functions Core Tools
       run: |
-        npm install --global azure-functions-core-tools@4.16.0
+        npm install --global azure-functions-core-tools@4.17.0
         func --version
 
     - name: Cache NuGet packages

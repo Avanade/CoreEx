@@ -92,6 +92,32 @@ public sealed record DurableContext
     }
 
     /// <summary>
+    /// Establishes the <paramref name="executionContext"/> for an activity invocation: makes it the <see cref="ExecutionContext.Current"/>, applies the envelope (see <see cref="ApplyTo(ExecutionContext)"/>), and adds the correlation to the
+    /// current trace span and logging scope.
+    /// </summary>
+    /// <param name="executionContext">The scoped <see cref="ExecutionContext"/> for the activity invocation.</param>
+    /// <param name="logger">The optional <see cref="ILogger"/> used to begin the correlation logging scope; defaults to a logger created from the <paramref name="executionContext"/> services.</param>
+    /// <returns>The logging scope to dispose when the activity completes; otherwise, <see langword="null"/> where correlation is disabled.</returns>
+    /// <remarks>This is used by <see cref="CoreExTaskActivity{TInput, TOutput}"/>, and is the equivalent for activities that do not derive from it; for example, an Azure Functions <c>[ActivityTrigger]</c> method:
+    /// <code>using var scope = input.Context.BeginActivityScope(_executionContext);</code></remarks>
+    public IDisposable? BeginActivityScope(ExecutionContext executionContext, ILogger? logger = null)
+    {
+        executionContext.ThrowIfNull();
+        if (!ExecutionContext.TryGetCurrent(out var current) || !ReferenceEquals(current, executionContext))
+        {
+            ExecutionContext.Reset();
+            ExecutionContext.SetCurrent(executionContext);
+        }
+
+        ApplyTo(executionContext);
+        if (!Correlation.IsEnabled())
+            return null;
+
+        Activity.Current?.SetTag(Correlation.ActivityTagName, executionContext.CorrelationId);
+        return Correlation.BeginScope(logger ?? executionContext.ServiceProvider?.GetService<ILoggerFactory>()?.CreateLogger<DurableContext>());
+    }
+
+    /// <summary>
     /// Creates a <see cref="EventReplyOutcome.Succeeded"/> reply where a <see cref="Reply"/> context exists.
     /// </summary>
     /// <param name="options">The optional <see cref="EventReplyOptions"/>.</param>

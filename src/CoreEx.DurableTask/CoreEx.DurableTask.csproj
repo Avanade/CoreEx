@@ -7,6 +7,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.DurableTask.Abstractions" />
     <PackageReference Include="Microsoft.DurableTask.Client" />
+    <PackageReference Include="Microsoft.DurableTask.Worker" />
     <ProjectReference Include="..\CoreEx.Events\CoreEx.Events.csproj" />
   </ItemGroup>
 </Project>

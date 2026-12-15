@@ -10,6 +10,10 @@ The host owns Durable Task registration (for example, `AddDurableTaskWorker(...)
 builder.Services.AddExecutionContext();
 ```
 
+For CoreEx-aware activity retry classification, also call `services.AddDurableTaskExceptionPropertiesProvider()` (a `TryAddSingleton` of `CoreExExceptionPropertiesProvider` as `IExceptionPropertiesProvider`). Pass `DurableRetry.DefaultOptions` for the shared bounded retry policy or use `DurableRetry.CreateOptions(...)` to customize it. Transient flags take precedence over known-error flags, while configured programmer-error exception types fail fast. The default non-retriable types are `ArgumentException` and `InvalidOperationException`. Without the provider, type-based fallback classification cannot detect exceptions marked transient with `.AsTransient()`.
+
+For tracing, call `builder.WithCoreExDurableTaskTelemetry()` (adds the SDK's `Microsoft.DurableTask` source) rather than `AddSource("Microsoft.DurableTask")` directly. Do not add custom spans or invokers around orchestrators; replay would duplicate them.
+
 Do not replace the worker `DataConverter` for in-flight instances; the envelope, inputs and replies are persisted with explicit JSON names.
 
 ## Usage in Application Code
@@ -21,6 +25,12 @@ Do not replace the worker `DataConverter` for in-flight instances; the envelope,
 - Receive replies with a derived `DurableReplySubscriber` and a `[Subscribe("<request-title>.reply.*")]` attribute in the requester's Subscribe host. The instance id defaults to the reply `Key`; override `GetInstanceId` otherwise. Its receive is sealed: where extra processing is needed (for example, updating local state), write a custom `SubscribedBase` composing `DurableReply.TryCreate` (dead-letter on `false`) and `client.TryRaiseReplyAsync`.
 - Where the orchestration owns a deferred reply (the handler called `args.DeferReply()`), pass the `EventReplyContext` to `StartIfAbsentAsync`; in the final activity, `DurableContext.TryCreateReply()` / `TryCreateFailedReply(...)` and add the reply to `IUnitOfWork.Events` in the same transaction as the completion state. Handle failures within the orchestration and reply accordingly.
 
+## Testing
+
+- Test orchestrators and activities with `UnitTestEx.DurableTask` on the worker host's own tester: call `Test.UseDurableTask()` in `OnConfiguration()` (removes only the host's real worker before the host is built), then `Test.DurableTask().ConfigureRegistryFromHost().Orchestrator<DurableInput<T>, TOutput>(name).StartAsync(input)` and `WaitForCompletionAsync()`. Never remove workers with `RemoveAll<IHostedService>()`.
+- Pass the input as a `DurableInput<T>` with a `DurableContext`; the in-memory host does not prove Durable Task Scheduler runtime or serializer parity, and the host's `DurableTaskClient` is not rerouted to it.
+- Without the bases (for example, Azure Functions function-based `[OrchestrationTrigger]`/`[ActivityTrigger]` methods), read the `DurableInput<T>` and use `context.CallDurableActivityAsync`/`CallDurableSubOrchestratorAsync`, `context.NewRequestId()`/`WaitForReplyAsync`, and in activities `using var scope = input.Context.BeginActivityScope(executionContext);` with the injected scoped `ExecutionContext`. Class-based tasks work in Functions via the Durable Task source generator.
+
 ## Do Not
 
 - Do not access the `ExecutionContext`, services, `DateTime.UtcNow`, `Guid.NewGuid()` or I/O in orchestrator code, and do not use `ConfigureAwait(false)` there; use `context.CurrentUtcDateTime`, `NewRequestId` and activities. Log only via the protected replay-safe `Logger`; never inject an `ILogger` into an orchestrator.
@@ -29,6 +39,7 @@ Do not replace the worker `DataConverter` for in-flight instances; the envelope,
 - Do not assume an activity executes exactly once; make its work idempotent.
 - Do not use a fixed event name for replies or reuse a request id across requests.
 - Do not rely on orchestration tags for context; they are not visible to activities.
+- Do not keep per-execution state in orchestrator instance fields; a host can reuse one orchestrator instance across concurrent executions (the Functions source-generated trigger does).
 
 ## Further Reading
 

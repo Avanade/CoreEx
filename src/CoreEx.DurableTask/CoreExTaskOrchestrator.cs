@@ -5,32 +5,32 @@ namespace CoreEx.DurableTask;
 /// </summary>
 /// <typeparam name="TInput">The business input <see cref="Type"/>.</typeparam>
 /// <typeparam name="TOutput">The output <see cref="Type"/>.</typeparam>
-/// <remarks>Implement <see cref="OnRunAsync(TaskOrchestrationContext, TInput)"/>; use the protected helpers to call activities and sub-orchestrations so the envelope flows automatically. Orchestrator code must remain deterministic: do not access
+/// <remarks>Implement <see cref="OnRunAsync(TaskOrchestrationContext, TInput)"/>; use the protected helpers (which delegate to <see cref="TaskOrchestrationContextExtensions"/>) to call activities and sub-orchestrations so the envelope flows automatically. Orchestrator code must remain deterministic: do not access
 /// the <see cref="ExecutionContext"/>, services, the clock, or I/O, and do not use <c>ConfigureAwait(false)</c>; perform that work within activities (see <see cref="CoreExTaskActivity{TInput, TOutput}"/>). Log using the replay-safe <see cref="Logger"/>.
 /// <para>A command sent by an activity that requests a reply is awaited using <see cref="WaitForReplyAsync(TaskOrchestrationContext, string, TimeSpan, CancellationToken)"/> with the request identifier created by
 /// <see cref="NewRequestId(TaskOrchestrationContext)"/>.</para></remarks>
 public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator<DurableInput<TInput>, TOutput>
 {
-    private DurableContext? _durableContext;
-    private ILogger? _logger;
+    // Execution state is async-local, not instance state: a host may reuse a single orchestrator instance across concurrent executions (for example, the Azure Functions source-generated trigger uses a singleton).
+    private readonly AsyncLocal<ExecutionState?> _state = new();
 
     /// <summary>
     /// Gets the <see cref="CoreEx.DurableTask.DurableContext"/> envelope for the current execution.
     /// </summary>
-    protected DurableContext DurableContext => _durableContext ?? throw new InvalidOperationException("The DurableContext is only available during orchestration execution.");
+    protected DurableContext DurableContext => _state.Value?.DurableContext ?? throw new InvalidOperationException("The DurableContext is only available during orchestration execution.");
 
     /// <summary>
     /// Gets the replay-safe <see cref="ILogger"/> (see <see cref="TaskOrchestrationContext.CreateReplaySafeLogger(Type)"/>) for the current execution; writes only when the orchestration is not replaying.
     /// </summary>
     /// <remarks>Always log from orchestrator code using this logger; an injected <see cref="ILogger"/> would write again on every replay.</remarks>
-    protected ILogger Logger => _logger ?? throw new InvalidOperationException("The Logger is only available during orchestration execution.");
+    protected ILogger Logger => _state.Value?.Logger ?? throw new InvalidOperationException("The Logger is only available during orchestration execution.");
 
     /// <inheritdoc/>
-    public sealed override Task<TOutput> RunAsync(TaskOrchestrationContext context, DurableInput<TInput> input)
+    public sealed override async Task<TOutput> RunAsync(TaskOrchestrationContext context, DurableInput<TInput> input)
     {
-        _logger = context.ThrowIfNull().CreateReplaySafeLogger(GetType());
-        _durableContext = input.ThrowIfNull().Context;
-        return OnRunAsync(context, input.Value);
+        // Setting the async-local within this async method scopes it to this execution's flow; ConfigureAwait(false) is intentionally not used.
+        _state.Value = new ExecutionState(input.ThrowIfNull().Context, context.ThrowIfNull().CreateReplaySafeLogger(GetType()));
+        return await OnRunAsync(context, input.Value);
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator
     /// <param name="options">The optional <see cref="TaskOptions"/>; for example, the retry policy.</param>
     /// <returns>The activity result.</returns>
     protected Task<TResult> CallActivityAsync<TValue, TResult>(TaskOrchestrationContext context, TaskName name, TValue value, TaskOptions? options = null)
-        => context.ThrowIfNull().CallActivityAsync<TResult>(name, new DurableInput<TValue> { Context = DurableContext, Value = value }, options);
+        => context.CallDurableActivityAsync<TValue, TResult>(name, DurableContext, value, options);
 
     /// <summary>
     /// Calls the named activity without a result, wrapping the <paramref name="value"/> with the <see cref="DurableContext"/> envelope.
@@ -64,7 +64,7 @@ public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator
     /// <param name="options">The optional <see cref="TaskOptions"/>; for example, the retry policy.</param>
     /// <returns>The <see cref="Task"/>.</returns>
     protected Task CallActivityAsync<TValue>(TaskOrchestrationContext context, TaskName name, TValue value, TaskOptions? options = null)
-        => context.ThrowIfNull().CallActivityAsync(name, new DurableInput<TValue> { Context = DurableContext, Value = value }, options);
+        => context.CallDurableActivityAsync(name, DurableContext, value, options);
 
     /// <summary>
     /// Calls the named sub-orchestration, wrapping the <paramref name="value"/> with the <see cref="DurableContext"/> envelope.
@@ -77,7 +77,7 @@ public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator
     /// <param name="options">The optional <see cref="TaskOptions"/>; use <see cref="SubOrchestrationOptions"/> to specify the instance identifier.</param>
     /// <returns>The sub-orchestration result.</returns>
     protected Task<TResult> CallSubOrchestratorAsync<TValue, TResult>(TaskOrchestrationContext context, TaskName name, TValue value, TaskOptions? options = null)
-        => context.ThrowIfNull().CallSubOrchestratorAsync<TResult>(name, new DurableInput<TValue> { Context = DurableContext, Value = value }, options);
+        => context.CallDurableSubOrchestratorAsync<TValue, TResult>(name, DurableContext, value, options);
 
     /// <summary>
     /// Creates a new deterministic request identifier to use as the <see cref="EventData.Id"/> of a command that requests a reply.
@@ -86,7 +86,7 @@ public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator
     /// <returns>The replay-safe request identifier.</returns>
     /// <remarks>Pass the identifier to the activity that publishes the command; the reply <see cref="EventData.CausationId"/> will equal it, and it is then awaited using
     /// <see cref="WaitForReplyAsync(TaskOrchestrationContext, string, TimeSpan, CancellationToken)"/>.</remarks>
-    protected static string NewRequestId(TaskOrchestrationContext context) => context.ThrowIfNull().NewGuid().ToString();
+    protected static string NewRequestId(TaskOrchestrationContext context) => context.NewRequestId();
 
     /// <summary>
     /// Waits for the reply to the specified request (see <see cref="DurableReply.GetWaitName(string)"/>).
@@ -98,16 +98,13 @@ public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator
     /// <returns>The <see cref="DurableReply"/>; or <see langword="null"/> where the <paramref name="timeout"/> elapsed.</returns>
     /// <remarks>Each request has its own wait name, so multiple requests can be awaited concurrently (fan-out) and replies can arrive in any order. A reply raised after the wait has timed out is ignored.
     /// The requester must tolerate duplicate replies; only the first is consumed by the wait.</remarks>
-    protected static async Task<DurableReply?> WaitForReplyAsync(TaskOrchestrationContext context, string requestId, TimeSpan timeout, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            // Orchestrator code must resume on the orchestration's synchronization context; ConfigureAwait(false) is intentionally not used.
-            return await context.ThrowIfNull().WaitForExternalEvent<DurableReply>(DurableReply.GetWaitName(requestId), timeout, cancellationToken);
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-    }
+    protected static Task<DurableReply?> WaitForReplyAsync(TaskOrchestrationContext context, string requestId, TimeSpan timeout, CancellationToken cancellationToken = default)
+        => context.WaitForReplyAsync(requestId, timeout, cancellationToken);
+
+    /// <summary>
+    /// Represents the per-execution state.
+    /// </summary>
+    /// <param name="DurableContext">The <see cref="CoreEx.DurableTask.DurableContext"/> envelope.</param>
+    /// <param name="Logger">The replay-safe <see cref="ILogger"/>.</param>
+    private sealed record ExecutionState(DurableContext DurableContext, ILogger Logger);
 }

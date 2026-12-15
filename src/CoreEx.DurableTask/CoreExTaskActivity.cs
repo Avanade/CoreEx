@@ -6,8 +6,9 @@ namespace CoreEx.DurableTask;
 /// <typeparam name="TInput">The business input <see cref="Type"/>.</typeparam>
 /// <typeparam name="TOutput">The output <see cref="Type"/>.</typeparam>
 /// <param name="executionContext">The scoped <see cref="ExecutionContext"/> (see <c>AddExecutionContext</c>) for the activity invocation.</param>
-/// <remarks>The Durable Task SDK has no worker middleware; the activity is created within its own DI scope, so the scoped <see cref="ExecutionContext"/> is injected and made <see cref="ExecutionContext.Current"/>. The envelope's correlation,
-/// tenant and user are then applied, the correlation is added to the current trace span and logging scope, and <see cref="OnRunAsync(TaskActivityContext, TInput)"/> is invoked.
+/// <remarks>The Durable Task SDK has no worker middleware; the activity is created within its own DI scope, so the scoped <see cref="ExecutionContext"/> is injected and established using
+/// <see cref="CoreEx.DurableTask.DurableContext.BeginActivityScope(CoreEx.ExecutionContext, ILogger?)"/> (current context, envelope correlation, tenant and user, trace span and logging scope) before
+/// <see cref="OnRunAsync(TaskActivityContext, TInput)"/> is invoked.
 /// <para>Activities are the place for I/O: keep them thin, delegating to application services or adapters. An activity can be retried and can execute more than once, so its work must be idempotent.</para></remarks>
 public abstract class CoreExTaskActivity<TInput, TOutput>(ExecutionContext executionContext) : TaskActivity<DurableInput<TInput>, TOutput>
 {
@@ -30,19 +31,7 @@ public abstract class CoreExTaskActivity<TInput, TOutput>(ExecutionContext execu
         context.ThrowIfNull();
         _durableContext = input.ThrowIfNull().Context;
 
-        if (!CoreEx.ExecutionContext.TryGetCurrent(out var current) || !ReferenceEquals(current, _executionContext))
-        {
-            CoreEx.ExecutionContext.Reset();
-            CoreEx.ExecutionContext.SetCurrent(_executionContext);
-        }
-
-        _durableContext.ApplyTo(_executionContext);
-
-        var correlationEnabled = Correlation.IsEnabled();
-        if (correlationEnabled)
-            Activity.Current?.SetTag(Correlation.ActivityTagName, _executionContext.CorrelationId);
-
-        using var scope = correlationEnabled ? Correlation.BeginScope(_executionContext.ServiceProvider?.GetService<ILoggerFactory>()?.CreateLogger(GetType())) : null;
+        using var scope = _durableContext.BeginActivityScope(_executionContext, _executionContext.ServiceProvider?.GetService<ILoggerFactory>()?.CreateLogger(GetType()));
         return await OnRunAsync(context, input.Value).ConfigureAwait(false);
     }
 

@@ -281,7 +281,7 @@ public partial class BlobRuntimeTests
 
     private async Task WaitForInventoryPoisonAsync(BlobClient blob)
     {
-        var queue = new QueueClient("UseDevelopmentStorage=true", "webjobs-blobtrigger-poison", new QueueClientOptions { MessageEncoding = QueueMessageEncoding.Base64 });
+        var queue = CreatePoisonQueueClient();
         var poison = await Test.EventuallyAsync(async token =>
         {
             if (!(await queue.ExistsAsync(token)).Value)

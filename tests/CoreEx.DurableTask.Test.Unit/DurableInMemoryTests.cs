@@ -19,6 +19,46 @@ public class DurableInMemoryTests
     }
 
     [Test]
+    public async Task Shared_Orchestrator_Instance_Isolates_Concurrent_Executions()
+    {
+        using var tester = GenericTester.Create<TestEntryPoint>();
+        var shared = new SharedOrchestrator();
+        await using var host = await tester.StartDurableTaskTestHostAsync(r => { r.AddOrchestrator(nameof(SharedOrchestrator), shared); r.AddActivity<ProbeActivity>(); });
+
+        var ids = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => host.Client.ScheduleNewOrchestrationInstanceAsync(nameof(SharedOrchestrator), new DurableInput<string> { Context = new DurableContext { CorrelationId = $"corr-{i}", TenantId = $"tenant-{i}", UserName = $"user-{i}" }, Value = $"v{i}" })));
+        for (var i = 0; i < ids.Length; i++)
+        {
+            var metadata = await host.Client.WaitForInstanceCompletionAsync(ids[i], getInputsAndOutputs: true);
+            metadata.RuntimeStatus.Should().Be(OrchestrationRuntimeStatus.Completed);
+            metadata.ReadOutputAs<Probe>().Should().Be(new Probe($"corr-{i}", $"tenant-{i}", $"user-{i}", $"v{i}"));
+        }
+    }
+
+    [Test]
+    public async Task Function_Based_Helpers_Flow_Envelope_To_Activity()
+    {
+        using var tester = GenericTester.Create<TestEntryPoint>();
+        await using var host = await tester.StartDurableTaskTestHostAsync(r =>
+        {
+            r.AddOrchestratorFunc<DurableInput<string>, Probe>("FunctionOrchestrator", (context, input) => context.CallDurableActivityAsync<string, Probe>("FunctionActivity", input.Context, input.Value));
+            r.AddActivityFunc<DurableInput<string>, Probe>("FunctionActivity", (_, input) =>
+            {
+                // Equivalent to an Azure Functions [ActivityTrigger] method with an injected scoped ExecutionContext.
+                using var services = tester.Services.CreateScope();
+                var ec = services.ServiceProvider.GetRequiredService<ExecutionContext>();
+                using var scope = input.Context.BeginActivityScope(ec);
+                var current = CoreEx.ExecutionContext.Current;
+                return ReferenceEquals(current, ec) ? new Probe(current.CorrelationId, current.TenantId, current.User.UserName, input.Value) : null!;
+            });
+        });
+
+        var id = await host.Client.ScheduleNewOrchestrationInstanceAsync("FunctionOrchestrator", new DurableInput<string> { Context = _context, Value = "f" });
+        var metadata = await host.Client.WaitForInstanceCompletionAsync(id, getInputsAndOutputs: true);
+        metadata.RuntimeStatus.Should().Be(OrchestrationRuntimeStatus.Completed);
+        metadata.ReadOutputAs<Probe>().Should().Be(new Probe("corr-1", "tenant-1", "bob", "f"));
+    }
+
+    [Test]
     public async Task Concurrent_Reply_Waits_Receive_Out_Of_Order_Replies()
     {
         using var tester = GenericTester.Create<TestEntryPoint>();

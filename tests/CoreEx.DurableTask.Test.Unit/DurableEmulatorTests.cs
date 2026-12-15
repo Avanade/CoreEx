@@ -18,6 +18,7 @@ public class DurableEmulatorTests
         var connectionString = Environment.GetEnvironmentVariable("CoreEx_DurableTaskScheduler") ?? "Endpoint=http://localhost:8080;TaskHub=default;Authentication=None";
         var builder = Host.CreateApplicationBuilder();
         TestTasks.AddServices(builder.Services);
+        builder.Services.AddDurableTaskExceptionPropertiesProvider();
         builder.Services.AddDurableTaskWorker().AddTasks(TestTasks.Register).UseDurableTaskScheduler(connectionString);
         builder.Services.AddDurableTaskClient().UseDurableTaskScheduler(connectionString);
         _host = builder.Build();
@@ -86,6 +87,38 @@ public class DurableEmulatorTests
         metadata.ReadOutputAs<string[]>().Should().Equal("a-reply", "b-reply");
     }
 
+    [Test]
+    public async Task RetriesAndFailsFast_UsingCoreExExceptionFlags()
+    {
+        await AssertScenarioAsync("as-transient", succeedOnAttempt: 2, expectedAttempts: 2, succeeded: true);
+        await AssertScenarioAsync("validation", succeedOnAttempt: 3, expectedAttempts: 1, succeeded: false);
+        await AssertScenarioAsync("consistency", succeedOnAttempt: 2, expectedAttempts: 2, succeeded: true);
+        await AssertScenarioAsync("invalid-operation", succeedOnAttempt: 3, expectedAttempts: 1, succeeded: false);
+    }
+
+    /// <summary>
+    /// Runs one retry classification case against the Durable Task Scheduler emulator.
+    /// </summary>
+    private async Task AssertScenarioAsync(string failureType, int succeedOnAttempt, int expectedAttempts, bool succeeded)
+    {
+        var testId = Guid.NewGuid().ToString();
+        RetryAttemptRecorder.Clear(testId);
+        var input = new DurableInput<RetryProbeInput> { Context = new DurableContext(), Value = new RetryProbeInput(testId, failureType, succeedOnAttempt) };
+        var instanceId = await Client.ScheduleNewOrchestrationInstanceAsync(nameof(RetryProbeOrchestrator), input);
+        using var cts = new CancellationTokenSource(_timeout);
+        var metadata = await Client.WaitForInstanceCompletionAsync(instanceId, true, cts.Token);
+
+        RetryAttemptRecorder.GetCount(testId).Should().Be(expectedAttempts);
+        metadata.RuntimeStatus.Should().Be(succeeded ? OrchestrationRuntimeStatus.Completed : OrchestrationRuntimeStatus.Failed);
+        if (succeeded)
+            metadata.ReadOutputAs<int>().Should().Be(expectedAttempts);
+        else
+            metadata.FailureDetails.Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// Waits for an orchestration to complete successfully.
+    /// </summary>
     private async Task<OrchestrationMetadata> WaitForCompletionAsync(string instanceId)
     {
         using var cts = new CancellationTokenSource(_timeout);

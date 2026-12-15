@@ -14,8 +14,10 @@ public static class TestTasks
         registry.AddOrchestrator<ContextOrchestrator>();
         registry.AddOrchestrator<ChildOrchestrator>();
         registry.AddOrchestrator<ReplyOrchestrator>();
+        registry.AddOrchestrator<RetryProbeOrchestrator>();
         registry.AddActivity<ProbeActivity>();
         registry.AddActivity<SendRequestActivity>();
+        registry.AddActivity<RetryProbeActivity>();
     }
 }
 
@@ -28,6 +30,77 @@ public sealed record ReplyFlowInput(string[] Keys, TimeSpan Timeout);
 public sealed class RequestRecorder
 {
     public ConcurrentQueue<(string InstanceId, SentRequest Request)> Requests { get; } = new();
+}
+
+/// <summary>
+/// Defines a retry-classification test case.
+/// </summary>
+public sealed record RetryProbeInput(string TestId, string FailureType, int SucceedOnAttempt);
+
+/// <summary>
+/// Records activity attempts by test case identifier.
+/// </summary>
+public static class RetryAttemptRecorder
+{
+    private static readonly ConcurrentDictionary<string, int> _attempts = new();
+
+    /// <summary>
+    /// Records and returns the current attempt number.
+    /// </summary>
+    public static int Record(string testId) => _attempts.AddOrUpdate(testId, 1, (_, count) => count + 1);
+
+    /// <summary>
+    /// Gets the number of attempts recorded for the specified test case.
+    /// </summary>
+    public static int GetCount(string testId) => _attempts.GetValueOrDefault(testId);
+
+    /// <summary>
+    /// Clears the attempt count for the specified test case.
+    /// </summary>
+    public static void Clear(string testId) => _attempts.TryRemove(testId, out _);
+}
+
+/// <summary>
+/// Calls the retry-probe activity with the shared CoreEx retry policy.
+/// </summary>
+[DurableTask(nameof(RetryProbeOrchestrator))]
+public sealed class RetryProbeOrchestrator : CoreExTaskOrchestrator<RetryProbeInput, int>
+{
+    private static readonly TaskOptions _options = DurableRetry.CreateOptions(firstRetryInterval: TimeSpan.FromMilliseconds(10), backoffCoefficient: 1);
+
+    /// <inheritdoc/>
+    protected override Task<int> OnRunAsync(TaskOrchestrationContext context, RetryProbeInput input) => CallActivityAsync<RetryProbeInput, int>(context, nameof(RetryProbeActivity), input, _options);
+}
+
+/// <summary>
+/// Throws a selected exception until the configured activity attempt is reached.
+/// </summary>
+public sealed class RetryProbeActivity : TaskActivity<DurableInput<RetryProbeInput>, int>
+{
+    /// <inheritdoc/>
+    public override Task<int> RunAsync(TaskActivityContext context, DurableInput<RetryProbeInput> input)
+    {
+        var value = input.Value;
+        var attempt = RetryAttemptRecorder.Record(value.TestId);
+        if (attempt < value.SucceedOnAttempt)
+            throw CreateFailure(value.FailureType);
+
+        return Task.FromResult(attempt);
+    }
+
+    /// <summary>
+    /// Creates the selected test exception.
+    /// </summary>
+    private static Exception CreateFailure(string failureType) => failureType switch
+    {
+        "validation" => new ValidationException("invalid"),
+        "transient" => new TransientException("temporary"),
+        "as-transient" => new BusinessException("temporary").AsTransient(),
+        "invalid-operation" => new InvalidOperationException("invalid state"),
+        "argument" => new ArgumentException("invalid argument"),
+        "consistency" => new DataConsistencyException("inconsistent"),
+        _ => new IOException("unexpected")
+    };
 }
 
 [DurableTask(nameof(ContextOrchestrator))]
@@ -54,6 +127,18 @@ public sealed class ProbeActivity(ExecutionContext executionContext) : CoreExTas
     {
         var current = CoreEx.ExecutionContext.Current;
         return Task.FromResult(new Probe(current.CorrelationId, current.TenantId, current.User.UserName, input));
+    }
+}
+
+/// <summary>
+/// Widens the window between the execution state being established and read, so that concurrent executions sharing a single instance (as with the Azure Functions source-generated singleton) would interleave.
+/// </summary>
+public sealed class SharedOrchestrator : CoreExTaskOrchestrator<string, Probe>
+{
+    protected override Task<Probe> OnRunAsync(TaskOrchestrationContext context, string input)
+    {
+        Thread.Sleep(25);
+        return CallActivityAsync<string, Probe>(context, nameof(ProbeActivity), input);
     }
 }
 
