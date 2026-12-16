@@ -99,6 +99,7 @@ public sealed record DurableReply
         }
 
         var text = @event.Data is not null && IsTextMediaType(@event.Data.MediaType) ? TryDecodeUtf8(@event.Data) : null;
+
         reply = new DurableReply
         {
             CausationId = @event.CausationId,

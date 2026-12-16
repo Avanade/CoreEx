@@ -97,24 +97,20 @@ public sealed record DurableContext
     /// </summary>
     /// <param name="executionContext">The scoped <see cref="ExecutionContext"/> for the activity invocation.</param>
     /// <param name="logger">The optional <see cref="ILogger"/> used to begin the correlation logging scope; defaults to a logger created from the <paramref name="executionContext"/> services.</param>
-    /// <returns>The logging scope to dispose when the activity completes; otherwise, <see langword="null"/> where correlation is disabled.</returns>
+    /// <returns>The scope to dispose when the activity completes; this ends the correlation logging scope and restores the previously current <see cref="ExecutionContext"/> (see <see cref="ExecutionContext.BeginCurrent(ExecutionContext)"/>).</returns>
     /// <remarks>This is used by <see cref="CoreExTaskActivity{TInput, TOutput}"/>, and is the equivalent for activities that do not derive from it; for example, an Azure Functions <c>[ActivityTrigger]</c> method:
-    /// <code>using var scope = input.Context.BeginActivityScope(_executionContext);</code></remarks>
-    public IDisposable? BeginActivityScope(ExecutionContext executionContext, ILogger? logger = null)
+    /// <code>using var scope = input.Context.BeginActivityScope(_executionContext);</code>
+    /// <para>A different, previously current <see cref="ExecutionContext"/> (for example, of a parent DI scope) is replaced for the activity but never disposed; its lifetime remains with its owner.</para></remarks>
+    public IDisposable BeginActivityScope(ExecutionContext executionContext, ILogger? logger = null)
     {
         executionContext.ThrowIfNull();
-        if (!ExecutionContext.TryGetCurrent(out var current) || !ReferenceEquals(current, executionContext))
-        {
-            ExecutionContext.Reset();
-            ExecutionContext.SetCurrent(executionContext);
-        }
-
+        var currentScope = ExecutionContext.BeginCurrent(executionContext);
         ApplyTo(executionContext);
         if (!Correlation.IsEnabled())
-            return null;
+            return currentScope;
 
         Activity.Current?.SetTag(Correlation.ActivityTagName, executionContext.CorrelationId);
-        return Correlation.BeginScope(logger ?? executionContext.ServiceProvider?.GetService<ILoggerFactory>()?.CreateLogger<DurableContext>());
+        return new ActivityScope(Correlation.BeginScope(logger ?? executionContext.ServiceProvider?.GetService<ILoggerFactory>()?.CreateLogger<DurableContext>()), currentScope);
     }
 
     /// <summary>
@@ -142,4 +138,25 @@ public sealed record DurableContext
     /// <returns>The reply <see cref="EventData"/>; otherwise, <see langword="null"/> where no reply was requested (so it can be called unconditionally).</returns>
     /// <remarks>See the <see cref="EventData"/> <c>CreateFailedReply</c> extension method.</remarks>
     public EventData? TryCreateFailedReply(ProblemDetails details, EventReplyOptions? options = null) => Reply is null ? null : EventData.CreateFailedReply(Reply, details, options);
+
+    /// <summary>
+    /// Ends the correlation logging scope and then restores the previously current <see cref="ExecutionContext"/>.
+    /// </summary>
+    /// <param name="loggingScope">The optional correlation logging scope.</param>
+    /// <param name="currentScope">The current <see cref="ExecutionContext"/> scope.</param>
+    private sealed class ActivityScope(IDisposable? loggingScope, IDisposable currentScope) : IDisposable
+    {
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            try
+            {
+                loggingScope?.Dispose();
+            }
+            finally
+            {
+                currentScope.Dispose();
+            }
+        }
+    }
 }

@@ -20,6 +20,32 @@ public class DurableContractTests
     }
 
     [Test]
+    public void Context_BeginActivityScope_Does_Not_Dispose_Parent_And_Restores_It()
+    {
+        ExecutionContext.Reset();
+        using var services = new ServiceCollection().BuildServiceProvider();
+        using var parent = new ExecutionContext { ServiceProvider = services, CorrelationId = "parent" };
+        ExecutionContext.SetCurrent(parent);
+        try
+        {
+            using var activity = new ExecutionContext { ServiceProvider = services };
+            using (new DurableContext { CorrelationId = "activity" }.BeginActivityScope(activity))
+            {
+                ExecutionContext.Current.Should().BeSameAs(activity);
+                activity.CorrelationId.Should().Be("activity");
+            }
+
+            ExecutionContext.Current.Should().BeSameAs(parent);
+            parent.ServiceProvider.Should().BeSameAs(services);
+            parent.CorrelationId.Should().Be("parent");
+        }
+        finally
+        {
+            ExecutionContext.Reset();
+        }
+    }
+
+    [Test]
     public void Context_TryCreateReply_Is_Null_Without_Reply_And_Uses_Context_Otherwise()
     {
         new DurableContext().TryCreateReply().Should().BeNull();
