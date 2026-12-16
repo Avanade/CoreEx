@@ -36,6 +36,7 @@
     <ProjectReference Include="..\..\src\Contoso.Shopping.Database\Contoso.Shopping.Database.csproj" />
     <ProjectReference Include="..\..\src\Contoso.Mcp\Contoso.Mcp.csproj" />
     <ProjectReference Include="..\..\tests\Contoso.Customers.Test.Common\Contoso.Customers.Test.Common.csproj" />
+    <ProjectReference Include="..\..\tests\Contoso.Orders.Test.Common\Contoso.Orders.Test.Common.csproj" />
     <ProjectReference Include="..\..\tests\Contoso.Products.Test.Common\Contoso.Products.Test.Common.csproj" />
     <ProjectReference Include="..\..\tests\Contoso.Shopping.Test.Common\Contoso.Shopping.Test.Common.csproj" />
     <ProjectReference Include="..\..\tests\Contoso.E2E.Runner\Contoso.E2E.Runner.csproj" />

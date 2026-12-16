@@ -12,6 +12,7 @@ public abstract partial class OrderBase : IIdentifier<string?>
     [ReferenceData<OrderStatus>]
     [Localization("Order status")]
     [NonNullable]
+    [ReadOnly(true)]
     public partial string? StatusCode { get; set; }
 
     public List<OrderItem>? Items { get; set; }

@@ -14,7 +14,7 @@
 | Products API from Shopping | Internal HTTP API | Real-time inventory reservation during checkout | [TODO] no explicit auth configuration was found in the inspected Shopping client code | High | samples/src/Contoso.Shopping.Infrastructure/Clients/ProductsHttpClient.cs; samples/src/Contoso.Shopping.Infrastructure/Adapters/ProductAdapter.cs |
 | SendGrid | Third-party HTTP API | Checkout-confirmation email sent by the Shopping Subscribe host (`BasketCheckedOutSubscriber` via `INotificationAdapter`); stubbed by the Aspire `MockHost` in E2E tests | API key (`SendGridOptions.ApiKey`) applied as the Authorization header on the typed HttpClient | Low | samples/src/Contoso.Shopping.Infrastructure/Clients/SendGrid/SendGridHttpClient.cs; samples/src/Contoso.Shopping.Infrastructure/Adapters/Notifications/NotificationAdapter.cs; samples/src/Contoso.Shopping.Subscribe/Subscribers/BasketCheckedOutSubscriber.cs; samples/aspire/Contoso.Aspire.MockHost/Program.cs |
 | OTLP / Aspire dashboard | Observability endpoint | Export traces from sample hosts and inspect them locally | No auth found in local compose config; dashboard is configured for anonymous local access | Medium | docker-compose.yml; samples/src/Contoso.Products.Api/Program.cs; samples/src/Contoso.Products.Relay/Program.cs |
-| Durable Task Scheduler | Workflow runtime | Order workflow worker orchestration sample | Connection string assembled from endpoint/task hub and auth mode | Medium | samples/src/Contoso.Order.Workflow.Worker/Program.cs |
+| Durable Task Scheduler | Workflow runtime | Orders orchestration sample (`CoreEx.DurableTask`) | `ConnectionStrings:DurableTaskScheduler` (endpoint, task hub and authentication) | Medium | samples/src/Contoso.Orders.Orchestrator/Program.cs |
 
 ### 2) Data Stores
 
@@ -53,6 +53,6 @@
 - samples/src/Contoso.Products.Subscribe/Program.cs
 - samples/src/Contoso.Shopping.Infrastructure/Clients/ProductsHttpClient.cs
 - samples/src/Contoso.Shopping.Infrastructure/Adapters/ProductAdapter.cs
-- samples/src/Contoso.Order.Workflow.Worker/Program.cs
+- samples/src/Contoso.Orders.Orchestrator/Program.cs
 - samples/src/Contoso.Products.Database/Program.cs
 - samples/tests/Contoso.E2E.Runner/appsettings.json

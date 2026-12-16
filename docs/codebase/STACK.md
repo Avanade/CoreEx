@@ -22,7 +22,7 @@
 | OpenTelemetry | 1.19.x | Tracing and OTLP export | Directory.Packages.props; samples/src/Contoso.Products.Api/Program.cs |
 | FusionCache / StackExchange.Redis | 2.9.0 / 2.10.1 | FusionCache with Redis backplane for ordinary caching; separate CoreEx.Redis coordination and idempotency | src/CoreEx.Caching.FusionCache; src/CoreEx.Redis |
 | CloudNative.CloudEvents.SystemTextJson | 2.9.0 | CloudEvent interoperability | Directory.Packages.props |
-| Microsoft.DurableTask.* | 1.26.0 | Order workflow sample orchestration and worker runtime | samples/src/Contoso.Order.Workflow.Worker/Program.cs |
+| Microsoft.DurableTask.* | 1.26.0 | `CoreEx.DurableTask` and the Orders orchestration sample | samples/src/Contoso.Orders.Orchestrator/Program.cs |
 | DbEx.SqlServer / DbEx.Postgres / YamlDotNet | 3.6.0 / 3.6.0 / 18.1.1 | Relational migration and seeding; CoreEx.CodeGen supplies EF templates and outbox/operations migrations | Directory.Packages.props; samples/src/Contoso.Products.Database/Program.cs |
 
 [Directory.Packages.props](../../Directory.Packages.props) is the source of truth for exact package versions, including target-specific dependencies.
@@ -65,5 +65,5 @@ docker compose up -d
 - samples/aspire/Contoso.Aspire/Contoso.Aspire.csproj
 - samples/src/Contoso.Products.Api/Program.cs
 - samples/src/Contoso.Shopping.Api/Program.cs
-- samples/src/Contoso.Order.Workflow.Worker/Program.cs
+- samples/src/Contoso.Orders.Orchestrator/Program.cs
 - docker-compose.yml

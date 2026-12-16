@@ -31,4 +31,10 @@ public partial class OrderMutateTests : WithApiTester<Contoso.Orders.Api.Program
             .AssertLocationHeader(r => new Uri($"/api/orders/{r!.Id}", UriKind.Relative))
             .Value!;
     }
+
+    private Contoso.Orders.Contracts.Order Submit(Contoso.Orders.Contracts.Order order) => Test.Http<Contoso.Orders.Contracts.Order>()
+        .ExpectSqlServerOutboxEvents()
+        .Run(HttpMethod.Post, $"/api/orders/{order.Id}/submit")
+        .AssertOK()
+        .Value!;
 }

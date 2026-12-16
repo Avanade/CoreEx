@@ -9,7 +9,7 @@
 | Files | PascalCase filenames for C# types and test files | ProductService.cs, BasketRepository.cs, ExceptionTests.cs | samples/src/Contoso.Products.Application/ProductService.cs; samples/src/Contoso.Shopping.Infrastructure/Repositories/BasketRepository.cs; tests/CoreEx.Test.Unit/ExceptionTests.cs |
 | Functions/methods | PascalCase methods; async methods usually end with Async | CreateAsync, CheckoutAsync, DeleteAsync | samples/src/Contoso.Products.Application/ProductService.cs; samples/src/Contoso.Shopping.Application/BasketService.cs |
 | Types/interfaces | Types use PascalCase; interfaces use I-prefix | Basket, ProductController, IProductService, IBasketRepository | samples/src/Contoso.Shopping.Domain/Basket.cs; samples/src/Contoso.Products.Api/Controllers/ProductController.cs; samples/src/Contoso.Products.Application/Interfaces/IProductService.cs; samples/src/Contoso.Shopping.Application/Repositories/IBasketRepository.cs |
-| Constants/env vars | Environment variables are uppercase or configuration-key style | TASKHUB, dts-endpoint, E2E__Products__BaseAddress | samples/src/Contoso.Order.Workflow.Worker/Program.cs; samples/README.md |
+| Constants/env vars | Environment variables are uppercase or configuration-key style | ConnectionStrings:DurableTaskScheduler, E2E__Products__BaseAddress | samples/src/Contoso.Orders.Orchestrator/Program.cs; samples/README.md |
 
 ### 2) Formatting and Linting
 
@@ -46,6 +46,6 @@
 - samples/src/Contoso.Products.Api/Controllers/ProductController.cs
 - samples/src/Contoso.Products.Application/ProductService.cs
 - samples/src/Contoso.Shopping.Application/BasketService.cs
-- samples/src/Contoso.Order.Workflow.Worker/Program.cs
+- samples/src/Contoso.Orders.Orchestrator/Program.cs
 - samples/tests/Contoso.Products.Test.Api/ProductMutateTests.Create.cs
 - samples/README.md

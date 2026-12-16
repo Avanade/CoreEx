@@ -15,6 +15,7 @@ var postgres = builder.AddExternalConnectionString("Postgres").WithIconName("Dat
 var sqlServer = builder.AddExternalConnectionString("SqlServer").WithIconName("DatabaseMultiple");
 var redis = builder.AddExternalConnectionString("redis").WithIconName("Database");
 var serviceBus = builder.AddExternalConnectionString("ServiceBus").WithIconName("MailMultiple");
+var durableTask = builder.AddExternalConnectionString("DurableTaskScheduler").WithIconName("Flow");
 var cosmos = builder.AddExternalConnectionString("Cosmos", endpointKey: "AccountEndpoint").WithIconName("DatabaseMultiple");
 var ollama = builder.AddExternalService("ollama", builder.Configuration["Ollama:BaseAddress"].ThrowIfNullOrEmpty()).WithHttpHealthCheck("/api/tags");
 
@@ -78,8 +79,11 @@ builder.AddProject<Projects.Contoso_Mcp>("contoso-mcp")
     .AddEndpoints("/health");
 
 // Orders domain.
-var orderWorkflowWorker = builder.AddProject<Projects.Contoso_Order_Workflow_Worker>("order-workflow-worker").AddEndpoints("/health").WithUrlForEndpoint("https", ep => { ep.Url = "http://localhost:8082"; ep.DisplayText = "DTS Dashboard"; });
-builder.AddProject<Projects.Contoso_Orders_Api>("orders-api").WithReference(sqlServer).WithReference(redis).WaitFor(orderWorkflowWorker).AddEndpoints("/health/ready/detailed");
+builder.AddProject<Projects.Contoso_Orders_Api>("orders-api").WithReference(sqlServer).WithReference(redis).WithReference(durableTask).AddEndpoints("/health/ready/detailed");
+builder.AddProject<Projects.Contoso_Orders_Relay>("orders-relay").WithReference(sqlServer).WithReference(serviceBus).AddEndpoints("/health/ready/detailed").AddHostedServiceSupport();
+builder.AddProject<Projects.Contoso_Orders_Subscribe>("orders-subscribe").WithReference(sqlServer).WithReference(redis).WithReference(serviceBus).WithReference(durableTask).AddEndpoints("/health/ready/detailed").AddHostedServiceSupport();
+builder.AddProject<Projects.Contoso_Orders_Orchestrator>("orders-orchestrator").WithReference(sqlServer).WithReference(redis).WithReference(durableTask).AddEndpoints("/health/ready/detailed")
+    .WithUrlForEndpoint("https", ep => { ep.Url = "http://localhost:8082"; ep.DisplayText = "DTS Dashboard"; });
 
 // Run host.
 var app = builder.Build();

@@ -1,15 +1,12 @@
 namespace Contoso.Orders.Api.Controllers;
 
-using Contoso.Order.Workflow.Client;
-using Contoso.Order.Workflow.Workflow.Contracts;
 using OrderContract = Contoso.Orders.Contracts.Order;
 
 [ApiController, Route("/api/orders"), OpenApiTag("Orders")]
-public class OrderController(WebApi webApi, IOrderService service, IOrderWorkflowClient orderWorkflowClient) : ControllerBase
+public class OrderController(WebApi webApi, IOrderService service) : ControllerBase
 {
     private readonly WebApi _webApi = webApi.ThrowIfNull();
     private readonly IOrderService _service = service.ThrowIfNull();
-    private readonly IOrderWorkflowClient _orderWorkflowClient = orderWorkflowClient.ThrowIfNull();
 
     [HttpPost]
     [Accepts<OrderContract>]
@@ -42,15 +39,9 @@ public class OrderController(WebApi webApi, IOrderService service, IOrderWorkflo
     public Task<IActionResult> DeleteAsync(string id, CancellationToken cancellationToken = default) => _webApi.DeleteAsync(Request, (_, ct)
         => _service.DeleteAsync(id.Required(), ct), cancellationToken: cancellationToken);
 
-    [HttpPost("orchestrate")]
-    [Accepts<OrderWorkflowRequest>]
-    [ProducesResponseType(typeof(OrchestrateOrderResponse), StatusCodes.Status202Accepted)]
-    [IdempotencyKey]
-    public Task<IActionResult> OrchestrateOrderAsync(CancellationToken cancellationToken = default) => _webApi.PostAsync<OrderWorkflowRequest, OrchestrateOrderResponse>(Request, async (ro, ct) =>
-    {
-        var instanceId = await _orderWorkflowClient.StartAsync(ro.Value, cancellationToken: ct).ConfigureAwait(false);
-        return new OrchestrateOrderResponse(instanceId);
-    }, HttpStatusCode.Accepted, cancellationToken: cancellationToken);
+    [HttpPost("{id}/submit")]
+    [ProducesResponseType(typeof(OrderContract), StatusCodes.Status200OK)]
+    [ProducesNotFoundProblem()]
+    public Task<IActionResult> SubmitAsync(string id, CancellationToken cancellationToken = default) => _webApi.PostAsync<OrderContract>(Request, (_, ct)
+        => _service.SubmitAsync(id.Required(), ct), HttpStatusCode.OK, cancellationToken: cancellationToken);
 }
-
-public sealed record OrchestrateOrderResponse(string InstanceId);

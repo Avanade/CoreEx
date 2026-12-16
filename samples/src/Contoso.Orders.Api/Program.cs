@@ -1,5 +1,6 @@
 using Contoso.Orders.Infrastructure.Repositories;
-using Contoso.Order.Workflow.Client;
+using Microsoft.DurableTask.Client;
+using Microsoft.DurableTask.Client.AzureManaged;
 using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
@@ -23,8 +24,6 @@ public class Program
             .AddReferenceDataOrchestrator<ReferenceDataService>()
             .AddMvcWebApi()
             .AddHttpWebApi();
-
-        builder.Services.AddContosoOrderWorkflowClient(builder.Configuration);
 
         builder.Services.AddDynamicServicesUsing<ReferenceDataService, ReferenceDataRepository>();
 
@@ -52,6 +51,8 @@ public class Program
             .AddSqlServerOutboxPublisher<OrdersOutboxPublisher>()
             .AddDbContext<OrdersDbContext>()
             .AddEfDb<OrdersEfDb>();
+
+        builder.Services.AddDurableTaskClient(b => b.UseDurableTaskScheduler(builder.Configuration.GetConnectionString("DurableTaskScheduler").ThrowIfNullOrEmpty("ConnectionStrings:DurableTaskScheduler")));   // Used by the order processing adapter (Subscribe host); registered here as Infrastructure services are dynamically registered.
 
         builder.Services.PostConfigureAllHealthChecks();
 

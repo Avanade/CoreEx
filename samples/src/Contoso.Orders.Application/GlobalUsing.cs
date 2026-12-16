@@ -1,3 +1,4 @@
+global using Contoso.Orders.Application.Adapters.Processing;
 global using Contoso.Orders.Application.Interfaces;
 global using Contoso.Orders.Application.Repositories;
 global using Contoso.Orders.Application.Validators;

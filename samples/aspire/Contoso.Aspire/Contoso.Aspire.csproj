@@ -50,7 +50,9 @@
     <ProjectReference Include="..\..\src\Contoso.Customers.Api\Contoso.Customers.Api.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
     <ProjectReference Include="..\..\src\Contoso.Customers.Relay\Contoso.Customers.Relay.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
     <ProjectReference Include="..\..\src\Contoso.Orders.Api\Contoso.Orders.Api.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
-    <ProjectReference Include="..\..\src\Contoso.Order.Workflow.Worker\Contoso.Order.Workflow.Worker.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
+    <ProjectReference Include="..\..\src\Contoso.Orders.Orchestrator\Contoso.Orders.Orchestrator.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
+    <ProjectReference Include="..\..\src\Contoso.Orders.Relay\Contoso.Orders.Relay.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
+    <ProjectReference Include="..\..\src\Contoso.Orders.Subscribe\Contoso.Orders.Subscribe.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
     <ProjectReference Include="..\..\src\Contoso.Products.Api\Contoso.Products.Api.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
     <ProjectReference Include="..\..\src\Contoso.Products.Relay\Contoso.Products.Relay.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />
     <ProjectReference Include="..\..\src\Contoso.Products.Subscribe\Contoso.Products.Subscribe.csproj" SetTargetFramework="TargetFramework=$(SampleTargetFramework)" />

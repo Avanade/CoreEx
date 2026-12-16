@@ -1,6 +1,6 @@
 # Orchestration with the Durable Task SDK
 
-This document explains when and how to incorporate workflow orchestration into a CoreEx-based application landscape. It draws on the `Contoso.Order.Workflow.*` sample, which demonstrates an order validation and submission workflow backed by Durable Task Scheduler (DTS).
+This document explains when and how to incorporate workflow orchestration into a CoreEx-based application landscape. It draws on the Orders sample (`Contoso.Orders.*`), where submitting an order durably hands off to an order processing orchestration hosted by the `Contoso.Orders.Orchestrator` host and backed by Durable Task Scheduler (DTS).
 
 ## Table of Contents
 
@@ -19,6 +19,7 @@ This document explains when and how to incorporate workflow orchestration into a
 - [Project Layout](#project-layout)
 - [Worker Host Setup](#worker-host-setup)
 - [Client Registration](#client-registration)
+- [Testing](#testing)
 - [Running Locally](#running-locally)
 
 ---
@@ -57,12 +58,7 @@ The Durable Task SDK with DTS is a general-purpose .NET library and backend comb
 
 ```csharp
 builder.Services.AddDurableTaskWorker()
-    .AddTasks(registry =>
-    {
-        registry.AddOrchestrator<OrderWorkflowOrchestration>();
-        registry.AddActivity<ValidateOrderActivity>();
-        registry.AddActivity<SubmitOrderActivity>();
-    })
+    .AddTasks(OrderTasks.Register)
     .UseDurableTaskScheduler(connectionString);
 ```
 
@@ -97,20 +93,17 @@ One of the practical advantages of DTS is that the backend can be run locally as
 dts-emulator:
   image: mcr.microsoft.com/dts/dts-emulator:latest
   environment:
-    DTS_TASK_HUB_NAMES: "default,order"
+    DTS_TASK_HUB_NAMES: "default,orders"
   ports:
     - "8080:8080"
     - "8082:8082"
 ```
 
-That means developers can run the orchestration backend locally, start the workflow worker, and test orchestration behavior end-to-end without needing Azure-hosted infrastructure. In the sample worker, the connection logic explicitly detects the local emulator and switches authentication to `None`:
+That means developers can run the orchestration backend locally, start the workflow worker, and test orchestration behavior end-to-end without needing Azure-hosted infrastructure. The sample hosts read a standard `ConnectionStrings:DurableTaskScheduler` connection string; locally this is `Endpoint=http://localhost:8080;TaskHub=orders;Authentication=None`, whereas a managed scheduler uses its endpoint with `Authentication=DefaultAzure` (or `ManagedIdentity`):
 
 ```csharp
-var isLocalEmulator = hostAddress.StartsWith("http://localhost:8080", StringComparison.OrdinalIgnoreCase);
-
-var connectionString = isLocalEmulator
-    ? $"Endpoint={hostAddress};TaskHub={taskHubName};Authentication=None"
-    : $"Endpoint={hostAddress};TaskHub={taskHubName};Authentication=DefaultAzure";
+var durableTaskScheduler = builder.Configuration.GetConnectionString("DurableTaskScheduler").ThrowIfNullOrEmpty("ConnectionStrings:DurableTaskScheduler");
+builder.Services.AddDurableTaskWorker().AddTasks(OrderTasks.Register).UseDurableTaskScheduler(durableTaskScheduler);
 ```
 
 This gives a clean local-development loop:
@@ -156,35 +149,25 @@ Durable orchestrations persist their state between steps. A workflow can be susp
 
 **Pattern in the sample:**
 
-The `OrderWorkflowOrchestration` is initiated by a client call that returns an instance ID immediately. The caller can poll for status later using `GetMetadataAsync`:
+Submitting an order (`POST /api/orders/{id}/submit`) does not start the orchestration directly. The status change, the `submitted` event and a self-addressed `order.process` command are committed atomically via the outbox; the Subscribe host receives the command and starts the orchestration through the `IOrderProcessAdapter`, using the order identifier as the instance identifier so that a redelivered command cannot start a second instance:
 
 ```csharp
-var instanceId = await _orderWorkflowClient.StartAsync(request, cancellationToken: ct);
-var metadata = await _orderWorkflowClient.GetMetadataAsync(instanceId);
+public Task<bool> StartAsync(string orderId, CancellationToken ct = default)
+    => _client.StartIfAbsentAsync(OrchestratorName, orderId, new OrderProcessRequest(orderId), cancellationToken: ct);
 ```
 
-The orchestration itself runs as a durable sequence of activity calls, each persisted between steps:
+This hand-off means a failed start (scheduler unavailable) is retried by the messaging pipeline rather than lost, and the API never depends on the scheduler being available. The orchestration itself runs as a durable sequence of activity calls, each persisted between steps:
 
 ```csharp
-public override async Task<OrderWorkflowResult> RunAsync(
-    TaskOrchestrationContext context, OrderWorkflowRequest input)
+[DurableTask(OrderProcessAdapter.OrchestratorName)]
+public sealed class OrderProcessOrchestrator : CoreExTaskOrchestrator<OrderProcessRequest, string?>
 {
-    var validation = await context.CallActivityAsync<bool>(
-        nameof(ValidateOrderActivity),
-        new ValidateOrderActivityInput(input.OrderId, input.Amount, input.Currency));
-
-    if (!validation)
+    protected override async Task<string?> OnRunAsync(TaskOrchestrationContext context, OrderProcessRequest input)
     {
-        return new OrderWorkflowResult(
-            input.OrderId,
-            false,
-            "Order request failed validation.",
-            context.CurrentUtcDateTime);
+        var status = await CallActivityAsync<string, string?>(context, nameof(ConfirmOrderActivity), input.OrderId, _activityOptions);
+        Logger.LogInformation("Order {OrderId} processed with status {Status}.", input.OrderId, status);
+        return status;
     }
-
-    return await context.CallActivityAsync<OrderWorkflowResult>(
-        nameof(SubmitOrderActivity),
-        new SubmitOrderActivityInput(input.OrderId, input.Amount, input.Currency, input.RequestedBy));
 }
 ```
 
@@ -210,21 +193,20 @@ Orchestration guarantees that every step is recorded and that the overall proces
 **Sample activity pattern:**
 
 ```csharp
-[DurableTask]
-public sealed class SubmitOrderActivity : TaskActivity<SubmitOrderActivityInput, OrderWorkflowResult>
+[DurableTask(nameof(ConfirmOrderActivity))]
+public sealed class ConfirmOrderActivity(ExecutionContext executionContext, IOrderService service) : CoreExTaskActivity<string, string?>(executionContext)
 {
-    public override Task<OrderWorkflowResult> RunAsync(
-        TaskActivityContext context,
-        SubmitOrderActivityInput input)
+    private readonly IOrderService _service = service.ThrowIfNull();
+
+    protected override async Task<string?> OnRunAsync(TaskActivityContext context, string input)
     {
-        var message = $"Order '{input.OrderId}' accepted for {input.Amount:0.00} {input.Currency}.";
-        var result = new OrderWorkflowResult(input.OrderId, true, message, DateTimeOffset.UtcNow);
-        return Task.FromResult(result);
+        var order = await _service.ConfirmAsync(input).ConfigureAwait(false);
+        return order.StatusCode;
     }
 }
 ```
 
-Activities receive typed input records and return typed result records. Keep those contracts as plain records so they serialize cleanly across durable boundaries.
+Activities are thin: they delegate to the application service, which owns validation, the unit of work and the outbox events. The service operation is idempotent (confirming a confirmed order is a no-op) because an activity can execute more than once. Keep activity inputs and outputs as plain serializable values or records.
 
 ---
 
@@ -281,7 +263,18 @@ await context.CallActivityAsync<OrderWorkflowResult>(
     retryOptions);
 ```
 
-Retries replay only the failing step. Previously completed steps are not re-executed.
+Retries re-execute the failed activity, not activities that already completed. Keep activity side effects idempotent.
+
+`CoreExExceptionPropertiesProvider` makes CoreEx's `IsTransient` and `IsError` flags available to Durable Task's retry handler; register it in the worker services with `services.AddDurableTaskExceptionPropertiesProvider()` (the Durable Task Scheduler worker and Azure Functions Durable extension both consume it). Pass `DurableRetry.DefaultOptions` to use the shared policy: transient wins over error, known CoreEx errors fail fast, and unclassified failures receive bounded retries. The default programmer-error exceptions `ArgumentException` and `InvalidOperationException` fail fast. Without the provider, the policy falls back to exception types, so `.AsTransient()` cannot be recognized.
+
+```csharp
+await context.CallActivityAsync<OrderWorkflowResult>(
+    nameof(SubmitOrderActivity),
+    input,
+    DurableRetry.DefaultOptions);
+```
+
+The default policy permits three total attempts, with retry delays of 5 and 10 seconds. `TransientException` and any `ExtendedException` marked with `.AsTransient()` retry even though `IsError` is also true. A non-transient CoreEx error such as `BusinessException` or `ValidationException` fails fast; a CoreEx exception with `IsError == false` and an unclassified failure are retried. Use `DurableRetry.CreateOptions(...)` to customize `maxNumberOfAttempts`, `firstRetryInterval`, `backoffCoefficient` or `nonRetriableExceptionTypes` for the activity's needs. Activities must be idempotent.
 
 ---
 
@@ -450,7 +443,7 @@ The Durable Task runtime stores execution history for every orchestration instan
 **Querying instance status:**
 
 ```csharp
-var metadata = await _orderWorkflowClient.GetMetadataAsync(instanceId, getInputsAndOutputs: true);
+var metadata = await client.GetInstanceAsync(orderId, getInputsAndOutputs: true);
 ```
 
 `OrchestrationMetadata` provides runtime status, timestamps, inputs, outputs, and failure details.
@@ -513,61 +506,104 @@ The SDK has no worker middleware and orchestration tags are not visible to activ
 
 ## Project Layout
 
-The sample separates concerns across three projects:
+The Orders sample keeps the orchestration in its own host and the business logic in the usual layers:
 
 | Project | Responsibility |
 |---|---|
-| `Contoso.Order.Workflow.Workflow` | Orchestrations, activities, and workflow contracts. |
-| `Contoso.Order.Workflow.Worker` | Worker host that registers orchestration code with DTS. |
-| `Contoso.Order.Workflow.Client` | Client library used by APIs or other callers to start and query workflows. |
+| `Contoso.Orders.Application` | `IOrderService` lifecycle operations (`SubmitAsync`, `ProcessAsync`, `ConfirmAsync`) and the `IOrderProcessAdapter` abstraction; no Durable Task dependency. |
+| `Contoso.Orders.Infrastructure` | `OrderProcessAdapter` (starts the orchestration via `DurableTaskClient.StartIfAbsentAsync`), the orchestrator name and the `OrderProcessRequest` input contract. |
+| `Contoso.Orders.Api` | `POST /api/orders/{id}/submit`; enqueues the `submitted` event and the `order.process` command via the outbox. |
+| `Contoso.Orders.Relay` | Relays the outbox to Service Bus (events to the `contoso` topic; commands to the `contoso-orders` queue). |
+| `Contoso.Orders.Subscribe` | Receives `order.process` from the `contoso-orders` queue and calls `IOrderService.ProcessAsync`, which starts the orchestration. |
+| `Contoso.Orders.Orchestrator` | Durable Task worker host; the orchestrators and activities (`OrderTasks.Register`). |
 
-This keeps workflow logic portable and independent of the specific host process.
+```mermaid
+sequenceDiagram
+    participant API as Orders.Api
+    participant DB as Orders DB (outbox)
+    participant Relay as Orders.Relay
+    participant SB as Service Bus
+    participant Sub as Orders.Subscribe
+    participant DTS as Durable Task Scheduler
+    participant Orc as Orders.Orchestrator
+    API->>DB: Submit: status S + order.submitted + order.process (one transaction)
+    Relay->>DB: Claim batch
+    Relay->>SB: order.submitted (topic) / order.process (contoso-orders queue)
+    SB->>Sub: order.process
+    Sub->>DTS: StartIfAbsentAsync(instanceId = order id)
+    DTS->>Orc: Run OrderProcessOrchestrator
+    Orc->>DB: ConfirmOrderActivity: status C + order.confirmed (one transaction)
+```
+
+Every host that dynamically registers the Infrastructure services registers a `DurableTaskClient` (the adapter's dependency), consistent with how the hosts register every typed HTTP client used by Infrastructure adapters.
 
 ---
 
 ## Worker Host Setup
 
-The worker host wires the DTS connection, registers orchestrators and activities, and configures telemetry:
+The `Contoso.Orders.Orchestrator` host follows the standard CoreEx host shape (execution context, reference data, caching, SQL Server unit of work and outbox publisher) as its activities invoke the application services, and adds the worker:
 
 ```csharp
-builder.Services.AddDurableTaskWorker()
-    .AddTasks(registry =>
-    {
-        registry.AddOrchestrator<OrderWorkflowOrchestration>();
-        registry.AddActivity<ValidateOrderActivity>();
-        registry.AddActivity<SubmitOrderActivity>();
-    })
-    .UseDurableTaskScheduler(connectionString);
+var durableTaskScheduler = builder.Configuration.GetConnectionString("DurableTaskScheduler").ThrowIfNullOrEmpty("ConnectionStrings:DurableTaskScheduler");
+builder.Services.AddDurableTaskWorker().AddTasks(OrderTasks.Register).UseDurableTaskScheduler(durableTaskScheduler);
+builder.Services.AddDurableTaskClient(b => b.UseDurableTaskScheduler(durableTaskScheduler));
+
+builder.WithCoreExTelemetry()
+    .WithCoreExSqlServerTelemetry()
+    .WithCoreExDurableTaskTelemetry()
+    .UseOtlpExporter();
 ```
 
-The sample worker resolves endpoint and task hub from configuration and uses `Authentication=None` for the local emulator or `Authentication=DefaultAzure` for managed DTS.
+The tests replay the host's registration (`ConfigureRegistryFromHost()`), so the in-memory test host executes exactly the registered orchestrators and activities.
 
 ---
 
 ## Client Registration
 
-Any host that needs to schedule or query orchestrations can register the client:
+Any host that needs to schedule or query orchestrations registers the standard client:
 
 ```csharp
-builder.Services.AddContosoOrderWorkflowClient(builder.Configuration);
+builder.Services.AddDurableTaskClient(b => b.UseDurableTaskScheduler(builder.Configuration.GetConnectionString("DurableTaskScheduler").ThrowIfNullOrEmpty("ConnectionStrings:DurableTaskScheduler")));
 ```
 
-The client registration falls back from `ConnectionStrings:DurableTaskScheduler` to `DurableTaskScheduler:Endpoint` and `DurableTaskScheduler:TaskHub`.
+Application code does not use the client directly; it depends on an adapter (`IOrderProcessAdapter`) whose Infrastructure implementation uses the client.
+
+---
+
+## Testing
+
+`Contoso.Orders.Test.Orchestrator` uses `UnitTestEx.DurableTask` with the host's own `ApiTester`: the real orchestrator and activities execute in the in-memory Durable Task host, using the host's application services against the real database. `UseDurableTask()` removes only the host's Durable Task Scheduler worker before the host is built (other hosted services keep running), and `ConfigureRegistryFromHost()` replays the host's own `AddTasks(...)` registrations:
+
+```csharp
+protected override void OnConfiguration() => Test.UseDurableTask();
+
+await using var run = await Test.DurableTask().ConfigureRegistryFromHost()
+    .Orchestrator<DurableInput<OrderProcessRequest>, string?>(OrderProcessAdapter.OrchestratorName)
+    .StartAsync(input);
+
+var result = await run.WaitForCompletionAsync();
+result.AssertCompleted();
+```
+
+`Contoso.Orders.Test.Subscribe` verifies the start against the DTS emulator (an intra-domain dependency); no worker runs, so started instances remain pending and are purged.
 
 ---
 
 ## Running Locally
 
-This repository includes the DTS emulator in [docker-compose.yml](../docker-compose.yml). Start it with container infrastructure:
+This repository includes the DTS emulator in [docker-compose.yml](../docker-compose.yml) (task hubs `default` and `orders`). Start it with the container infrastructure:
 
 ```bash
 docker compose up -d dts-emulator
 ```
 
-Then run the worker host:
+Then run the Orders hosts (or the Aspire AppHost, which wires them all):
 
 ```bash
-dotnet run --project samples/src/Contoso.Order.Workflow.Worker
+dotnet run --project samples/src/Contoso.Orders.Api
+dotnet run --project samples/src/Contoso.Orders.Relay
+dotnet run --project samples/src/Contoso.Orders.Subscribe
+dotnet run --project samples/src/Contoso.Orders.Orchestrator
 ```
 
-By default the sample worker connects to `http://localhost:8080`, task hub `order`, with `Authentication=None`.
+The hosts connect to `http://localhost:8080`, task hub `orders`, with `Authentication=None`; the dashboard is at `http://localhost:8082`. An existing emulator container must be recreated (`docker compose up -d dts-emulator`) to pick up a task hub change.

@@ -10,7 +10,7 @@ Aspire is the required foundation for any activity that involves **cross-domain 
 
 ## What Aspire orchestrates
 
-The `Contoso.Aspire` AppHost (`samples/aspire/Contoso.Aspire/AppHost.cs`) registers all six Products/Shopping hosts, the Customers API and Cosmos relay, the Orders workflow worker, and a WireMock.Net stub host:
+The `Contoso.Aspire` AppHost (`samples/aspire/Contoso.Aspire/AppHost.cs`) registers all six Products/Shopping hosts, the Customers API and Cosmos relay, the four Orders hosts (API, Relay, Subscribe and Durable Task Orchestrator), and a WireMock.Net stub host:
 
 | Resource name | Host project | Endpoints exposed |
 |---|---|---|
@@ -24,8 +24,10 @@ The `Contoso.Aspire` AppHost (`samples/aspire/Contoso.Aspire/AppHost.cs`) regist
 | `contoso-mcp` | `Contoso.Mcp` | Streamable HTTP MCP at `/mcp` + `/health` (Products and Shopping API calls) |
 | `shopping-relay` | `Contoso.Shopping.Relay` | HTTP + `/health/ready/detailed` + hosted-service controls |
 | `shopping-subscribe` | `Contoso.Shopping.Subscribe` | HTTP + `/health/ready/detailed` + hosted-service controls |
-| `order-workflow-worker` | `Contoso.Order.Workflow.Worker` | HTTP + `/health` + DTS Dashboard link |
-| `orders-api` | `Contoso.Orders.Api` | HTTP + `/health/ready/detailed` (waits for workflow worker) |
+| `orders-api` | `Contoso.Orders.Api` | HTTP + `/health/ready/detailed` |
+| `orders-relay` | `Contoso.Orders.Relay` | HTTP + `/health/ready/detailed` + hosted-service controls |
+| `orders-subscribe` | `Contoso.Orders.Subscribe` | HTTP + `/health/ready/detailed` + hosted-service controls (`contoso-orders` command queue) |
+| `orders-orchestrator` | `Contoso.Orders.Orchestrator` | Durable Task worker; HTTP + `/health/ready/detailed` + DTS Dashboard link |
 
 The `AddEndpoints(...)`/`AddHostedServiceSupport()`/`DisableHttpCertificateValidation()`/`AddMockHostProject<...>(...)` calls used to wire up the resources above are extension methods on `IDistributedApplicationBuilder`/`IResourceBuilder<ProjectResource>` provided by the `CoreEx.UnitTesting` package's Aspire support (`<Using Include="UnitTestEx.Aspire" />` in `Contoso.Aspire.csproj`) — there is no local `Extensions.cs`.
 
@@ -35,7 +37,7 @@ Hosted-service resources (outbox relays and subscribers) also get **Pause all se
 
 Customers API uses Cosmos DB and Redis-backed FusionCache (L1 memory, L2 Redis, and a Redis backplane), matching the relational APIs' caching configuration. Its readiness check probes both Cosmos and Redis. The API enables `Azure.Experimental.EnableActivitySource` in its runtime configuration so Cosmos SDK operations appear as dependency spans; missing spans do not imply that readiness skipped the database check. Shopping and Orders use SQL Server, while Products uses PostgreSQL; dashboard peer labels are inferred from endpoint attributes, not from the domain's database provider.
 
-External infrastructure is represented by visible **connection-string resources** (`Postgres`, `SqlServer`, `redis`, `ServiceBus`, and `Cosmos`), so the Graph view includes these nodes and their host dependencies. Each wraps a secret parameter backed by the existing `ConnectionStrings` configuration; parameters alone are excluded from Aspire 13.5.4's Graph and Table views. Compose still owns the actual infrastructure processes, and host readiness checks remain responsible for probing them; a running connection-string resource only means its configuration resolved. Cosmos additionally exposes the configured `AccountEndpoint` as a resource URL because the dashboard's connection-string parser does not recognise that key, preventing correct HTTP peer attribution otherwise.
+External infrastructure is represented by visible **connection-string resources** (`Postgres`, `SqlServer`, `redis`, `ServiceBus`, `Cosmos`, and `DurableTaskScheduler`), so the Graph view includes these nodes and their host dependencies. Each wraps a secret parameter backed by the existing `ConnectionStrings` configuration; parameters alone are excluded from Aspire 13.5.4's Graph and Table views. Compose still owns the actual infrastructure processes, and host readiness checks remain responsible for probing them; a running connection-string resource only means its configuration resolved. Cosmos additionally exposes the configured `AccountEndpoint` as a resource URL because the dashboard's connection-string parser does not recognise that key, preventing correct HTTP peer attribution otherwise.
 
 ### MockHost — stubbing external dependencies
 

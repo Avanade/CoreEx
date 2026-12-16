@@ -62,7 +62,7 @@ services:
   dts-emulator:
     image: mcr.microsoft.com/dts/dts-emulator:latest
     environment:
-      DTS_TASK_HUB_NAMES: "default,order"
+      DTS_TASK_HUB_NAMES: "default,orders"
     ports:
       - "8080:8080"
       - "8082:8082"

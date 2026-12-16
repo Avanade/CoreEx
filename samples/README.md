@@ -1,6 +1,6 @@
 # Contoso Samples
 
-The `samples` folder contains reference implementations of domain microservices built with CoreEx: **Products** (PostgreSQL) and **Shopping** (SQL Server) are complete; **Customers** (Azure Cosmos DB) demonstrates typed CRUD, reference data, a transactional outbox, and a change-feed Outbox Relay against a schemaless store. Customers has no Subscribe host. A fourth, **Orders**, is a work in progress that will eventually demonstrate asynchronous workflow processing.
+The `samples` folder contains reference implementations of domain microservices built with CoreEx: **Products** (PostgreSQL) and **Shopping** (SQL Server) are complete; **Customers** (Azure Cosmos DB) demonstrates typed CRUD, reference data, a transactional outbox, and a change-feed Outbox Relay against a schemaless store. Customers has no Subscribe host. A fourth, **Orders** (SQL Server), demonstrates outbox-driven Durable Task orchestration using `CoreEx.DurableTask`: submitting an order enqueues a self-addressed command that the Subscribe host uses to start an orchestration, which the Orchestrator host executes against the application services (see [orchestration.md](../docs/orchestration.md)).
 
 ![Sample architecture interactions](../images/SampleArchitectureInteractions.png "Architecture")
 
@@ -113,7 +113,7 @@ See [Patterns](docs/patterns.md) for the full catalog of architectural patterns 
 | `src/Contoso.Shopping.*` | Shopping domain — same layer split plus Domain aggregate |
 | `src/Contoso.Mcp` | HTTP MCP facade that composes the Products and Shopping APIs |
 | `src/Contoso.Customers.*` | Customers domain (Cosmos DB) — Contracts, Application, Infrastructure, API, Relay, CodeGen, Database (Cosmos provisioning console); no Subscribe project |
-| `src/Contoso.Orders.*` | Orders domain (work in progress) |
+| `src/Contoso.Orders.*` | Orders domain (Api, Relay, Subscribe and Durable Task Orchestrator hosts) |
 | `aspire/Contoso.Aspire` | Aspire AppHost — orchestrates all hosts for local development and E2E validation |
 | `tests/Contoso.*.Test.*` | Unit, API, Relay, and Subscribe test projects per domain |
 | `tests/Contoso.E2E.Runner` | Interactive E2E and load-simulation console runner |
