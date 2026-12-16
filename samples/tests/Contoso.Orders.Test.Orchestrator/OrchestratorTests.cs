@@ -31,7 +31,15 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
 
         // The order is confirmed and the 'confirmed' event is enqueued to the outbox within the same transaction.
         using var scope = Test.Services.CreateScope();
-        (await scope.ServiceProvider.GetRequiredService<IOrderService>().GetAsync("ORD-2002"))!.StatusCode.Should().Be("C");
+        var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
+        var confirmed = (await service.GetAsync("ORD-2002"))!;
+        confirmed.StatusCode.Should().Be("C");
+        (await CountOutboxEventsAsync("contoso.orders.order.confirmed.v1", "ORD-2002")).Should().Be(1);
+
+        // A redelivered confirmation (e.g. the activity re-executes after its commit but before Durable Task records completion) is a no-op: no update and no further event.
+        var reconfirmed = await service.ConfirmAsync("ORD-2002");
+        reconfirmed.StatusCode.Should().Be("C");
+        reconfirmed.ETag.Should().Be(confirmed.ETag);
         (await CountOutboxEventsAsync("contoso.orders.order.confirmed.v1", "ORD-2002")).Should().Be(1);
     }
 
@@ -59,15 +67,22 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
     [Test]
     public async Task OrderProcess_NotSubmitted_FailsWithoutRetry()
     {
-        var sw = Stopwatch.StartNew();
-        await using var run = await Test.DurableTask().ConfigureRegistryFromHost()
+        // The activity delegates to the real application service (counting the attempts) so the genuine business failure is classified by the retry policy.
+        var attempts = 0;
+        await using var run = await Test.DurableTask().ConfigureRegistry(registry => registry.AddOrchestrator<OrderProcessOrchestrator>())
             .Orchestrator<DurableInput<OrderProcessRequest>, string?>(OrderProcessAdapter.OrchestratorName)
+            .Activity<DurableInput<string>, string?>(nameof(ConfirmOrderActivity), async (_, input) =>
+            {
+                Interlocked.Increment(ref attempts);
+                using var scope = Test.Services.CreateScope();
+                return (await scope.ServiceProvider.GetRequiredService<IOrderService>().ConfirmAsync(input.Value!)).StatusCode;
+            })
             .StartAsync(CreateInput("ORD-1001"));
 
-        // A business failure is deterministic; it is not retried (the first retry interval is five seconds).
+        // A business failure is deterministic; the orchestration fails after a single attempt (it is not retried).
         var result = await run.WaitForCompletionAsync();
         result.AssertFailed().AssertFailureCausedBy<BusinessException>();
-        sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        attempts.Should().Be(1);
     }
 
     /// <summary>

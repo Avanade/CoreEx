@@ -29,6 +29,8 @@ The `Contoso.Aspire` AppHost (`samples/aspire/Contoso.Aspire/AppHost.cs`) regist
 | `orders-subscribe` | `Contoso.Orders.Subscribe` | HTTP + `/health/ready/detailed` + hosted-service controls (`contoso-orders` command queue) |
 | `orders-orchestrator` | `Contoso.Orders.Orchestrator` | Durable Task worker; HTTP + `/health/ready/detailed` + DTS Dashboard link |
 
+The `/health/ready/detailed` links work because each host's `appsettings.Development.json` sets `CoreEx.AspNetCore.HealthChecks:AreDetailedEndpointsEnabled` to `true`. Detailed endpoints are disabled by default (secure by default) as they expose the full health report anonymously; outside Development only the basic `/health/live`, `/health/startup` and `/health/ready` probes are mapped (see the `MapHealthChecks` `detailedGroupConfigure` parameter to secure them where enabled).
+
 The `AddEndpoints(...)`/`AddHostedServiceSupport()`/`DisableHttpCertificateValidation()`/`AddMockHostProject<...>(...)` calls used to wire up the resources above are extension methods on `IDistributedApplicationBuilder`/`IResourceBuilder<ProjectResource>` provided by the `CoreEx.UnitTesting` package's Aspire support (`<Using Include="UnitTestEx.Aspire" />` in `Contoso.Aspire.csproj`) — there is no local `Extensions.cs`.
 
 `AddExternalConnectionString(...)` is also provided by `CoreEx.UnitTesting` (`UnitTestEx` namespace), in `UnitTestExExtensions.Aspire.cs`; AppHosts should not maintain their own copies.
