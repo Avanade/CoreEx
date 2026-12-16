@@ -78,7 +78,7 @@ public class DurableEmulatorTests
         requests.Should().HaveCount(2);
 
         var subscriber = new TestReplySubscriber(Client);
-        foreach (var request in requests.Reverse())
+        foreach (var request in Enumerable.Reverse(requests))
         {
             await subscriber.ReceiveAsync(DurableInMemoryTests.CreateReply(instanceId, request.RequestId, request.Key + "-reply"), new EventSubscriberArgs());
         }

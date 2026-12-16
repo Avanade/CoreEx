@@ -22,7 +22,7 @@ public static class DurableRetry
     /// <returns>Configured <see cref="TaskOptions"/> for an activity call.</returns>
     /// <remarks>Transient classification takes precedence over <see cref="CoreEx.Abstractions.IExtendedException.IsError"/>. A flagged non-transient CoreEx error fails fast; a flagged CoreEx exception with
     /// <c>IsError == false</c>, an unclassified exception, or a transient exception is retried. Where Durable Task failure properties are unavailable, <see cref="TransientException"/> is retried and other
-    /// <see cref="CoreEx.Abstractions.ExtendedException"/> types fail fast. Activities must be idempotent because retries may execute them more than once.</remarks>
+    /// <see cref="CoreEx.Abstractions.ExtendedException"/> types fail fast. Each check applies across the failure and its inner failures (for example, a wrapped <see cref="TransientException"/> is retried). Activities must be idempotent because retries may execute them more than once.</remarks>
     public static TaskOptions CreateOptions(int maxNumberOfAttempts = 3, TimeSpan? firstRetryInterval = null, double backoffCoefficient = 2, IReadOnlyCollection<Type>? nonRetriableExceptionTypes = null)
     {
         var exceptionTypes = (nonRetriableExceptionTypes ?? _defaultNonRetriableExceptionTypes).ToArray();
@@ -43,10 +43,10 @@ public static class DurableRetry
     private static bool ShouldRetry(TaskFailureDetails failure, Type[] nonRetriableExceptionTypes)
     {
         var chain = GetFailureChain(failure).ToArray();
-        if (chain.Any(item => GetBooleanProperty(item, CoreExExceptionPropertiesProvider.IsTransientPropertyName) == true) || failure.IsCausedBy<TransientException>())
+        if (chain.Any(item => GetBooleanProperty(item, CoreExExceptionPropertiesProvider.IsTransientPropertyName) == true || item.IsCausedBy<TransientException>()))
             return true;
 
-        if (nonRetriableExceptionTypes.Any(failure.IsCausedBy))
+        if (chain.Any(item => nonRetriableExceptionTypes.Any(item.IsCausedBy)))
             return false;
 
         if (chain.Any(item => GetBooleanProperty(item, CoreExExceptionPropertiesProvider.IsErrorPropertyName) == true))
@@ -55,7 +55,7 @@ public static class DurableRetry
         if (chain.Any(item => GetBooleanProperty(item, CoreExExceptionPropertiesProvider.IsErrorPropertyName) == false))
             return true;
 
-        if (failure.IsCausedBy<CoreEx.Abstractions.ExtendedException>())
+        if (chain.Any(item => item.IsCausedBy<CoreEx.Abstractions.ExtendedException>()))
             return false;
 
         return true;

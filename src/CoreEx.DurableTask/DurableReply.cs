@@ -32,11 +32,18 @@ public sealed record DurableReply
     public string? ErrorCode { get; init; }
 
     /// <summary>
-    /// Gets the reply data as text (expected to be JSON); for example, the result value or failure problem details.
+    /// Gets the reply data as text where its media type is JSON or text (or not specified); for example, the result value or failure problem details.
     /// </summary>
     [JsonPropertyName("data")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Data { get; init; }
+
+    /// <summary>
+    /// Gets the reply data as Base64 where its media type is neither JSON nor text, so that opaque binary data is preserved exactly (see <see cref="GetBinaryData"/>).
+    /// </summary>
+    [JsonPropertyName("dataBase64")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DataBase64 { get; init; }
 
     /// <summary>
     /// Gets the reply data media type.
@@ -51,6 +58,13 @@ public sealed record DurableReply
     [JsonPropertyName("dataRef")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Uri? DataRef { get; init; }
+
+    /// <summary>
+    /// Gets the reply result location media type (see <see cref="EventData.DataRefContentType"/>).
+    /// </summary>
+    [JsonPropertyName("dataRefContentType")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DataRefContentType { get; init; }
 
     /// <summary>
     /// Indicates whether the <see cref="Outcome"/> is <see cref="EventReplyOutcome.Succeeded"/>.
@@ -82,17 +96,32 @@ public sealed record DurableReply
             return false;
         }
 
+        var isText = @event.Data is not null && IsTextMediaType(@event.Data.MediaType);
         reply = new DurableReply
         {
             CausationId = @event.CausationId,
             Outcome = outcome,
             ErrorCode = @event.ReplyErrorCode,
-            Data = @event.Data?.ToString(),
+            Data = isText ? @event.Data!.ToString() : null,
+            DataBase64 = @event.Data is not null && !isText ? Convert.ToBase64String(@event.Data.ToMemory().Span) : null,
             DataContentType = @event.Data?.MediaType,
-            DataRef = @event.DataRef
+            DataRef = @event.DataRef,
+            DataRefContentType = @event.DataRef is null ? null : @event.DataRefContentType
         };
 
         return true;
+    }
+
+    /// <summary>
+    /// Gets the reply data as <see cref="BinaryData"/> (with the <see cref="DataContentType"/>), from either <see cref="Data"/> or <see cref="DataBase64"/>.
+    /// </summary>
+    /// <returns>The <see cref="BinaryData"/>; or <see langword="null"/> where there is no data.</returns>
+    public BinaryData? GetBinaryData()
+    {
+        if (Data is not null)
+            return new BinaryData(Encoding.UTF8.GetBytes(Data), DataContentType);
+
+        return DataBase64 is null ? null : new BinaryData(Convert.FromBase64String(DataBase64), DataContentType);
     }
 
     /// <summary>
@@ -100,12 +129,29 @@ public sealed record DurableReply
     /// </summary>
     /// <typeparam name="T">The value <see cref="Type"/>.</typeparam>
     /// <param name="options">The <see cref="JsonSerializerOptions"/>; defaults to <see cref="JsonDefaults.SerializerOptions"/>.</param>
-    /// <returns>The value; or <see langword="default"/> where there is no <see cref="Data"/>.</returns>
+    /// <returns>The value; or <see langword="default"/> where there is no text <see cref="Data"/>.</returns>
     public T? GetValue<T>(JsonSerializerOptions? options = null) => Data is null ? default : JsonSerializer.Deserialize<T>(Data, options ?? JsonDefaults.SerializerOptions);
 
     /// <summary>
     /// Gets the failure <see cref="ProblemDetails"/> where <see cref="EventReplyOutcome.Failed"/> and the <see cref="Data"/> is problem details JSON.
     /// </summary>
     /// <returns>The <see cref="ProblemDetails"/>; otherwise, <see langword="null"/>.</returns>
-    public ProblemDetails? GetProblemDetails() => !IsSucceeded && Data is not null && DataContentType == MediaTypeNames.Application.ProblemJson ? GetValue<ProblemDetails>() : null;
+    public ProblemDetails? GetProblemDetails() => !IsSucceeded && Data is not null && GetMediaType(DataContentType).Equals(MediaTypeNames.Application.ProblemJson, StringComparison.OrdinalIgnoreCase) ? GetValue<ProblemDetails>() : null;
+
+    /// <summary>
+    /// Gets the media type without parameters.
+    /// </summary>
+    private static string GetMediaType(string? mediaType) => mediaType is null ? string.Empty : mediaType.Split(';', 2)[0].Trim();
+
+    /// <summary>
+    /// Indicates whether the media type is JSON or text (or not specified), and can therefore be represented as text without loss.
+    /// </summary>
+    private static bool IsTextMediaType(string? mediaType)
+    {
+        var type = GetMediaType(mediaType);
+        return type.Length == 0
+            || type.Equals(MediaTypeNames.Application.Json, StringComparison.OrdinalIgnoreCase)
+            || type.EndsWith("+json", StringComparison.OrdinalIgnoreCase)
+            || type.StartsWith("text/", StringComparison.OrdinalIgnoreCase);
+    }
 }

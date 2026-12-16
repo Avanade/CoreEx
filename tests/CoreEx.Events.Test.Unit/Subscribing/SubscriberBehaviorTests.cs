@@ -424,6 +424,30 @@ public class SubscriberBehaviorTests
     }
 
     [Test]
+    public async Task ReplyBehavior_WithoutOptions_UsesRegisteredOptions()
+    {
+        var options = new EventReplyOptions { TitleFormatter = (c, o) => $"registered.{c.RequestTitle}.{o}" };
+        using var services = new ServiceCollection().AddSingleton(options).BuildServiceProvider();
+        using var ec = new CoreEx.ExecutionContext { ServiceProvider = services };
+        CoreEx.ExecutionContext.SetCurrent(ec);
+
+        var publisher = new RecordingReplyPublisher();
+        var behavior = new ReplyToSubscriberBehavior(publisher);
+        var subscriber = new TestSubscriber((_, _, _) => Result.SuccessTask);
+        subscriber.Behaviors.Add(behavior);
+        var request = EventData.CreateCommand("products", "product", "reserve");
+        request.Title = "reserve";
+        request.ReplyTo = "orders";
+        var args = new EventSubscriberArgs();
+
+        await subscriber.InvokeReceiveAsync(request, args);
+        await subscriber.NotifyDispositionAsync(args, new SubscriberDisposition { Settlement = SubscriberSettlement.Completed });
+
+        behavior.Options.Should().BeSameAs(options);
+        publisher.Replies.Should().ContainSingle().Which.Title.Should().Be("registered.reserve.Succeeded");
+    }
+
+    [Test]
     public void ReplyBehavior_DefaultTitleFormatterDefersWhereRequestHasNoTitle()
         => EventReplyOptions.DefaultTitleFormatter(new EventReplyContext { ReplyTo = "orders" }, EventReplyOutcome.Failed).Should().BeNull();
 
@@ -933,6 +957,9 @@ public class SubscriberBehaviorTests
     [TestCase("id")]
     [TestCase("dataref")]
     [TestCase("coreexanything")]
+    [TestCase("operationid")]
+    [TestCase("operationname")]
+    [TestCase("operationstartby")]
     public void ReplyContext_RejectsInvalidOrReservedAttributeNames(string name)
     {
         var context = new EventReplyContext { ReplyTo = "orders" };

@@ -278,7 +278,8 @@ public class EventFormatter : IEventFormatter
         InitializeNameArray();
         if (@event.Attributes.Keys.Any(CloudEventExtensionAttributes.IsReserved)
             || @event.Attributes.Keys.Any(x => x.Equals(CloudEventExtensionAttributes.DataRefName, StringComparison.OrdinalIgnoreCase))
-            || (@event.DataRepresentation == MessageRepresentation.Native && @event.Attributes.Keys.Any(x => !x.StartsWith('_') && (_nameArray.Contains(x, StringComparer.OrdinalIgnoreCase) || CloudEventExtensionAttributes.IsDefaultMappedAttributeName(x)))))
+            || @event.Attributes.Keys.Any(x => !x.StartsWith('_') && (_nameArray.Contains(x, StringComparer.OrdinalIgnoreCase)
+                || (@event.DataRepresentation == MessageRepresentation.Native && CloudEventExtensionAttributes.IsDefaultMappedAttributeName(x)))))
             throw new InvalidOperationException("Event attributes cannot override framework-owned metadata.");
 
         var isNative = @event.DataRepresentation == MessageRepresentation.Native;

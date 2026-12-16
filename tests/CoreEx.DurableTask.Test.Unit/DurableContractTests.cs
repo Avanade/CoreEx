@@ -45,4 +45,28 @@ public class DurableContractTests
         invalid.Should().BeNull();
         DurableReply.GetWaitName("req-1").Should().Be("Reply:req-1");
     }
+
+    [Test]
+    public void Reply_TryCreate_Preserves_Binary_DataRef_And_Parameterized_ProblemDetails()
+    {
+        var context = DurableInMemoryTests.CreateReplyContext("order-1", "req-1");
+        byte[] bytes = [0x00, 0x01, 0xFE, 0xFF];
+        var binary = EventData.CreateReply(context);
+        binary.Data = new BinaryData(bytes, "application/octet-stream");
+        DurableReply.TryCreate(binary, out var binaryReply).Should().BeTrue();
+        var restored = System.Text.Json.JsonSerializer.Deserialize<DurableReply>(System.Text.Json.JsonSerializer.Serialize(binaryReply))!;
+        restored.Data.Should().BeNull();
+        restored.GetBinaryData()!.ToArray().Should().Equal(bytes);
+        restored.GetBinaryData()!.MediaType.Should().Be("application/octet-stream");
+
+        DurableReply.TryCreate(EventData.CreateReply(context).WithDataRef(new Uri("https://products/allocations/1"), "application/json"), out var claimCheck).Should().BeTrue();
+        claimCheck!.DataRef.Should().Be(new Uri("https://products/allocations/1"));
+        claimCheck.DataRefContentType.Should().Be("application/json");
+        claimCheck.DataContentType.Should().BeNull();
+
+        var failed = EventData.CreateFailedReply(context, new ProblemDetails { Title = "Out of stock.", ErrorCode = "out-of-stock" });
+        failed.Data = new BinaryData(failed.Data!.ToArray(), "Application/Problem+Json; charset=utf-8");
+        DurableReply.TryCreate(failed, out var failedReply).Should().BeTrue();
+        failedReply!.GetProblemDetails()!.ErrorCode.Should().Be("out-of-stock");
+    }
 }

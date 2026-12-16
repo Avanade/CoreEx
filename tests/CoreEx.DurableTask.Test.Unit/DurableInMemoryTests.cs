@@ -74,7 +74,7 @@ public class DurableInMemoryTests
         // Raise in reverse order, including a duplicate and a reply to an unknown request; each wait must receive only its own reply.
         var subscriber = new TestReplySubscriber(run.Host.Client);
         await subscriber.ReceiveAsync(CreateReply(run.InstanceId, "unknown-request", "z"), new EventSubscriberArgs());
-        foreach (var (_, request) in requests.Reverse())
+        foreach (var (_, request) in Enumerable.Reverse(requests))
         {
             (await subscriber.ReceiveAsync(CreateReply(run.InstanceId, request.RequestId, request.Key + "-reply"), new EventSubscriberArgs())).IsSuccess.Should().BeTrue();
         }

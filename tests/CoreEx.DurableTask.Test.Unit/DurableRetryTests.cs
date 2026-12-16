@@ -39,6 +39,9 @@ public class DurableRetryTests
 
         await AssertScenarioAsync(host.Client, "transient", succeedOnAttempt: 2, expectedAttempts: 2, succeeded: true);
         await AssertScenarioAsync(host.Client, "as-transient", succeedOnAttempt: 2, expectedAttempts: 1, succeeded: false);
+        await AssertScenarioAsync(host.Client, "wrapped-transient", succeedOnAttempt: 2, expectedAttempts: 2, succeeded: true);
+        await AssertScenarioAsync(host.Client, "wrapped-argument", succeedOnAttempt: 3, expectedAttempts: 1, succeeded: false);
+        await AssertScenarioAsync(host.Client, "wrapped-validation", succeedOnAttempt: 3, expectedAttempts: 1, succeeded: false);
     }
 
     /// <summary>
