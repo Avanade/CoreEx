@@ -20,9 +20,10 @@ public static class DurableRetry
     /// <param name="backoffCoefficient">The multiplier applied to each subsequent retry delay.</param>
     /// <param name="nonRetriableExceptionTypes">Exception types that fail fast; defaults to <see cref="ArgumentException"/> and <see cref="InvalidOperationException"/>.</param>
     /// <returns>Configured <see cref="TaskOptions"/> for an activity call.</returns>
-    /// <remarks>Transient classification takes precedence over <see cref="CoreEx.Abstractions.IExtendedException.IsError"/>. A flagged non-transient CoreEx error fails fast; a flagged CoreEx exception with
+    /// <remarks>Configured non-retriable types fail fast anywhere in the failure chain. Otherwise, transient classification takes precedence over <see cref="CoreEx.Abstractions.IExtendedException.IsError"/>.
+    /// A persisted <c>IsTransient</c> flag takes precedence over the <see cref="TransientException"/> type for that failure. A flagged non-transient CoreEx error fails fast; a flagged CoreEx exception with
     /// <c>IsError == false</c>, an unclassified exception, or a transient exception is retried. Where Durable Task failure properties are unavailable, <see cref="TransientException"/> is retried and other
-    /// <see cref="CoreEx.Abstractions.ExtendedException"/> types fail fast. Each check applies across the failure and its inner failures (for example, a wrapped <see cref="TransientException"/> is retried). Activities must be idempotent because retries may execute them more than once.</remarks>
+    /// <see cref="CoreEx.Abstractions.ExtendedException"/> types fail fast. Activities must be idempotent because retries may execute them more than once.</remarks>
     public static TaskOptions CreateOptions(int maxNumberOfAttempts = 3, TimeSpan? firstRetryInterval = null, double backoffCoefficient = 2, IReadOnlyCollection<Type>? nonRetriableExceptionTypes = null)
     {
         var exceptionTypes = (nonRetriableExceptionTypes ?? _defaultNonRetriableExceptionTypes).ToArray();
@@ -43,11 +44,11 @@ public static class DurableRetry
     private static bool ShouldRetry(TaskFailureDetails failure, Type[] nonRetriableExceptionTypes)
     {
         var chain = GetFailureChain(failure).ToArray();
-        if (chain.Any(item => GetBooleanProperty(item, CoreExExceptionPropertiesProvider.IsTransientPropertyName) == true || item.IsCausedBy<TransientException>()))
-            return true;
-
         if (chain.Any(item => nonRetriableExceptionTypes.Any(item.IsCausedBy)))
             return false;
+
+        if (chain.Any(item => GetBooleanProperty(item, CoreExExceptionPropertiesProvider.IsTransientPropertyName) ?? item.IsCausedBy<TransientException>()))
+            return true;
 
         if (chain.Any(item => GetBooleanProperty(item, CoreExExceptionPropertiesProvider.IsErrorPropertyName) == true))
             return false;

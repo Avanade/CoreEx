@@ -95,11 +95,13 @@ public sealed class RetryProbeActivity : TaskActivity<DurableInput<RetryProbeInp
     {
         "validation" => new ValidationException("invalid"),
         "transient" => new TransientException("temporary"),
+        "non-transient" => new TransientException("permanent") { IsTransient = false },
         "as-transient" => new BusinessException("temporary").AsTransient(),
         "invalid-operation" => new InvalidOperationException("invalid state"),
         "argument" => new ArgumentException("invalid argument"),
         "consistency" => new DataConsistencyException("inconsistent"),
         "wrapped-transient" => new IOException("outer", new TransientException("temporary")),
+        "non-retriable-wrapped-transient" => new InvalidOperationException("invalid state", new TransientException("temporary")),
         "wrapped-argument" => new IOException("outer", new ArgumentException("invalid argument")),
         "wrapped-validation" => new IOException("outer", new ValidationException("invalid")),
         _ => new IOException("unexpected")

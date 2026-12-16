@@ -96,7 +96,9 @@ if (DurableContext.TryCreateReply() is { } reply)
 
 ## Activity Retries
 
-Pass `DurableRetry.DefaultOptions` to activity calls to retry transient CoreEx exceptions and unclassified failures, while failing fast on known CoreEx errors and the default programmer-error types `ArgumentException` and `InvalidOperationException`. `IsTransient` takes precedence over `IsError`, so `TransientException` and `.AsTransient()` are retried. The shared default allows three total attempts, with retry delays of 5 and 10 seconds. Use `DurableRetry.CreateOptions(...)` to customize the policy for an activity. Without the registered provider, type-based fallbacks still retry `TransientException` and fail fast on other `ExtendedException` types, but cannot detect `.AsTransient()`.
+Pass `DurableRetry.DefaultOptions` to activity calls to retry transient CoreEx exceptions and unclassified failures. Configured non-retriable types (`ArgumentException` and `InvalidOperationException` by default) fail fast anywhere in the exception chain, even if another failure is transient. Otherwise, a transient failure takes precedence over `IsError`. A persisted `IsTransient` flag overrides the `TransientException` type for that failure; `IsTransient = false` alone does not prevent a retry if `IsError` is also `false`. Without the registered provider, type-based fallbacks still retry `TransientException` and fail fast on other `ExtendedException` types, but cannot detect `.AsTransient()`.
+
+The shared default allows three total attempts, with retry delays of 5 and 10 seconds. Use `DurableRetry.CreateOptions(...)` to customize the policy for an activity.
 
 ## Azure Functions
 
