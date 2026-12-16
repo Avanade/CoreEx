@@ -13,11 +13,7 @@ public sealed class InMemoryOperationStore(ILogger<InMemoryOperationStore> logge
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly Dictionary<CompositeKey, OperationState> _operations = [];
     private readonly Dictionary<Guid, CompositeKey> _operationIds = [];
-#if NET8_0
-    private readonly object _lock = new();
-#else
     private readonly Lock _lock = new();
-#endif
 
     /// <inheritdoc/>
     public bool IsInTransaction => false;

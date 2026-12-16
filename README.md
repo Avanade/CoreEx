@@ -167,7 +167,7 @@ The included [change log](CHANGELOG.md) details all key changes per published ve
 
 ## Getting Started
 
-**Requirements**: CoreEx targets .NET 8, 9, 10, and 11 (`net8.0`, `net9.0`, `net10.0`, `net11.0`). Infrastructure dependencies — SQL Server or PostgreSQL, Azure Service Bus, Redis — are opt-in per package; take only what the packages you use require.
+**Requirements**: CoreEx targets .NET 10 and 11 (`net10.0`, `net11.0`). Infrastructure dependencies — SQL Server or PostgreSQL, Azure Service Bus, Redis — are opt-in per package; take only what the packages you use require.
 
 → **[Getting Started Guide](./docs/getting-started.md)** — install the template pack, scaffold a new solution, start local infrastructure, add API/Relay/Subscribe hosts, and run your first build.
 

@@ -8,11 +8,7 @@ public sealed class InMemoryCoordinationState
     /// <summary>
     /// Gets the synchronization object for coordinating access to the state.
     /// </summary>
-#if NET8_0
-    internal readonly object SyncRoot = new();
-#else
     internal readonly Lock SyncRoot = new();
-#endif
 
     /// <summary>
     /// Gets the entries dictionary.

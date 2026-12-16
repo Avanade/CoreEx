@@ -60,7 +60,7 @@ Set in the azd environment (`azd env set <KEY> <VALUE>`):
 - `AZURE_LOCATION` — e.g. `eastus2`.
 - `AZURE_SQL_ADMIN_PASSWORD` — strong password; consumed by hooks, never committed.
 - `AZURE_POSTGRES_ADMIN_PASSWORD` — optional; if omitted, hooks default to `AZURE_SQL_ADMIN_PASSWORD`.
-- `AZD_DOTNET_TARGET_FRAMEWORK` — one of `net8.0`, `net9.0`, `net10.0`.
+- `AZD_DOTNET_TARGET_FRAMEWORK` — `net10.0` (the default and only supported value).
 
 Load into the current shell before running ad-hoc `az` commands:
 

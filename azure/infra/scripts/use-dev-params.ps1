@@ -48,14 +48,12 @@ elseif ($env:DOTNET_TARGET_FRAMEWORK) {
     $env:DOTNET_TARGET_FRAMEWORK
 }
 else {
-    'net8.0'
+    'net10.0'
 }
 
 $appServiceLinuxFxVersion = switch ($targetFramework) {
-    'net8.0' { 'DOTNETCORE|8.0' }
-    'net9.0' { 'DOTNETCORE|9.0' }
     'net10.0' { 'DOTNETCORE|10.0' }
-    default { throw "Unsupported target framework '$targetFramework'. Expected net8.0, net9.0, or net10.0." }
+    default { throw "Unsupported target framework '$targetFramework'. Expected net10.0." }
 }
 
 $keyVaultName = ''

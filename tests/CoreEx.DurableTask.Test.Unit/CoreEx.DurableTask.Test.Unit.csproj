@@ -16,8 +16,6 @@
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="UnitTestEx.DurableTask" />
-    <!-- Require patched System.Text.Json (GHSA-jhxf-6qff-p2jg) over vulnerable transitive versions. -->
-    <PackageReference Include="System.Text.Json" Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'net9.0'" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\CoreEx.DurableTask\CoreEx.DurableTask.csproj" />

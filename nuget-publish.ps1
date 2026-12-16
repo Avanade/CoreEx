@@ -3,7 +3,7 @@
     Generates nuget pacakges and publishes if server values are provided
 
     .DESCRIPTION
-    Packs net8.0, net9.0, net10.0 and net11.0 by default, regardless of CoreExLocalTargetFramework.
+    Packs net10.0 and net11.0 by default, regardless of CoreExLocalTargetFramework.
     Use -Tfm to build and pack only one supported framework for local testing.
     Independently targeted projects, including the source generator and template pack, retain their own frameworks.
     Builds before packing, overriding GeneratePackageOnBuild so existing binaries are not reused without a build.

@@ -18,7 +18,7 @@ CSV parsing, mapping, validation, and processing for flat rows, unordered discri
 
 ## Flat CSV
 
-The parser dependency is **CsvHelper 34.0.0**, used only for low-level record parsing. CoreEx owns decoding, mapping, validation, diagnostics, and execution. The package is strong-named, offers net8.0/net10.0 assets (net9.0 uses net8.0), has no additional runtime dependencies on those assets, and is licensed `MS-PL OR Apache-2.0`.
+The parser dependency is **CsvHelper 34.0.0**, used only for low-level record parsing. CoreEx owns decoding, mapping, validation, diagnostics, and execution. The package is strong-named, offers a net10.0 asset (net11.0 uses net10.0), has no additional runtime dependencies on that asset, and is licensed `MS-PL OR Apache-2.0`.
 
 Define a new mapping for each pass:
 

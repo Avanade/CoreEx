@@ -27,16 +27,7 @@ get_azd_value() {
   printf '%s' "${value}"
 }
 
-target_framework="${AZD_DOTNET_TARGET_FRAMEWORK:-${DOTNET_TARGET_FRAMEWORK:-}}"
-if [[ -z "${target_framework}" ]]; then
-  if dotnet --list-runtimes | grep -q "Microsoft.NETCore.App 10\."; then
-    target_framework="net10.0"
-  elif dotnet --list-runtimes | grep -q "Microsoft.NETCore.App 9\."; then
-    target_framework="net9.0"
-  else
-    target_framework="net8.0"
-  fi
-fi
+target_framework="${AZD_DOTNET_TARGET_FRAMEWORK:-${DOTNET_TARGET_FRAMEWORK:-net10.0}}"
 sql_server="$(get_azd_value sqlServerName || true)"
 sql_database="$(get_azd_value sqlDatabaseName || true)"
 postgres_server="$(get_azd_value postgresServerName || true)"

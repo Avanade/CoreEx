@@ -5,11 +5,7 @@ public partial class ExecutionContext
     private static readonly AsyncLocal<ExecutionContext?> _asyncLocal = new();
 
     private bool _disposed;
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
 
     /// <summary>
     /// Gets or sets the function to create a default <see cref="ExecutionContext"/> instance.

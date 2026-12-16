@@ -49,10 +49,6 @@ public class Program
         builder.Services.AddAzureServiceBusPublisher((_, o) => o.SessionIdStrategy = ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId);
         builder.Services.PostConfigureAllHealthChecks();
 
-#if NET8_0
-        // The combined telemetry patterns exceed .NET 8's default regex automata cap.
-        AppContext.SetData("REGEX_NONBACKTRACKING_MAX_AUTOMATA_SIZE", 10_000);
-#endif
         builder.WithCoreExTelemetry().WithCoreExCosmosDbTelemetry().WithCoreExServiceBusTelemetry().UseOtlpExporter();
 
         var app = builder.Build();

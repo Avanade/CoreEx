@@ -84,11 +84,7 @@ public abstract class HostedServiceBase : IHostedService, IDisposable
     /// <summary>
     /// Gets the synchronization lock.
     /// </summary>
-#if NET9_0_OR_GREATER
     protected Lock SyncLock { get; } = new();
-#else
-    protected object SyncLock { get; } = new();
-#endif
 
     /// <summary>
     /// Indicates whether <see cref="PauseAsync(CancellationToken)"/> and <see cref="ResumeAsync(CancellationToken)"/> are supported.

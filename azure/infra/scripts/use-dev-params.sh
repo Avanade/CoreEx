@@ -38,19 +38,13 @@ if [[ ! "${client_ip}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
   exit 1
 fi
 
-target_framework="${AZD_DOTNET_TARGET_FRAMEWORK:-${DOTNET_TARGET_FRAMEWORK:-net8.0}}"
+target_framework="${AZD_DOTNET_TARGET_FRAMEWORK:-${DOTNET_TARGET_FRAMEWORK:-net10.0}}"
 case "${target_framework}" in
-  net8.0)
-    app_service_linux_fx_version='DOTNETCORE|8.0'
-    ;;
-  net9.0)
-    app_service_linux_fx_version='DOTNETCORE|9.0'
-    ;;
   net10.0)
     app_service_linux_fx_version='DOTNETCORE|10.0'
     ;;
   *)
-    echo "Unsupported target framework '${target_framework}'. Expected net8.0, net9.0, or net10.0." >&2
+    echo "Unsupported target framework '${target_framework}'. Expected net10.0." >&2
     exit 1
     ;;
 esac

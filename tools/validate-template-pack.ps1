@@ -1954,7 +1954,7 @@ try {
         foreach ($entry in @("README.md", "AGENTS.md")) {
             if ($null -eq $ioArchive.GetEntry($entry)) { throw "CoreEx.IO package is missing $entry." }
         }
-        $frameworks = if ($isCI) { @("net8.0", "net9.0", "net10.0", "net11.0") } else { @("net10.0") }
+        $frameworks = if ($isCI) { @("net10.0", "net11.0") } else { @("net10.0") }
         foreach ($framework in $frameworks) {
             if ($null -eq $ioArchive.GetEntry("lib/$framework/CoreEx.IO.dll")) { throw "CoreEx.IO package is missing the $framework assembly." }
         }

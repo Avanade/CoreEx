@@ -76,7 +76,7 @@ azd env set AZURE_POSTGRES_ADMIN_PASSWORD '<strong-password>'  # Optional; defau
 azd env set AZD_DOTNET_TARGET_FRAMEWORK 'net10.0'
 ```
 
-Note: Region availability and quota can vary by SKU. `AZD_DOTNET_TARGET_FRAMEWORK` can be set to `net8.0`, `net9.0`, or `net10.0` depending on your requirements.
+Note: Region availability and quota can vary by SKU. `AZD_DOTNET_TARGET_FRAMEWORK` defaults to, and currently supports only, `net10.0`.
 
 Load environment variables into your current bash session:
 
@@ -96,8 +96,6 @@ This script:
 - Validates that `AZURE_SQL_ADMIN_PASSWORD` and `AZURE_LOCATION` are set.
 - Detects your current public IP for SQL and PostgreSQL firewall rules.
 - Maps `AZD_DOTNET_TARGET_FRAMEWORK` to the App Service Linux runtime:
-  - `net8.0` -> `DOTNETCORE|8.0`
-  - `net9.0` -> `DOTNETCORE|9.0`
   - `net10.0` -> `DOTNETCORE|10.0`
 - Writes `infra/main.parameters.json` (used by all subsequent azd and az commands).
 

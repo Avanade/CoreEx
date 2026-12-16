@@ -4,7 +4,7 @@
     <!-- References the single-TargetFramework Contoso.Aspire AppHost (see its csproj for why) - must match to be referenceable.
          TargetFrameworks (plural) is explicitly cleared too, not just TargetFramework set: leaving it inherited from
          samples\Directory.Build.props makes Visual Studio's project system (Configuration Manager, Test Explorer's
-         framework picker) keep offering net8.0/net9.0 for this project even though CLI builds already only ever use
+         framework picker) keep offering net11.0 for this project even though CLI builds already only ever use
          net10.0 - selecting one of those in VS reintroduces the "cannot be referenced" error. -->
     <TargetFrameworks></TargetFrameworks>
     <TargetFramework>net10.0</TargetFramework>

@@ -6,7 +6,7 @@
 
 - Primary style: modular layered architecture for the reusable framework, plus event-driven microservice samples.
 - Why this classification: sample domains are split into Api, Application, Infrastructure, Domain, Database, Relay, and Subscribe projects, and the runtime flow combines synchronous HTTP with outbox-driven Service Bus messaging.
-- Primary constraints: libraries target .NET 8–11. Products and Shopping use relational transactions and outboxes on PostgreSQL and SQL Server, respectively; Customers uses Cosmos DB and a partition-local outbox. CoreEx supplies shared Result, ETag, idempotency and registration patterns.
+- Primary constraints: libraries target .NET 10–11. Products and Shopping use relational transactions and outboxes on PostgreSQL and SQL Server, respectively; Customers uses Cosmos DB and a partition-local outbox. CoreEx supplies shared Result, ETag, idempotency and registration patterns.
 
 ### 2) System Flow
 

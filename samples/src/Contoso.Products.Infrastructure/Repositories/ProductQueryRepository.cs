@@ -135,7 +135,7 @@ public class ProductQueryRepository(ProductsEfDb ef, ProductSearchIndex searchIn
                 lexical.Select(item => new ProductSearchFusion.LexicalCandidate(item.Id, item.ExactSku)).ToArray(),
                 semantic);
 
-            // List.Contains avoids span-based array expressions that EF cannot evaluate on .NET 8.
+            // List.Contains avoids span-based array expressions (C# 14 first-class spans) that EF Core providers may not translate.
             var ids = fused.Select(candidate => candidate.Id).ToList();
             var mapped = ids.Count == 0
                 ? []

@@ -13,11 +13,7 @@ public class RecentEventsBuffer
     private readonly EventEntry?[] _buffer;
     private readonly int _capacity;
     private int _index;
-#if NET8_0
-    private readonly object _lock = new();
-#else
     private readonly Lock _lock = new();
-#endif
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RecentEventsBuffer"/> class.

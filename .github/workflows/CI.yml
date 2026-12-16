@@ -56,8 +56,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -108,7 +106,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [net8.0, net9.0, net10.0, net11.0]
+        framework: [net10.0, net11.0]
 
     steps:
     - uses: actions/checkout@v4
@@ -120,8 +118,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -182,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [net8.0, net9.0, net10.0, net11.0]
+        framework: [net10.0, net11.0]
 
     steps:
     - uses: actions/checkout@v4
@@ -194,8 +190,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -296,8 +290,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -438,8 +430,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -483,8 +473,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 

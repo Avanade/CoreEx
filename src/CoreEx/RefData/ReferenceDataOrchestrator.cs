@@ -16,11 +16,7 @@ public sealed class ReferenceDataOrchestrator(IServiceProvider serviceProvider, 
     private static readonly AsyncLocal<ReferenceDataOrchestrator?> _asyncLocal = new();
     private readonly ReferenceDataOrchestratorInvoker _invoker = serviceProvider?.GetService<ReferenceDataOrchestratorInvoker>() ?? new();
 
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly ConcurrentDictionary<Type, Type> _typeToProvider = new();
     private readonly ConcurrentDictionary<string, Type> _nameToType = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<Type, Type> _typeToCollType = new();

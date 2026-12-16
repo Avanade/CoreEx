@@ -10,11 +10,7 @@ namespace CoreEx.RefData.Abstractions;
 /// <para>The <see cref="IReferenceData"/> <see cref="IReferenceData.Id"/> and <see cref="IReferenceData.Code"/> must be both unique.</para></remarks>
 public abstract class ReferenceDataCollectionCore<TId, TRef> : IReferenceDataCollection<TId, TRef>, ICollection<TRef> where TRef : class, IReferenceData<TId>
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly ConcurrentDictionary<object, TRef> _rdcId = new();
     private readonly ConcurrentDictionary<string, TRef> _rdcCode;
     private ConcurrentDictionary<(string, object?), TRef>? _mappingsDict;

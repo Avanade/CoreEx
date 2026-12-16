@@ -7,7 +7,7 @@
 | Area | Value | Evidence |
 |------|-------|----------|
 | Primary language | C# | src/Directory.Build.props; CoreEx.sln |
-| Runtime + version | Libraries target .NET 8–11; Aspire and Functions runtime examples use .NET 10; the generator targets .NET Standard 2.0. Use the .NET 11 SDK for a full build. | src/Directory.Build.props; samples/aspire/Contoso.Aspire/Contoso.Aspire.csproj; tests/CoreEx.Azure.Functions.TestApp/CoreEx.Azure.Functions.TestApp.csproj; gen/CoreEx.Generator/CoreEx.Generator.csproj |
+| Runtime + version | Libraries target .NET 10–11; Aspire and Functions runtime examples use .NET 10; the generator targets .NET Standard 2.0. Use the .NET 11 SDK for a full build. | src/Directory.Build.props; samples/aspire/Contoso.Aspire/Contoso.Aspire.csproj; tests/CoreEx.Azure.Functions.TestApp/CoreEx.Azure.Functions.TestApp.csproj; gen/CoreEx.Generator/CoreEx.Generator.csproj |
 | Package manager | NuGet with Central Package Management | Directory.Packages.props |
 | Module/build system | MSBuild project/solution build with SDK-style .csproj files | CoreEx.sln; src/CoreEx/CoreEx.csproj |
 
