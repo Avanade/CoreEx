@@ -8,7 +8,7 @@
          TargetFrameworks (plural) too, not just setting TargetFramework, matters here: MSBuild's own outer/inner-build
          gate only checks whether TargetFramework is already set (so command-line/CLI builds were already correct),
          but Visual Studio's project system reads TargetFrameworks directly for Configuration Manager/Test Explorer's
-         framework picker - leaving it populated made VS keep offering net8.0/net9.0 there, which then built this
+         framework picker - leaving it populated made VS keep offering net11.0 there, which then built this
          project (and Contoso.Test.Aspire) at the wrong TFM and reintroduced the exact reference error this override
          was meant to prevent. -->
     <TargetFrameworks></TargetFrameworks>
@@ -37,7 +37,7 @@
   </ItemGroup>
 
   <!-- To smoke-test the orchestrated sample projects against a specific TFM without multi-targeting this AppHost
-       (see the TargetFramework note above), pass e.g. `-p:SampleTargetFramework=net8.0` to `dotnet build`/`dotnet test`
+       (see the TargetFramework note above), pass e.g. `-p:SampleTargetFramework=net11.0` to `dotnet build`/`dotnet test`
        on this project or Contoso.Test.Aspire (the property propagates down the ProjectReference graph). Defaults to
        net10.0 (see SampleTargetFramework above) when not passed. A single unconditional SetTargetFramework per
        ProjectReference is used deliberately - two conditioned duplicate items for the same project (one prior attempt)

@@ -6,6 +6,7 @@ This guide explains how CoreEx messaging fits together: events and commands, the
 
 - [At a glance](#at-a-glance)
 - [Transport model and terminology](#transport-model-and-terminology)
+- [The message envelope: EventData and CloudEvents](#the-message-envelope-eventdata-and-cloudevents)
 - [Events vs commands](#events-vs-commands)
 - [Publishing: transactional outbox and relay](#publishing-transactional-outbox-and-relay)
 - [Receiving: settlement and error handling](#receiving-settlement-and-error-handling)
@@ -51,6 +52,39 @@ The mapping below is analogous, not equivalent; CoreEx does not provide a Kafka 
 | Redelivery after failure | Lock lost or abandoned | Re-read from the last committed offset after a restart or rebalance |
 
 The consequences for handler design are the same either way: delivery is at least once, so handlers are idempotent; ordering holds only within a partition key; and a failing message must end up retried or parked somewhere deliberate. On a log, advancing the offset past a failure without forwarding the message loses it, and blocking on it stalls every other key in the partition, so retry and dead-letter choices are an explicit trade-off between per-key order and throughput rather than broker defaults.
+
+## The message envelope: EventData and CloudEvents
+
+`EventData` is the in-process model that application code creates and subscribers receive; a [CloudEvent](https://github.com/cloudevents/spec) is the wire contract that other domains depend on. `IEventFormatter` (default `EventFormatter`) converts between them in both directions: on publish it formats the `EventData` (title, partition key, tenant, trace context) and maps it to a CloudEvent; on receipt it maps the CloudEvent back to `EventData` before subscriber dispatch. Outboxes persist the formatted CloudEvent, so what the relay publishes is exactly what was formatted inside the producing transaction. The `Native` representation is the exception: only the payload is sent (see [Native publishing](../src/CoreEx.Events/README.md#native-publishing)).
+
+The mapping is what enables most CoreEx messaging capabilities, so treat it as part of the contract:
+
+| `EventData` | CloudEvent attribute | Enables |
+|---|---|---|
+| `Id` | `id` | Message identity; the usual inbox deduplication key; becomes a reply's `CausationId` |
+| `Title` (default `[prefix.]{domain}.{entity}.{action}[.v{major}]`, lowercase) | `type` | Routing: `[Subscribe]` title patterns, broker subscription filters, and major schema version in the name |
+| `Source` | `source` | Origin; optional `[Subscribe]` source pattern |
+| `Key` | `subject` | Entity identity; copied to a reply's `Key` (for example, to locate an orchestration instance) |
+| `Timestamp` | `time` | When the event occurred |
+| `PartitionKey` (defaults to `Key`) | `partitionkey` ([partitioning](https://github.com/cloudevents/spec/blob/main/cloudevents/extensions/partitioning.md)) | Ordering scope; Service Bus session |
+| `TenantId` | `tenantid` | Tenant consistency: checked against the subscriber's `ExecutionContext` (`TenantIdMismatchHandling`) |
+| `UserType` / `UserId` | `authtype` / `authid` ([auth context](https://github.com/cloudevents/spec/blob/main/cloudevents/extensions/authcontext.md)) | Originating identity available to consumers |
+| `CorrelationId` / `CausationId` | `correlationid` / `causationid` | End-to-end correlation; reply matching |
+| `MessageType` | `messagetype` (omitted for events) | Event vs command handling; reply eligibility |
+| `ReplyTo` / `ReplyPartitionKey` | `replyto` / `replypartitionkey` | Reply destination and ordering |
+| `TraceParent` / `TraceState` / `TraceBaggage` | `traceparent` / `tracestate` / `baggage` ([distributed tracing](https://github.com/cloudevents/spec/blob/main/cloudevents/extensions/distributed-tracing.md)) | Traces across asynchronous hops, including outbox relay links |
+| `DataSchema` / `DataSchemaVersion` | `dataschema` / `dataschemaversion` | Payload schema versioning |
+| `Data` / `DataRef` | `data`, `datacontenttype` / `dataref` ([dataref](https://github.com/cloudevents/spec/blob/main/cloudevents/extensions/dataref.md)) | Payload; claim-check |
+| `Attributes` | extension attributes | Extensions such as `replyoutcome`/`replyerrorcode`; names prefixed with `_` stay in-process and are never published |
+
+Rules that follow from this:
+
+- **The title is a stable routing identifier.** It identifies what kind of message this is and is what consumers subscribe to; never put per-instance data in it. Instance data belongs in `Key`, `PartitionKey`, `CorrelationId`/`CausationId` or attributes.
+- **Attributes carry small metadata, not business state.** They are visible to every consumer and to broker filtering; the payload belongs in `Data` (or `DataRef`).
+- **Attribute names are a shared wire contract.** `EventFormatter` lets them be renamed, but every producing and consuming domain must agree; renaming one is a breaking change.
+- **Version payloads deliberately.** A breaking payload change gets a new major version (and therefore a new title); additive changes keep the title.
+
+See [`CoreEx.Events`](../src/CoreEx.Events/README.md) for formatter options, claim-check behaviour and Service Bus structured/binary modes.
 
 ## Events vs commands
 
@@ -217,15 +251,15 @@ sequenceDiagram
     end
 ```
 
-- **Start through the outbox.** Saving business state and then calling the orchestration client is a dual write: the start can fail after the commit. Instead, write the state and a self-addressed "process" command in one outbox transaction; the subscriber starts the orchestration with a deterministic instance ID (for example, the order ID) and treats "already exists" as success.
+- **Start through the outbox.** Saving business state and then calling the orchestration client is a dual write: the start can fail after the commit. Instead, write the state and a self-addressed "process" command in one outbox transaction; the subscriber starts the orchestration with a deterministic instance ID (for example, the order ID) and treats "already exists" as success (`CoreEx.DurableTask` `StartIfAbsentAsync`).
 - **Keep orchestrations deterministic and activities thin.** Orchestrator code replays, so it performs no I/O; activities call application services or adapters, which own business rules and transactions.
 - **Send commands from activities via the outbox.** An activity that changes local state and sends a command writes both in one unit of work. Activities can be retried, so the command and its handler must tolerate duplicates.
-- **Wait on replies, not broadcast events,** when the orchestration is waiting for a specific command's outcome: a reply goes only to the requester's command destination and its `Key` (set to the instance ID on the command) identifies the instance to raise the event on. Waiting on another domain's broadcast events couples the process to that domain's event model.
+- **Wait on replies, not broadcast events,** when the orchestration is waiting for a specific command's outcome: a reply goes only to the requester's command destination and its `Key` (set to the instance ID on the command) identifies the instance to raise the event on. Waiting on another domain's broadcast events couples the process to that domain's event model. With `CoreEx.DurableTask`, the command `Id` is a deterministic `NewRequestId`, a `DurableReplySubscriber` raises the reply on the per-request event and `WaitForReplyAsync` awaits it, so concurrent requests each receive their own reply.
 - **Pair every wait with a timer.** Wait for the first of the reply, a cancellation request or a durable timer (`WhenAny`), with the timeout supplied as orchestration input so tests can shorten it.
 - **Make timeout and cancel final.** A timed-out or cancelled orchestration sends an idempotent cancel command. The receiving domain must treat cancel as terminal whichever arrives first, so a late success is undone, not resurrected.
-- **Expect late and duplicate replies.** A reply raised on a finished instance is discarded, and duplicates arrive by `CausationId`; the subscriber that raises events must tolerate both.
-- **When the orchestration owns a reply,** carry the `EventReplyContext` from `DeferReply()` in the orchestration input, and make starting the orchestration the deferring handler's final action. The orchestration's final activity creates the reply with `CreateReply`/`CreateFailedReply`, writing it through the outbox with the final state; handled failures reply `Failed` after compensation. A terminated instance sends nothing, so the requester still needs its own timeout.
-- **Establish the execution context in activities.** Activities run outside a CoreEx request or subscriber scope; propagate correlation and tenant through the orchestration input and establish an `ExecutionContext` per activity before calling services that publish or persist.
+- **Expect late and duplicate replies.** A reply raised on a finished instance is discarded, and duplicates arrive by `CausationId`; the subscriber that raises events must tolerate both (`DurableReplySubscriber` ignores replies for missing or finished instances).
+- **When the orchestration owns a reply,** carry the `EventReplyContext` from `DeferReply()` in the orchestration input (`DurableContext.Reply`), and make starting the orchestration the deferring handler's final action. The orchestration's final activity creates the reply with `CreateReply`/`CreateFailedReply`, writing it through the outbox with the final state; handled failures reply `Failed` after compensation. A terminated instance sends nothing, so the requester still needs its own timeout.
+- **Establish the execution context in activities.** Activities run outside a CoreEx request or subscriber scope; propagate correlation and tenant through the orchestration input and establish an `ExecutionContext` per activity before calling services that publish or persist; `CoreEx.DurableTask` does this with the `DurableContext` envelope and `CoreExTaskActivity`.
 
 ## Related documentation
 
@@ -235,4 +269,5 @@ sequenceDiagram
 - [`CoreEx.Cosmos`](../src/CoreEx.Cosmos/README.md): Cosmos transactional outbox and change-feed relay.
 - [Async operations design](./design/async-operations-design.md): tracked operations end to end.
 - [Orchestration with the Durable Task SDK](./orchestration.md): Durable Task hosting and patterns.
+- [`CoreEx.DurableTask`](../src/CoreEx.DurableTask/README.md): execution context propagation, idempotent starts and reply waits for orchestrations.
 - [Capabilities](./capabilities.md): the wider CoreEx capability catalog.

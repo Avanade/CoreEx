@@ -37,14 +37,8 @@ $targetFramework = if ($env:AZD_DOTNET_TARGET_FRAMEWORK) {
 elseif ($env:DOTNET_TARGET_FRAMEWORK) {
     $env:DOTNET_TARGET_FRAMEWORK
 }
-elseif ((dotnet --list-runtimes) -match 'Microsoft\.NETCore\.App 10\.') {
-    'net10.0'
-}
-elseif ((dotnet --list-runtimes) -match 'Microsoft\.NETCore\.App 9\.') {
-    'net9.0'
-}
 else {
-    'net8.0'
+    'net10.0'
 }
 $sqlServer = Get-AzdEnvValue -Key 'sqlServerName'
 $sqlDatabase = Get-AzdEnvValue -Key 'sqlDatabaseName'

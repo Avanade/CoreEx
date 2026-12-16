@@ -77,6 +77,15 @@ public class CorrelationTests
     }
 
     [Test]
+    public void ConfiguredAttributeNames_CannotBeOverriddenByCustomAttributes()
+    {
+        var formatter = new EventFormatter { CausationIdAttributeName = "trigger", SourceBaseUri = new Uri("urn:test") };
+        var reply = EventData.CreateReply(new EventReplyContext { ReplyTo = "orders", RequestId = "request-1", PartitionKey = "pk" }.WithAttribute("trigger", "other"));
+
+        ((Action)(() => formatter.ConvertToCloudEvent(formatter.Format(reply)))).Should().Throw<InvalidOperationException>().WithMessage("Event attributes cannot override framework-owned metadata.");
+    }
+
+    [Test]
     public void MissingIdentifiers_AreNotInvented()
     {
         var envelope = new EventFormatter().ConvertToCloudEvent(new EventData());

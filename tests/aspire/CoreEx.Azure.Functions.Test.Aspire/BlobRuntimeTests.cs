@@ -78,7 +78,7 @@ public partial class BlobRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_F
             await blob.UploadAsync(BinaryData.FromString("{\"name\":\"example\"}"));
             var properties = (await blob.GetPropertiesAsync()).Value;
             await NotifyAsync(blob, properties);
-            var queue = new QueueClient("UseDevelopmentStorage=true", "webjobs-blobtrigger-poison", new QueueClientOptions { MessageEncoding = QueueMessageEncoding.Base64 });
+            var queue = CreatePoisonQueueClient();
             var poison = await Test.EventuallyAsync(async token =>
             {
                 if (!(await queue.ExistsAsync(token)).Value)
@@ -121,4 +121,11 @@ public partial class BlobRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_F
         using var response = await Test.FunctionsWebhook("functions").PostBlobCreatedAsync("Host.Functions.ImportBlob", notification);
         response.IsSuccessStatusCode.Should().BeTrue("the webhook returned {0}: {1}", response.StatusCode, await response.Content.ReadAsStringAsync());
     }
+
+    /// <summary>
+    /// Creates a client for the Blob trigger poison queue.
+    /// </summary>
+    /// <remarks>The service version is pinned because Azurite (3.37.0, and still the latest 3.38.0) supports Queue API versions only up to 2026-06-06, which is older than the SDK default.</remarks>
+    private static QueueClient CreatePoisonQueueClient()
+        => new("UseDevelopmentStorage=true", "webjobs-blobtrigger-poison", new QueueClientOptions(QueueClientOptions.ServiceVersion.V2026_06_06) { MessageEncoding = QueueMessageEncoding.Base64 });
 }

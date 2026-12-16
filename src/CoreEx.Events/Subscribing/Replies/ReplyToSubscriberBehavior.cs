@@ -4,7 +4,7 @@ namespace CoreEx.Events.Subscribing.Replies;
 /// Publishes a best-effort terminal reply for commands that request one.
 /// </summary>
 /// <param name="replyPublisher">The independent reply publisher.</param>
-/// <param name="options">The <see cref="EventReplyOptions"/>; defaults to <see cref="EventReplyOptions.Default"/>. Register a singleton <see cref="EventReplyOptions"/> so deferred replies use the same options.</param>
+/// <param name="options">The optional <see cref="EventReplyOptions"/>; where <see langword="null"/>, the registered <see cref="EventReplyOptions"/> is resolved from the current <see cref="ExecutionContext"/> (otherwise <see cref="EventReplyOptions.Default"/>), as for deferred replies.</param>
 /// <remarks>Replies are sent after the transport settles the request. A reply failure cannot change that settlement; replies can be lost or duplicated when a send has an ambiguous outcome.
 /// <para>The reply outcome and any error code are published as the <see cref="EventReplyExtensions.OutcomeAttributeName"/> and <see cref="EventReplyExtensions.ErrorCodeAttributeName"/> attributes; a successful reply's
 /// <see cref="EventData.Data"/> (or <see cref="EventData.DataRef"/>) is only the handler's result, so it can be versioned independently. A failure reply's <see cref="EventData.Data"/> is the <see cref="EventReplyOptions.FailureDetailsFormatter"/> problem details.</para>
@@ -22,7 +22,8 @@ public sealed class ReplyToSubscriberBehavior(IEventReplyPublisher replyPublishe
     /// <summary>
     /// Gets the <see cref="EventReplyOptions"/>.
     /// </summary>
-    public EventReplyOptions Options { get; } = options ?? EventReplyOptions.Default;
+    /// <remarks>Where not passed to the constructor, this is resolved per access from the current <see cref="ExecutionContext"/> (otherwise <see cref="EventReplyOptions.Default"/>), consistent with deferred replies.</remarks>
+    public EventReplyOptions Options => EventReplyOptions.Resolve(options);
 
     /// <summary>
     /// Gets the reply <see cref="EventReplyExtensions.ErrorCodeAttributeName"/> used where no subscriber matched the command (see <see cref="EventSubscriberArgs.IsUnmatched"/>).

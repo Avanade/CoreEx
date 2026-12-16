@@ -5,11 +5,7 @@ public partial class ExecutionContext
     private static readonly AsyncLocal<ExecutionContext?> _asyncLocal = new();
 
     private bool _disposed;
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
 
     /// <summary>
     /// Gets or sets the function to create a default <see cref="ExecutionContext"/> instance.
@@ -67,6 +63,25 @@ public partial class ExecutionContext
             throw new InvalidOperationException("The SetCurrent method can only be used where there is no Current instance.");
 
         _asyncLocal.Value = executionContext.ThrowIfNull();
+    }
+
+    /// <summary>
+    /// Makes the <paramref name="executionContext"/> the <see cref="Current"/> instance, replacing (without disposing) any existing current instance, until the returned scope is disposed.
+    /// </summary>
+    /// <param name="executionContext">The <see cref="ExecutionContext"/> to make current.</param>
+    /// <returns>The scope that, when disposed, restores the previously current instance (where not since disposed).</returns>
+    /// <remarks>Unlike <see cref="Reset"/> and <see cref="SetCurrent(ExecutionContext)"/>, the previously current instance is not disposed; its lifetime remains with its owner (for example, a parent DI scope). The <paramref name="executionContext"/>
+    /// itself is also not disposed; that remains the responsibility of its owner. Where already current, the scope restores nothing.
+    /// <para>As <see cref="AsyncLocal{T}"/> changes made within an <see langword="async"/> method do not flow back to its caller, call this from the method whose subsequent code (and callees) requires the context.</para></remarks>
+    public static IDisposable BeginCurrent(ExecutionContext executionContext)
+    {
+        executionContext.ThrowIfNull();
+        var previous = _asyncLocal.Value;
+        if (ReferenceEquals(previous, executionContext))
+            return CurrentScope.None;
+
+        _asyncLocal.Value = executionContext;
+        return new CurrentScope(previous, executionContext);
     }
 
     /// <summary>
@@ -215,6 +230,31 @@ public partial class ExecutionContext
                     ServiceProvider = null;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Restores the previously current <see cref="ExecutionContext"/> when disposed (see <see cref="BeginCurrent(ExecutionContext)"/>).
+    /// </summary>
+    /// <param name="previous">The previously current instance.</param>
+    /// <param name="current">The instance made current.</param>
+    private sealed class CurrentScope(ExecutionContext? previous, ExecutionContext? current) : IDisposable
+    {
+        private int _disposed;
+
+        /// <summary>
+        /// Gets the scope that restores nothing.
+        /// </summary>
+        public static CurrentScope None { get; } = new(null, null);
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            if (current is null || Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+
+            if (ReferenceEquals(_asyncLocal.Value, current) || _asyncLocal.Value is null)
+                _asyncLocal.Value = previous is { _disposed: false } ? previous : null;
         }
     }
 }

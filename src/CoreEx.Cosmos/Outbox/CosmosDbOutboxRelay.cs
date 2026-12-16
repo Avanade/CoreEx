@@ -15,11 +15,7 @@ namespace CoreEx.Cosmos.Outbox;
 /// Concurrent hosted-service instances (see <see cref="Microsoft.Extensions.Hosting.CoreExCosmosOutboxExtensions.AddCosmosDbOutboxRelayHostedService"/>'s <c>servicesCount</c>) share the same lease container for coordination.</para></remarks>
 public sealed class CosmosDbOutboxRelay : IAsyncDisposable
 {
-#if NET9_0_OR_GREATER
     private readonly Lock _syncLock = new();
-#else
-    private readonly object _syncLock = new();
-#endif
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly CancellationTokenSource _recoveryCts = new();
     private readonly Database _database;

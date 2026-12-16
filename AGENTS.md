@@ -29,6 +29,7 @@ reference data, validation, and data access — into a consistent, composable ba
 | `CoreEx.Validation` | Fluent property-centric validator, composable rules, async predicates, deep `ValidationException` integration |
 | `CoreEx.Events` | `EventData` ↔ CloudEvents, two-phase publish pipeline, structured subscriber dispatch |
 | `CoreEx.Azure.Messaging.ServiceBus` | Azure Service Bus publisher + subscriber bases, outbox relay |
+| `CoreEx.DurableTask` | Durable Task SDK integration: `DurableContext` execution-context propagation, orchestrator/activity base classes, idempotent starts, command-reply waits |
 | `CoreEx.Azure.Functions` | Isolated-worker invocation context, MVC WebApi/idempotency and native Service Bus settlement; native HTTP/Blob/Timer bindings |
 | `CoreEx.Azure.Storage.Blobs` | Host-neutral revision-pinned Blob input and create-only streamed JSONL/CSV attempt reports |
 | `CoreEx.Database` / `.SqlServer` / `.Postgres` | ADO.NET abstraction, outbox relay infrastructure |

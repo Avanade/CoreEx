@@ -175,6 +175,7 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Azure.Functions.md"
                 ".github/docs/coreex/agents/CoreEx.Azure.Storage.Blobs.md"
                 ".github/docs/coreex/agents/CoreEx.Redis.md"
+                ".github/docs/coreex/agents/CoreEx.DurableTask.md"
                 ".claude/commands/coreex-functions.md"
                 ".github/agents/coreex-expert.agent.md"
                 ".github/skills/coreex-bootstrap/SKILL.md"
@@ -237,6 +238,7 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Azure.Functions.md"          = "AutoCompleteMessages = false"
                 ".github/docs/coreex/agents/CoreEx.Azure.Storage.Blobs.md"      = "BlobReadSource.CreateAsync"
                 ".github/docs/coreex/agents/CoreEx.Redis.md"                    = "AddRedisCoordination"
+                ".github/docs/coreex/agents/CoreEx.DurableTask.md"              = "StartIfAbsentAsync"
                 ".github/instructions/coreex-files.instructions.md"            = 'applyTo: "**/*-file.yaml;**/Files/**/*.cs;!**/Files/**/*.g.cs"'
                 ".github/docs/coreex/agents/CoreEx.IO.md"                       = "CsvRoutedFileProcessor"
                 ".github/docs/coreex/files/CodeGeneration.md"                  = "runtimeProjectPath"
@@ -303,6 +305,7 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Azure.Functions.md"
                 ".github/docs/coreex/agents/CoreEx.Azure.Storage.Blobs.md"
                 ".github/docs/coreex/agents/CoreEx.Redis.md"
+                ".github/docs/coreex/agents/CoreEx.DurableTask.md"
                 ".claude/commands/coreex-functions.md"
                 ".github/docs/coreex/manifest.txt"
                 ".github/coreex-ai-workflows.md"
@@ -1170,7 +1173,7 @@ public class ProductFunctionsTests
             )
             FileContains = @{
                 "src/Example.Integration.Catalog.Functions/Example.Integration.Catalog.Functions.csproj" = "ManagePackageVersionsCentrally"
-                "tests/Example.Integration.Catalog.Test.Functions/Example.Integration.Catalog.Test.Functions.csproj" = 'Include="UnitTestEx.Azure.Functions" Version="7.0.0"'
+                "tests/Example.Integration.Catalog.Test.Functions/Example.Integration.Catalog.Test.Functions.csproj" = 'Include="UnitTestEx.Azure.Functions" Version="7.1.0"'
                 "src/Example.Integration.Catalog.Functions/AGENTS.md" = "standalone Azure Functions"
             }
             FileNotContains = @{
@@ -1951,7 +1954,7 @@ try {
         foreach ($entry in @("README.md", "AGENTS.md")) {
             if ($null -eq $ioArchive.GetEntry($entry)) { throw "CoreEx.IO package is missing $entry." }
         }
-        $frameworks = if ($isCI) { @("net8.0", "net9.0", "net10.0", "net11.0") } else { @("net10.0") }
+        $frameworks = if ($isCI) { @("net10.0", "net11.0") } else { @("net10.0") }
         foreach ($framework in $frameworks) {
             if ($null -eq $ioArchive.GetEntry("lib/$framework/CoreEx.IO.dll")) { throw "CoreEx.IO package is missing the $framework assembly." }
         }

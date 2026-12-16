@@ -13,11 +13,7 @@ namespace CoreEx.Cosmos;
 public sealed class CosmosDbChangeTracker
 {
     private readonly ConcurrentDictionary<(string ContainerId, Type ModelType, string PartitionKey, string Id), byte[]> _snapshots = new();
-#if NET8_0
-    private readonly object _lock = new();
-#else
     private readonly Lock _lock = new();
-#endif
     private readonly Dictionary<(string ContainerId, string PartitionKey, string Id), object> _versions = new();
 
     /// <summary>

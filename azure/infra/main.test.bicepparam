@@ -14,7 +14,7 @@ param tags = {
 param appServicePlanSkuName = 'B1'
 param appServicePlanTier = 'Basic'
 param appServicePlanCapacity = 1
-param appServiceLinuxFxVersion = 'DOTNETCORE|${replace(readEnvironmentVariable('AZD_DOTNET_TARGET_FRAMEWORK', readEnvironmentVariable('DOTNET_TARGET_FRAMEWORK', 'net8.0')), 'net', '')}'
+param appServiceLinuxFxVersion = 'DOTNETCORE|${replace(readEnvironmentVariable('AZD_DOTNET_TARGET_FRAMEWORK', readEnvironmentVariable('DOTNET_TARGET_FRAMEWORK', 'net10.0')), 'net', '')}'
 
 // TODO: Confirm messaging tier for test.
 param serviceBusSkuName = 'Standard'

@@ -56,8 +56,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -108,20 +106,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [net8.0, net9.0, net10.0, net11.0]
+        framework: [net10.0, net11.0]
 
     steps:
     - uses: actions/checkout@v4
 
     - name: Start containers
-      run: docker compose up -d db-sql-server db-postgres redis-cache servicebus-emulator cosmos-emulator
+      run: docker compose up -d db-sql-server db-postgres redis-cache servicebus-emulator cosmos-emulator dts-emulator
 
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -182,7 +178,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [net8.0, net9.0, net10.0, net11.0]
+        framework: [net10.0, net11.0]
 
     steps:
     - uses: actions/checkout@v4
@@ -194,8 +190,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -296,8 +290,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -438,8 +430,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 
@@ -450,7 +440,7 @@ jobs:
 
     - name: Install Functions Core Tools
       run: |
-        npm install --global azure-functions-core-tools@4.16.0
+        npm install --global azure-functions-core-tools@4.17.0
         func --version
 
     - name: Cache NuGet packages
@@ -483,8 +473,6 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: |
-          8.x
-          9.x
           10.x
           11.x
 

@@ -43,7 +43,7 @@ Use local cache (always preferred over live GitHub fetches)
    │
    ├── .github/docs/coreex/*.md           ← 12 architecture/setup docs
    │
-   └── .github/docs/coreex/agents/*.md   ← 22 per-package AI guides
+   └── .github/docs/coreex/agents/*.md   ← 23 per-package AI guides
               │
     inspect project package references
     to distinguish:
@@ -78,7 +78,7 @@ The manifest records only `coreex-version`. Package adoption is determined from 
 | `messaging.md` | Events vs commands, outbox, settlement, duplicates, command replies (automatic and deferred), tracked operations, orchestration guidance |
 | `orchestration.md` | Durable Task SDK hosting with the Durable Task Scheduler and orchestration patterns |
 
-**`.github/docs/coreex/agents/`** — 22 per-package AI usage guides, including `CoreEx.IO`, `CoreEx.Cosmos`, `CoreEx.Azure.Functions`, `CoreEx.Azure.Storage.Blobs` and `CoreEx.Redis`. All guides are synced unconditionally so the agent can guide on packages the project hasn't adopted. The cache also includes File and relational Database configuration references under `files/` and `database/`, plus their schemas under `schema/`.
+**`.github/docs/coreex/agents/`** — 23 per-package AI usage guides, including `CoreEx.IO`, `CoreEx.Cosmos`, `CoreEx.Azure.Functions`, `CoreEx.Azure.Storage.Blobs`, `CoreEx.DurableTask` and `CoreEx.Redis`. All guides are synced unconditionally so the agent can guide on packages the project hasn't adopted. The cache also includes File and relational Database configuration references under `files/` and `database/`, plus their schemas under `schema/`.
 
 **`.github/docs/coreex/manifest.txt`** — records `coreex-version`, stamped by the installed template release.
 

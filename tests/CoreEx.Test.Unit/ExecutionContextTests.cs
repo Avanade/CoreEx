@@ -17,6 +17,46 @@ public class ExecutionContextTests
     }
 
     [Test]
+    public void BeginCurrent_ReplacesWithoutDisposingAndRestoresPrevious()
+    {
+        var sp = new TestServiceProvider();
+        var parent = new ExecutionContext { ServiceProvider = sp };
+        ExecutionContext.SetCurrent(parent);
+        var child = new ExecutionContext { ServiceProvider = sp };
+
+        using (ExecutionContext.BeginCurrent(child))
+        {
+            ExecutionContext.Current.Should().BeSameAs(child);
+            using (ExecutionContext.BeginCurrent(child))
+                ExecutionContext.Current.Should().BeSameAs(child);
+
+            ExecutionContext.Current.Should().BeSameAs(child);
+        }
+
+        ExecutionContext.Current.Should().BeSameAs(parent);
+        parent.ServiceProvider.Should().BeSameAs(sp);
+        child.ServiceProvider.Should().BeSameAs(sp);
+    }
+
+    [Test]
+    public void BeginCurrent_RestoresPreviousAfterContextDisposesAndNotDisposedPrevious()
+    {
+        ExecutionContext.HasCurrent.Should().BeFalse();
+        var child = new ExecutionContext();
+        using (ExecutionContext.BeginCurrent(child))
+            child.Dispose();
+
+        ExecutionContext.HasCurrent.Should().BeFalse();
+
+        var parent = new ExecutionContext();
+        ExecutionContext.SetCurrent(parent);
+        var scope = ExecutionContext.BeginCurrent(new ExecutionContext());
+        parent.Dispose();
+        scope.Dispose();
+        ExecutionContext.HasCurrent.Should().BeFalse();
+    }
+
+    [Test]
     public void ServiceProvider_GetSet()
     {
         var ec = new ExecutionContext();

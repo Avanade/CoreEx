@@ -48,11 +48,7 @@ public class IdentifierGenerator : IIdentifierGenerator
 
     /// <inheritdoc/>
     public Guid GenerateGuid()
-#if NET9_0_OR_GREATER
         => Guid.CreateVersion7();
-#else
-        => Guid.NewGuid();
-#endif
 
     /// <inheritdoc/>
     public Task<TId> GenerateIdentifierAsync<TId>() => Task.FromResult(typeof(TId) switch

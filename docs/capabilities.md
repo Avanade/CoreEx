@@ -977,7 +977,7 @@ Use orchestration when a process needs one or more of these characteristics:
 - External-event waits, timers, and human-approval checkpoints.
 - Full execution audit trail and replay semantics.
 
-CoreEx samples include orchestration hosted in standard .NET worker processes using the Durable Task SDK with a DTS backend, including local emulator support and containerized hosting alignment.
+CoreEx samples include orchestration hosted in standard .NET worker processes using the Durable Task SDK with a DTS backend, including local emulator support and containerized hosting alignment. The [`CoreEx.DurableTask`](../src/CoreEx.DurableTask/README.md) package propagates the CoreEx execution context (correlation, tenant, user) into activities, starts orchestrations idempotently, and integrates command replies with orchestration waits.
 
 See [Orchestration with the Durable Task SDK](orchestration.md) for detailed guidance and examples, and [orchestration guidance](messaging.md#orchestration-guidance) for choosing between replies, domain events, tracked operations and orchestration.
 

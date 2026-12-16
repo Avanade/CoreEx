@@ -20,13 +20,13 @@
   <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' != 'true'">
     <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
     <PackageReference Include="CoreEx.UnitTesting" Version="coreex-version" />
-    <PackageReference Include="coverlet.collector" Version="10.1.0" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="coverlet.collector" Version="10.1.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="NUnit" Version="4.6.1" />
     <PackageReference Include="NUnit.Analyzers" Version="4.15.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
-    <PackageReference Include="UnitTestEx.Azure.Functions" Version="7.0.0" />
-    <PackageReference Include="UnitTestEx" Version="7.0.0" />
+    <PackageReference Include="UnitTestEx.Azure.Functions" Version="7.1.0" />
+    <PackageReference Include="UnitTestEx" Version="7.1.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\app-name.Functions\app-name.Functions.csproj" />

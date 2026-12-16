@@ -6,7 +6,8 @@
       "tests/CoreEx.Caching.Redis.Test.Unit/CoreEx.Caching.Redis.Test.Unit.csproj",
       "tests/CoreEx.Cosmos.Test.Unit/CoreEx.Cosmos.Test.Unit.csproj",
       "tests/CoreEx.Database.SqlServer.Test.Unit/CoreEx.Database.SqlServer.Test.Unit.csproj",
-      "tests/CoreEx.Database.Postgres.Test.Unit/CoreEx.Database.Postgres.Test.Unit.csproj"
+      "tests/CoreEx.Database.Postgres.Test.Unit/CoreEx.Database.Postgres.Test.Unit.csproj",
+      "tests/CoreEx.DurableTask.Test.Unit/CoreEx.DurableTask.Test.Unit.csproj"
     ]
   }
 }

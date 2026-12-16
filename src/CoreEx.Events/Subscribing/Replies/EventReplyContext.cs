@@ -55,7 +55,8 @@ public sealed record EventReplyContext
     /// <summary>
     /// Gets the additional attributes copied onto the reply <see cref="EventData.Attributes"/>; <see langword="null"/> where there are none.
     /// </summary>
-    /// <remarks>Names must contain only lowercase ASCII letters and digits (as per CloudEvents extension attributes), and cannot be a CloudEvents, CoreEx-mapped or reply attribute name; values cannot be <see langword="null"/>.
+    /// <remarks>Names must contain only lowercase ASCII letters and digits (as per CloudEvents extension attributes), and cannot be a CloudEvents, CoreEx-mapped, tracked-operation or reply attribute name; values cannot be <see langword="null"/>.
+    /// Names that collide with a publishing <see cref="EventFormatter"/>'s configured (non-default) metadata attribute names are rejected when the reply is published.
     /// An empty dictionary is stored as <see langword="null"/>. Added by the handler or an extension using <see cref="WithAttribute(string, string)"/>; request attributes are never copied implicitly.</remarks>
     [JsonPropertyName("attributes")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -107,7 +108,7 @@ public sealed record EventReplyContext
         if (string.IsNullOrEmpty(name) || !name.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c)))
             throw new ArgumentException($"The reply attribute name '{name}' must contain only lowercase ASCII letters and digits.", nameof(name));
 
-        if (CloudEventExtensionAttributes.IsReserved(name) || CloudEventExtensionAttributes.IsDefaultMappedAttributeName(name) || _reservedAttributeNames.Contains(name)
+        if (CloudEventExtensionAttributes.IsReserved(name) || CloudEventExtensionAttributes.IsDefaultMappedAttributeName(name) || _reservedAttributeNames.Contains(name) || OperationMessageMetadata.IsName(name)
             || CloudEventsSpecVersion.Default.AllAttributes.Any(x => x.Name == name))
             throw new ArgumentException($"The reply attribute name '{name}' is reserved.", nameof(name));
     }
