@@ -37,7 +37,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
     protected override async Task OnAfterStartAsync(DistributedApplication app)
     {
         // Wait for every host used by the asynchronous checkout flow before running the tests.
-        await app.WaitForResourceAsync([_productsApi, _shoppingApi, _customersApi, "products-relay", "products-subscribe", "shopping-relay", "shopping-subscribe", "customers-relay", "orders-relay", "orders-subscribe", "orders-orchestrator", "contoso-mcp"]);
+        await app.WaitForResourceAsync([_productsApi, _shoppingApi, _customersApi, "products-relay", "products-subscribe", "shopping-relay", "shopping-subscribe", "customers-relay", "orders-api", "orders-relay", "orders-subscribe", "orders-orchestrator", "contoso-mcp"]);
 
         // Mock the SendGrid API so that the Shopping domain's Subscribe project can send emails without actually sending them.
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/v3/mail/send").WithAnyBody().Respond.WithAsync(HttpStatusCode.Accepted);

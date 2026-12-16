@@ -42,6 +42,7 @@ public class OrderController(WebApi webApi, IOrderService service) : ControllerB
     [HttpPost("{id}/submit")]
     [ProducesResponseType(typeof(OrderContract), StatusCodes.Status200OK)]
     [ProducesNotFoundProblem()]
+    [IdempotencyKey]
     public Task<IActionResult> SubmitAsync(string id, CancellationToken cancellationToken = default) => _webApi.PostAsync<OrderContract>(Request, (_, ct)
         => _service.SubmitAsync(id.Required(), ct), HttpStatusCode.OK, cancellationToken: cancellationToken);
 }

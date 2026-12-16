@@ -35,4 +35,39 @@ public partial class OrderMutateTests
             .AssertOK()
             .AssertValue(submitted);
     }
+
+    [Test]
+    public async Task Order_Submit_IdempotencyKey_ReplaysAfterConfirmation()
+    {
+        var order = CreateOrder("SUB-IK");
+        var ik = Guid.NewGuid().ToString();
+
+        var submitted = Test.Http<Contoso.Orders.Contracts.Order>()
+            .ExpectSqlServerOutboxEvents()
+            .Run(HttpMethod.Post, $"/api/orders/{order.Id}/submit", requestModifier: r => r.WithIdempotencyKey(ik))
+            .AssertOK()
+            .Value!;
+
+        // Simulate the orchestration confirming the order before the client retries (e.g. the original response was lost).
+        await using (var conn = new Microsoft.Data.SqlClient.SqlConnection(SqlConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = new Microsoft.Data.SqlClient.SqlCommand("UPDATE [Orders].[Order] SET [StatusCode] = 'C' WHERE [OrderId] = @id", conn);
+            cmd.Parameters.AddWithValue("@id", order.Id);
+            (await cmd.ExecuteNonQueryAsync()).Should().Be(1);
+        }
+
+        // A retry with the original key replays the original successful response; there are no further events.
+        Test.Http<Contoso.Orders.Contracts.Order>()
+            .ExpectNoSqlServerOutboxEvents()
+            .Run(HttpMethod.Post, $"/api/orders/{order.Id}/submit", requestModifier: r => r.WithIdempotencyKey(ik))
+            .AssertOK()
+            .AssertValue(submitted);
+
+        // Without the key the confirmed order can no longer be submitted.
+        Test.Http()
+            .ExpectNoSqlServerOutboxEvents()
+            .Run(HttpMethod.Post, $"/api/orders/{order.Id}/submit")
+            .AssertBadRequest();
+    }
 }
