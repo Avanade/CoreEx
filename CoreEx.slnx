@@ -72,6 +72,7 @@
     <Project Path="samples/tests/Contoso.Orders.Test.Unit/Contoso.Orders.Test.Unit.csproj" />
   </Folder>
   <Folder Name="/samples/Orders/tools/">
+    <Project Path="samples/src/Contoso.Orders.CodeGen/Contoso.Orders.CodeGen.csproj" />
     <Project Path="samples/src/Contoso.Orders.Database/Contoso.Orders.Database.csproj" />
   </Folder>
   <Folder Name="/samples/Products/" />

@@ -13,6 +13,7 @@
       "samples/src/Contoso.Customers.Relay/Contoso.Customers.Relay.csproj",
       "samples/src/Contoso.Orders.Api/Contoso.Orders.Api.csproj",
       "samples/src/Contoso.Orders.Application/Contoso.Orders.Application.csproj",
+      "samples/src/Contoso.Orders.CodeGen/Contoso.Orders.CodeGen.csproj",
       "samples/src/Contoso.Orders.Contracts/Contoso.Orders.Contracts.csproj",
       "samples/src/Contoso.Orders.Database/Contoso.Orders.Database.csproj",
       "samples/src/Contoso.Orders.Infrastructure/Contoso.Orders.Infrastructure.csproj",

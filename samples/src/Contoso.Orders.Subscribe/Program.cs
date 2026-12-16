@@ -15,13 +15,13 @@ public class Program
         builder.Services
             .AddPrecisionTimeProvider()
             .AddExecutionContext()
-            .AddReferenceDataOrchestrator<ReferenceDataService>()
+            .AddReferenceDataOrchestrator()
             .AddMvcWebApi()
             .AddHttpWebApi()
             .AddHostedServiceManager();
 
         // Add all the dynamically registered services.
-        builder.Services.AddDynamicServicesUsing<OrderProcessSubscriber, ReferenceDataService, ReferenceDataRepository>();
+        builder.Services.AddDynamicServicesUsing<OrderProcessSubscriber, ReferenceDataProvider, ReferenceDataRepository>();
 
         // Add L1/L2 caching services.
         builder.Services.AddMemoryCache();              // Adds the in-memory cache - L1.

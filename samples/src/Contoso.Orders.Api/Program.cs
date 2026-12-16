@@ -21,11 +21,11 @@ public class Program
 
         builder.Services
             .AddExecutionContext()
-            .AddReferenceDataOrchestrator<ReferenceDataService>()
+            .AddReferenceDataOrchestrator()
             .AddMvcWebApi()
             .AddHttpWebApi();
 
-        builder.Services.AddDynamicServicesUsing<ReferenceDataService, ReferenceDataRepository>();
+        builder.Services.AddDynamicServicesUsing<ReferenceDataProvider, ReferenceDataRepository>();
 
         builder.Services.AddMemoryCache();
         builder.AddRedisDistributedCache("redis");

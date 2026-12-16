@@ -215,6 +215,10 @@ jobs:
       working-directory: samples/src/Contoso.Customers.CodeGen
       run: dotnet run refdata --no-build --configuration Release -f net10.0 --expect-no-changes
 
+    - name: CodeGen tool (samples/src/Contoso.Orders.CodeGen)
+      working-directory: samples/src/Contoso.Orders.CodeGen
+      run: dotnet run refdata --no-build --configuration Release -f net10.0 --expect-no-changes
+
     - name: Database tool (samples/src/Contoso.Products.Database)
       working-directory: samples/src/Contoso.Products.Database
       run: dotnet run all --no-build --configuration Release -f net10.0 --expect-no-changes
