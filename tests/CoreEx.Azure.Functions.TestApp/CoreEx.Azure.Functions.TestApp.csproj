@@ -7,6 +7,10 @@
     <AzureFunctionsVersion>v4</AzureFunctionsVersion>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- Class-based Durable tasks: the trigger functions are emitted by the Durable Task source generator, which the Functions worker's own metadata/executor source generators cannot see (microsoft/durabletask-dotnet#247),
+         so use reflection-based indexing; otherwise the host silently omits the generated triggers. -->
+    <FunctionsEnableWorkerIndexing>false</FunctionsEnableWorkerIndexing>
+    <FunctionsEnableExecutorSourceGen>false</FunctionsEnableExecutorSourceGen>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Sdk" />

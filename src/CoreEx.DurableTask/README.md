@@ -103,6 +103,7 @@ Pass `DurableRetry.DefaultOptions` to activity calls to retry transient CoreEx e
 The package is host-neutral and works with Durable Functions (isolated worker, `Microsoft.Azure.Functions.Worker.Extensions.DurableTask`):
 
 - **Class-based** `[DurableTask]` orchestrators and activities derived from the CoreEx bases are supported by the Durable Task source generator (`Microsoft.DurableTask.Generators`), which creates the trigger functions and resolves activities from the invocation services. The generated orchestrator trigger reuses a single orchestrator instance, so `CoreExTaskOrchestrator` keeps its per-execution state (`DurableContext`, `Logger`) async-local rather than in instance fields.
+  - **Required:** the Functions worker's own metadata and executor source generators cannot see the triggers emitted by the Durable Task generator ([microsoft/durabletask-dotnet#247](https://github.com/microsoft/durabletask-dotnet/issues/247)), and the host then silently omits them (they are absent from `/admin/functions` and never run, with no error). Set `<FunctionsEnableWorkerIndexing>false</FunctionsEnableWorkerIndexing>` and `<FunctionsEnableExecutorSourceGen>false</FunctionsEnableExecutorSourceGen>` in the Functions project so the reflection-based indexing finds them. Function-based triggers are unaffected.
 - **Function-based** `[OrchestrationTrigger]`/`[ActivityTrigger]` methods use the same primitives directly:
 
 ```csharp

@@ -11,11 +11,19 @@ namespace CoreEx.Azure.Functions.TestApp.DurableOrchestration;
 public sealed record ContextProbe(string Value, string? CorrelationId, string? TenantId, string? UserName, bool IsCurrent)
 {
     /// <summary>
+    /// Gets the Functions invocation identifier stamped by the host middleware on the activity <see cref="CoreEx.ExecutionContext"/>; <see langword="null"/> where the middleware did not run (for example, the in-memory SDK host).
+    /// </summary>
+    public string? InvocationId { get; init; }
+
+    /// <summary>
     /// Creates the <see cref="ContextProbe"/> from the <paramref name="executionContext"/>.
     /// </summary>
     /// <param name="executionContext">The scoped <see cref="CoreEx.ExecutionContext"/>.</param>
     /// <param name="value">The business input value.</param>
     /// <returns>The <see cref="ContextProbe"/>.</returns>
     public static ContextProbe Create(CoreEx.ExecutionContext executionContext, string value)
-        => new(value, executionContext.CorrelationId, executionContext.TenantId, executionContext.User.UserName, CoreEx.ExecutionContext.TryGetCurrent(out var current) && ReferenceEquals(current, executionContext));
+        => new(value, executionContext.CorrelationId, executionContext.TenantId, executionContext.User.UserName, CoreEx.ExecutionContext.TryGetCurrent(out var current) && ReferenceEquals(current, executionContext))
+        {
+            InvocationId = executionContext.Attributes.TryGetValue("invocation-id", out var id) ? id as string : null
+        };
 }

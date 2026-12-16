@@ -15,11 +15,7 @@ public sealed class FunctionsExecutionContextMiddleware(Func<FunctionContext, Ex
         next.ThrowIfNull();
 
         var ec = context.InstanceServices.GetRequiredService<ExecutionContext>();
-        if (!ExecutionContext.TryGetCurrent(out var current) || !ReferenceEquals(current, ec))
-        {
-            ExecutionContext.Reset();
-            ExecutionContext.SetCurrent(ec);
-        }
+        var executionContextScope = ExecutionContext.BeginCurrent(ec);
 
         try
         {
@@ -66,7 +62,7 @@ public sealed class FunctionsExecutionContextMiddleware(Func<FunctionContext, Ex
         }
         finally
         {
-            ExecutionContext.Reset();
+            executionContextScope.Dispose();
         }
     }
 }

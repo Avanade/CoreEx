@@ -34,6 +34,7 @@ global using Microsoft.Azure.Functions.Worker;
 global using Microsoft.Azure.Functions.Worker.Builder;
 global using Microsoft.Azure.Functions.Worker.OpenTelemetry;
 global using Microsoft.DurableTask;
+global using Microsoft.DurableTask.Client;
 global using Microsoft.Data.SqlClient;
 global using Microsoft.Extensions.Configuration;
 global using Microsoft.Extensions.DependencyInjection;

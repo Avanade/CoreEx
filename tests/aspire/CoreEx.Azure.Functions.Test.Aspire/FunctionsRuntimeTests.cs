@@ -15,7 +15,8 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
         {
             await Test.WaitForResourceAsync("functions", TimeSpan.FromMinutes(4));
             await Test.WaitForFunctionsAsync("functions", ["ReadContext", "ReadTraceObservation", "Create", "Failure", "Messages", "ProcessMessage", "ProcessNativeMessage",
-                "CreateIdempotent", "CreateIdempotentRequired", "ReadIdempotencyCount", "ReleaseIdempotencyOperation"], TimeSpan.FromSeconds(90));
+                "CreateIdempotent", "CreateIdempotentRequired", "ReadIdempotencyCount", "ReleaseIdempotencyOperation",
+                "StartContextProbe", "ContextProbeOrchestrator", "ContextProbeActivity", "ContextProbeFunctionOrchestrator", "ContextProbeFunctionActivity"], TimeSpan.FromSeconds(90));
         }
         catch
         {
@@ -223,6 +224,29 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
 
         results.Should().OnlyHaveUniqueItems().And.NotContainNulls();
         results.Should().AllSatisfy(id => id.Should().NotBeNullOrEmpty());
+    }
+
+    [TestCase("ContextProbeOrchestrator")]
+    [TestCase("ContextProbeFunctionOrchestrator")]
+    public async Task Durable_EnvelopeEstablishesActivityContextInRealHost(string orchestrator)
+    {
+        var correlationId = $"durable-{Runtime.NewGuid():N}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/durable/{orchestrator}") { Content = new StringContent("probe") };
+        request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+
+        using var response = await _client.SendAsync(request, timeout.Token);
+        var body = await response.Content.ReadAsStringAsync(timeout.Token);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+
+        using var document = JsonDocument.Parse(body);
+        var probe = document.RootElement;
+        probe.GetProperty("value").GetString().Should().Be("probe");
+        probe.GetProperty("correlationId").GetString().Should().Be(correlationId);
+        probe.GetProperty("tenantId").GetString().Should().Be("tenant-durable");
+        probe.GetProperty("userName").GetString().Should().Be("durable-user");
+        probe.GetProperty("isCurrent").GetBoolean().Should().BeTrue();
+        probe.GetProperty("invocationId").GetString().Should().NotBeNullOrEmpty("the Functions middleware runs for the activity trigger");
     }
 
     [Test]
