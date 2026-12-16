@@ -59,6 +59,17 @@ public class DurableContractTests
         restored.GetBinaryData()!.ToArray().Should().Equal(bytes);
         restored.GetBinaryData()!.MediaType.Should().Be("application/octet-stream");
 
+        foreach (var (data, mediaType) in new (byte[], string?)[] { ([0x7B, 0xFE, 0xFF], null), (System.Text.Encoding.Latin1.GetBytes("café"), "text/plain; charset=iso-8859-1") })
+        {
+            var untyped = EventData.CreateReply(context);
+            untyped.Data = new BinaryData(data, mediaType);
+            DurableReply.TryCreate(untyped, out var untypedReply).Should().BeTrue();
+            var roundTripped = System.Text.Json.JsonSerializer.Deserialize<DurableReply>(System.Text.Json.JsonSerializer.Serialize(untypedReply))!;
+            roundTripped.Data.Should().BeNull();
+            roundTripped.GetBinaryData()!.ToArray().Should().Equal(data);
+            roundTripped.GetBinaryData()!.MediaType.Should().Be(mediaType);
+        }
+
         DurableReply.TryCreate(EventData.CreateReply(context).WithDataRef(new Uri("https://products/allocations/1"), "application/json"), out var claimCheck).Should().BeTrue();
         claimCheck!.DataRef.Should().Be(new Uri("https://products/allocations/1"));
         claimCheck.DataRefContentType.Should().Be("application/json");

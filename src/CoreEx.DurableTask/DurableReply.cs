@@ -7,6 +7,8 @@ namespace CoreEx.DurableTask;
 /// request cannot satisfy another wait.</remarks>
 public sealed record DurableReply
 {
+    private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     /// <summary>
     /// Gets the wait name prefix.
     /// </summary>
@@ -32,14 +34,14 @@ public sealed record DurableReply
     public string? ErrorCode { get; init; }
 
     /// <summary>
-    /// Gets the reply data as text where its media type is JSON or text (or not specified); for example, the result value or failure problem details.
+    /// Gets the reply data as text where its media type is JSON or text (or not specified) and the data is valid UTF-8; for example, the result value or failure problem details.
     /// </summary>
     [JsonPropertyName("data")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Data { get; init; }
 
     /// <summary>
-    /// Gets the reply data as Base64 where its media type is neither JSON nor text, so that opaque binary data is preserved exactly (see <see cref="GetBinaryData"/>).
+    /// Gets the reply data as Base64 where it cannot be represented losslessly as text (a non-JSON/text media type, or data that is not valid UTF-8), so that opaque binary data is preserved exactly (see <see cref="GetBinaryData"/>).
     /// </summary>
     [JsonPropertyName("dataBase64")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -96,14 +98,14 @@ public sealed record DurableReply
             return false;
         }
 
-        var isText = @event.Data is not null && IsTextMediaType(@event.Data.MediaType);
+        var text = @event.Data is not null && IsTextMediaType(@event.Data.MediaType) ? TryDecodeUtf8(@event.Data) : null;
         reply = new DurableReply
         {
             CausationId = @event.CausationId,
             Outcome = outcome,
             ErrorCode = @event.ReplyErrorCode,
-            Data = isText ? @event.Data!.ToString() : null,
-            DataBase64 = @event.Data is not null && !isText ? Convert.ToBase64String(@event.Data.ToMemory().Span) : null,
+            Data = text,
+            DataBase64 = @event.Data is not null && text is null ? Convert.ToBase64String(@event.Data.ToMemory().Span) : null,
             DataContentType = @event.Data?.MediaType,
             DataRef = @event.DataRef,
             DataRefContentType = @event.DataRef is null ? null : @event.DataRefContentType
@@ -144,7 +146,22 @@ public sealed record DurableReply
     private static string GetMediaType(string? mediaType) => mediaType is null ? string.Empty : mediaType.Split(';', 2)[0].Trim();
 
     /// <summary>
-    /// Indicates whether the media type is JSON or text (or not specified), and can therefore be represented as text without loss.
+    /// Decodes the data as strict UTF-8, which re-encodes byte-for-byte; returns <see langword="null"/> where the bytes are not valid UTF-8 (for example, opaque binary or another encoding), so they are preserved as Base64.
+    /// </summary>
+    private static string? TryDecodeUtf8(BinaryData data)
+    {
+        try
+        {
+            return _strictUtf8.GetString(data.ToMemory().Span);
+        }
+        catch (DecoderFallbackException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Indicates whether the media type is JSON or text (or not specified), and can therefore be represented as text where the data is valid UTF-8.
     /// </summary>
     private static bool IsTextMediaType(string? mediaType)
     {
