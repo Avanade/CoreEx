@@ -1,6 +1,6 @@
 # Orchestration with the Durable Task SDK
 
-This document explains when and how to incorporate workflow orchestration into a CoreEx-based application landscape. It draws on the Orders sample (`Contoso.Orders.*`), where submitting an order durably hands off to an order processing orchestration hosted by the `Contoso.Orders.Orchestrator` host and backed by Durable Task Scheduler (DTS).
+This document explains when and how to incorporate workflow orchestration into a CoreEx-based application landscape. It draws on the Orders sample (`Contoso.Orders.*`), where Shopping's `basket.checkedout` event places an order and durably hands off its post-checkout payment and warehouse-fulfilment saga to the `Contoso.Orders.Orchestrator` host backed by Durable Task Scheduler (DTS). See the [messaging guide](./messaging.md#orchestration-guidance) for choosing between events, command replies, tracked operations and orchestration.
 
 ## Table of Contents
 
@@ -149,14 +149,14 @@ Durable orchestrations persist their state between steps. A workflow can be susp
 
 **Pattern in the sample:**
 
-Submitting an order (`POST /api/orders/{id}/submit`) does not start the orchestration directly. The status change, the `submitted` event and a self-addressed `order.process` command are committed atomically via the outbox; the Subscribe host receives the command and starts the orchestration through the `IOrderProcessAdapter`, using the order identifier as the instance identifier so that a redelivered command cannot start a second instance:
+Shopping owns basket checkout and reserves stock at that point. On successful checkout it publishes `basket.checkedout` through its outbox. Orders.Subscribe validates that event and places the order idempotently using the basket ID as the order ID; the order, a `placed` event and a self-addressed `order.process` command are committed together through the Orders outbox. Orders.Subscribe consumes that command and starts the saga through `IOrderProcessAdapter`, using the order ID as the orchestration instance ID so redeliveries cannot start a second instance. Orders' API is read-only: it provides order queries, not create, submit or mutation endpoints.
 
 ```csharp
 public Task<bool> StartAsync(string orderId, CancellationToken ct = default)
     => _client.StartIfAbsentAsync(OrchestratorName, orderId, new OrderProcessRequest(orderId), cancellationToken: ct);
 ```
 
-This hand-off means a failed start (scheduler unavailable) is retried by the messaging pipeline rather than lost, and the API never depends on the scheduler being available. The orchestration itself runs as a durable sequence of activity calls, each persisted between steps:
+The outbox-backed hand-off means a failed start (for example, when the scheduler is unavailable) is retried by the messaging pipeline rather than lost, and neither Shopping nor its HTTP checkout request depends on the scheduler being available. The orchestration is a durable process manager; it performs no direct I/O, and each side effect runs in an activity that delegates to an application service or adapter:
 
 ```csharp
 [DurableTask(OrderProcessAdapter.OrchestratorName)]
@@ -164,20 +164,45 @@ public sealed class OrderProcessOrchestrator : CoreExTaskOrchestrator<OrderProce
 {
     protected override async Task<string?> OnRunAsync(TaskOrchestrationContext context, OrderProcessRequest input)
     {
-        var status = await CallActivityAsync<string, string?>(context, nameof(ConfirmOrderActivity), input.OrderId, _activityOptions);
-        Logger.LogInformation("Order {OrderId} processed with status {Status}.", input.OrderId, status);
-        return status;
+        var status = await CallActivityAsync<string, string?>(context, nameof(AuthorizePaymentActivity), input.OrderId, DurableRetry.DefaultOptions);
+        if (status != OrderStatus.Authorized)
+            return status;
+
+        var requestId = NewRequestId(context);
+        await CallActivityAsync(context, nameof(RequestDispatchActivity), new DispatchRequest(input.OrderId, requestId), DurableRetry.DefaultOptions);
+
+        DurableReply? reply;
+        while ((reply = await WaitForReplyAsync(context, requestId, input.DispatchOverdueAfter)) is null)
+            await CallActivityAsync(context, nameof(DispatchOverdueActivity), input.OrderId, DurableRetry.DefaultOptions);
+
+        if (!reply.IsSucceeded)
+        {
+            await CallActivityAsync(context, nameof(CancelOrderActivity), new OrderCancellation(input.OrderId, "Shipment cancelled by the warehouse"), DurableRetry.DefaultOptions);
+            return OrderStatus.Cancelled;
+        }
+
+        await CallActivityAsync(context, nameof(CompleteDispatchActivity), new DispatchCompletion(input.OrderId, reply.GetValue<DispatchedShipment>()?.TrackingNumber), DurableRetry.DefaultOptions);
+        try
+        {
+            await CallActivityAsync(context, nameof(CapturePaymentActivity), input.OrderId, DurableRetry.DefaultOptions);
+        }
+        catch (TaskFailedException ex)
+        {
+            await CallActivityAsync(context, nameof(PaymentCaptureFailedActivity), new PaymentCaptureFailure(input.OrderId, ex.FailureDetails.ErrorMessage), DurableRetry.DefaultOptions);
+        }
+
+        return OrderStatus.Dispatched;
     }
 }
 ```
 
-Each `CallActivityAsync` checkpoint is recorded. If the worker process restarts between steps, the orchestration replays only what is needed to reach the last durable checkpoint.
+Each activity call and wait is recorded. If the worker restarts, the orchestration replays deterministically from its durable history without repeating completed activities. In the complete sample, a payment decline cancels the order and requests an idempotent stock return; a warehouse cancellation produces a failed deferred reply, after which Orders voids the payment authorisation and cancels the order. A dispatch timeout publishes a `dispatchoverdue` event and continues waiting for the same reply. Once the warehouse dispatches, Orders records the tracking number and captures payment; a capture failure cannot undo the shipment, so it leaves the order dispatched and emits a `paymentcapturefailed` alert for manual intervention.
 
 ---
 
 ## Business-Critical Orchestration
 
-Orchestration guarantees that every step is recorded and that the overall process will eventually reach a terminal state, even across process restarts or transient infrastructure failures.
+Durable Task records orchestration history and retries failures according to the configured activity retry policy, allowing work to resume after process restarts. It does not by itself guarantee that a business process reaches a terminal state: an external reply may never arrive, and non-transient failures may leave an instance failed for investigation. Define timeout, compensation, escalation and operator-recovery behavior explicitly.
 
 **Apply this when:**
 - Partial execution of a process would leave the system in an inconsistent or unacceptable state.
@@ -193,20 +218,19 @@ Orchestration guarantees that every step is recorded and that the overall proces
 **Sample activity pattern:**
 
 ```csharp
-[DurableTask(nameof(ConfirmOrderActivity))]
-public sealed class ConfirmOrderActivity(ExecutionContext executionContext, IOrderService service) : CoreExTaskActivity<string, string?>(executionContext)
+[DurableTask(nameof(AuthorizePaymentActivity))]
+public sealed class AuthorizePaymentActivity(ExecutionContext executionContext, IOrderFulfilmentService service) : CoreExTaskActivity<string, string?>(executionContext)
 {
-    private readonly IOrderService _service = service.ThrowIfNull();
+    private readonly IOrderFulfilmentService _service = service.ThrowIfNull();
 
     protected override async Task<string?> OnRunAsync(TaskActivityContext context, string input)
     {
-        var order = await _service.ConfirmAsync(input).ConfigureAwait(false);
-        return order.StatusCode;
+        return await _service.AuthorizePaymentAsync(input).ConfigureAwait(false);
     }
 }
 ```
 
-Activities are thin: they delegate to the application service, which owns validation, the unit of work and the outbox events. The service operation is idempotent (confirming a confirmed order is a no-op) because an activity can execute more than once. Keep activity inputs and outputs as plain serializable values or records.
+Activities are thin and retry-safe: they delegate to the application service, which owns state changes, the unit of work and outbox events, or to an application adapter for payment/warehouse integration. Application operations and downstream requests are idempotent because Durable Task can execute an activity more than once. Keep activity inputs and outputs as plain serializable values or records.
 
 ---
 
@@ -506,33 +530,51 @@ The SDK has no worker middleware and orchestration tags are not visible to activ
 
 ## Project Layout
 
-The Orders sample keeps the orchestration in its own host and the business logic in the usual layers:
+The Orders sample keeps the orchestration in its own host and the business logic in the usual layers. Shopping's synchronous Products reservation remains a checkout concern; the Orders saga coordinates payment and the later physical shipment, rather than reserving inventory a second time:
 
 | Project | Responsibility |
 |---|---|
-| `Contoso.Orders.Application` | `IOrderService` lifecycle operations (`SubmitAsync`, `ProcessAsync`, `ConfirmAsync`) and the `IOrderProcessAdapter` abstraction; no Durable Task dependency. |
-| `Contoso.Orders.Infrastructure` | `OrderProcessAdapter` (starts the orchestration via `DurableTaskClient.StartIfAbsentAsync`), the orchestrator name and the `OrderProcessRequest` input contract. |
-| `Contoso.Orders.Api` | `POST /api/orders/{id}/submit`; enqueues the `submitted` event and the `order.process` command via the outbox. |
-| `Contoso.Orders.Relay` | Relays the outbox to Service Bus (events to the `contoso` topic; commands to the `contoso-orders` queue). |
-| `Contoso.Orders.Subscribe` | Receives `order.process` from the `contoso-orders` queue and calls `IOrderService.ProcessAsync`, which starts the orchestration. |
-| `Contoso.Orders.Orchestrator` | Durable Task worker host; the orchestrators and activities (`OrderTasks.Register`). |
+| `Contoso.Orders.Application` | Places orders from the Shopping basket event, exposes read and fulfilment services, and defines payment, warehouse and orchestration adapter interfaces; no Durable Task dependency. |
+| `Contoso.Orders.Infrastructure` | Implements the adapters and typed HTTP clients; starts the orchestration through `DurableTaskClient.StartIfAbsentAsync`. |
+| `Contoso.Orders.Api` | Read-only order GET/query endpoints; checkout and order placement are event-driven, not API mutations. |
+| `Contoso.Orders.Relay` | Relays outbox messages to Service Bus (events to the `contoso` topic; commands and replies to the `contoso-orders` queue). |
+| `Contoso.Orders.Subscribe` | Consumes `basket.checkedout` from the `orders` topic subscription, places the order and writes `order.process`; consumes that command to start the saga and consumes deferred shipment replies to raise orchestration external events. |
+| `Contoso.Orders.Orchestrator` | Durable Task worker host; orchestrators and activities (`OrderTasks.Register`) run the payment-and-dispatch saga. |
+| `Contoso.Products` | Owns warehouse stock and shipment state. The `shipment.request` command persists a pending shipment and its reply context; later dispatch/cancel atomically publishes the reply and shipment event via the Products outbox. |
 
 ```mermaid
 sequenceDiagram
-    participant API as Orders.Api
-    participant DB as Orders DB (outbox)
-    participant Relay as Orders.Relay
+    participant Shopping as Shopping checkout
+    participant SRelay as Shopping.Relay
     participant SB as Service Bus
-    participant Sub as Orders.Subscribe
+    participant OSub as Orders.Subscribe
+    participant ODB as Orders DB (outbox)
+    participant ORelay as Orders.Relay
     participant DTS as Durable Task Scheduler
     participant Orc as Orders.Orchestrator
-    API->>DB: Submit: status S + order.submitted + order.process (one transaction)
-    Relay->>DB: Claim batch
-    Relay->>SB: order.submitted (topic) / order.process (contoso-orders queue)
-    SB->>Sub: order.process
-    Sub->>DTS: StartIfAbsentAsync(instanceId = order id)
-    DTS->>Orc: Run OrderProcessOrchestrator
-    Orc->>DB: ConfirmOrderActivity: status C + order.confirmed (one transaction)
+    participant Products as Products warehouse
+    participant PDB as Products DB (outbox)
+    participant PRelay as Products.Relay
+    Shopping->>SRelay: basket.checkedout (outbox; checkout stock already reserved)
+    SRelay->>SB: Publish to contoso topic
+    SB->>OSub: basket.checkedout
+    OSub->>ODB: Place order (id = basket id) + placed event + order.process command
+    ORelay->>SB: Publish order.process to contoso-orders queue
+    SB->>OSub: order.process
+    OSub->>DTS: StartIfAbsentAsync(instanceId = order id)
+    DTS->>Orc: Authorize payment activity
+    Orc->>Orc: Request shipment and wait for reply
+    Orc->>ORelay: shipment.request command + reply context (outbox)
+    ORelay->>SB: Publish to contoso-products queue
+    SB->>Products: shipment.request
+    Products->>PDB: Persist pending shipment + reply context
+    Note over Products,PDB: Reply is deferred while warehouse processes the shipment
+    Products->>PDB: Dispatch: status + shipment event + succeeded reply (one transaction)
+    PRelay->>SB: Publish reply to contoso-orders queue
+    SB->>OSub: Deferred shipment reply
+    OSub->>DTS: Raise external event for order instance
+    DTS->>Orc: Resume; record tracking; capture payment
+    Orc->>ODB: Dispatched state + event (one transaction)
 ```
 
 Every host that dynamically registers the Infrastructure services registers a `DurableTaskClient` (the adapter's dependency), consistent with how the hosts register every typed HTTP client used by Infrastructure adapters.
@@ -572,7 +614,7 @@ Application code does not use the client directly; it depends on an adapter (`IO
 
 ## Testing
 
-`Contoso.Orders.Test.Orchestrator` uses `UnitTestEx.DurableTask` with the host's own `ApiTester`: the real orchestrator and activities execute in the in-memory Durable Task host, using the host's application services against the real database. `UseDurableTask()` removes only the host's Durable Task Scheduler worker before the host is built (other hosted services keep running), and `ConfigureRegistryFromHost()` replays the host's own `AddTasks(...)` registrations:
+`Contoso.Orders.Test.Orchestrator` uses `UnitTestEx.DurableTask` with the host's own `ApiTester`: the real orchestrator and activities execute in the in-memory Durable Task host, using the host's application services against the real database and mocked payment/warehouse boundaries. `UseDurableTask()` removes only the host's Durable Task Scheduler worker before the host is built (other hosted services keep running), and `ConfigureRegistryFromHost()` replays the host's own `AddTasks(...)` registrations:
 
 ```csharp
 protected override void OnConfiguration() => Test.UseDurableTask();
@@ -585,7 +627,7 @@ var result = await run.WaitForCompletionAsync();
 result.AssertCompleted();
 ```
 
-`Contoso.Orders.Test.Subscribe` verifies the start against the DTS emulator (an intra-domain dependency); no worker runs, so started instances remain pending and are purged.
+`Contoso.Orders.Test.Subscribe` verifies basket-event order placement, command-to-orchestration start and deferred-reply delivery against the DTS emulator; no worker runs, so started instances remain pending and are purged. `Contoso.Test.Aspire` covers the real cross-domain checkout-to-dispatch flow, including payment capture, plus the declined-payment cancellation and stock-return path.
 
 ---
 
@@ -597,13 +639,16 @@ This repository includes the DTS emulator in [docker-compose.yml](../docker-comp
 docker compose up -d dts-emulator
 ```
 
-Then run the Orders hosts (or the Aspire AppHost, which wires them all):
+For the full cross-domain workflow, start the Aspire AppHost, which wires the real Shopping, Orders and Products hosts plus the local payment-gateway mock:
 
 ```bash
-dotnet run --project samples/src/Contoso.Orders.Api
-dotnet run --project samples/src/Contoso.Orders.Relay
-dotnet run --project samples/src/Contoso.Orders.Subscribe
-dotnet run --project samples/src/Contoso.Orders.Orchestrator
+aspire run --project samples/aspire/Contoso.Aspire
 ```
 
-The hosts connect to `http://localhost:8080`, task hub `orders`, with `Authentication=None`; the dashboard is at `http://localhost:8082`. An existing emulator container must be recreated (`docker compose up -d dts-emulator`) to pick up a task hub change.
+Then run the cross-domain smoke tests with the service containers already running:
+
+```bash
+dotnet test samples/aspire/Contoso.Test.Aspire --framework net10.0 --filter "FullyQualifiedName~Orders_Checkout"
+```
+
+The Orders hosts connect to `http://localhost:8080`, task hub `orders`, with `Authentication=None`; the Durable Task dashboard is at `http://localhost:8082`. An existing emulator container must be recreated (`docker compose up -d dts-emulator`) to pick up a task hub change. The payment gateway is a WireMock stub in Aspire; it does not call an external payment service.
