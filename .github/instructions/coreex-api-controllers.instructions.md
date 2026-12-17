@@ -89,7 +89,7 @@ This is an instance of the universal rule — **every `async`/`Task`-returning m
 
 | HTTP Verb | WebApi helper | Notes |
 |---|---|---|
-| `GET` / `HEAD` | `_webApi.GetAsync(...)` | Use both attributes together |
+| `GET` | `_webApi.GetAsync(...)` | |
 | `POST` | `_webApi.PostAsync<TIn, TOut>(...)` | Add `[IdempotencyKey]` for safe POST |
 | `PUT` | `_webApi.PutAsync<TIn, TOut>(...)` | Include ETag via `IF-MATCH` header |
 | `PATCH` | `_webApi.PatchAsync<T>(...)` | Requires `get:` and `put:` lambdas |
@@ -113,7 +113,7 @@ When the service returns `Result<T>`, use the `WithResult` variants. The control
 Use `.Required()` to validate route parameters at the point of first use. It **returns the value** when non-default, or throws a `ValidationException` when the value is null/default — which the `WebApi` error handler translates to a **400 validation response** (not a 500). This is the correct treatment: a missing or empty route parameter is a caller error, not a programming error.
 
 ```csharp
-[HttpGet("{id}"), HttpHead("{id}")]
+[HttpGet("{id}")]
 public Task<IActionResult> GetAsync(string id, CancellationToken cancellationToken = default) =>
     _webApi.GetAsync(Request, (_, ct) => _service.GetAsync(id.Required(), ct), cancellationToken: cancellationToken);
 ```

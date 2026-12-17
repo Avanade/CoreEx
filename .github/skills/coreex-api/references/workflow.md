@@ -56,11 +56,11 @@ public class {Name}ReadController(WebApi webApi, I{Name}ReadService service) : C
 
 ## Step 2 — GET Endpoints (Read Controller)
 
-### GET by id (+ HEAD for caching support)
+### GET by id
 
 **Exception-based:**
 ```csharp
-[HttpGet("{id}"), HttpHead("{id}")]
+[HttpGet("{id}")]
 [ProducesResponseType(typeof({Name}), 200)]
 [ProducesNotFoundProblem()]
 public Task<IActionResult> GetAsync(string id, CancellationToken cancellationToken = default) =>
@@ -69,7 +69,7 @@ public Task<IActionResult> GetAsync(string id, CancellationToken cancellationTok
 
 **Result&lt;T&gt;:**
 ```csharp
-[HttpGet("{id}"), HttpHead("{id}")]
+[HttpGet("{id}")]
 [ProducesResponseType(typeof({Name}), 200)]
 [ProducesNotFoundProblem()]
 public Task<IActionResult> GetAsync(string id, CancellationToken cancellationToken = default) =>

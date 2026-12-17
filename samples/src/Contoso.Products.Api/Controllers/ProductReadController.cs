@@ -6,7 +6,7 @@ public class ProductReadController(WebApi webApi, IProductReadService service) :
     private readonly WebApi _webApi = webApi.ThrowIfNull();
     private readonly IProductReadService _service = service.ThrowIfNull();
 
-    [HttpGet("{id}"), HttpHead("{id}")]
+    [HttpGet("{id}")]
     [ProducesResponseType(typeof(Product), 200)]
     [ProducesNotFoundProblem()]
     public Task<IActionResult> GetAsync(string id, CancellationToken cancellationToken = default) => _webApi.GetAsync(Request, (_, ct) => _service.GetAsync(id.Required(), ct), cancellationToken: cancellationToken);

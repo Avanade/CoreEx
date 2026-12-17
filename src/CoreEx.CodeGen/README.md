@@ -34,7 +34,7 @@ A CodeGen project is a minimal console executable that references this package. 
 
 **`Program.cs`**
 ```csharp
-await CoreEx.CodeGen.CodeGenConsole.Create().RunAsync(args);
+return await CoreEx.CodeGen.CodeGenConsole.Create().RunAsync(args);
 ```
 
 **`ref-data.yaml`** — place alongside `Program.cs`:

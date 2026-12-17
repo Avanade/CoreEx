@@ -18,7 +18,7 @@ public partial class BrandController(CoreEx.AspNetCore.Mvc.WebApi webApi, IRefer
     private readonly CoreEx.AspNetCore.Mvc.WebApi _webApi = webApi.ThrowIfNull();
     private readonly IReferenceDataService _service = service.ThrowIfNull();
 
-    [HttpGet("{id}"), HttpHead("{id}")]
+    [HttpGet("{id}")]
     [ProducesResponseType(typeof(Brand), 200)]
     [ProducesNotFoundProblem()]
     public Task<IActionResult> GetAsync(string id, CancellationToken cancellationToken = default)

@@ -18,7 +18,7 @@ public partial class CustomerTypeController(CoreEx.AspNetCore.Mvc.WebApi webApi,
     private readonly CoreEx.AspNetCore.Mvc.WebApi _webApi = webApi.ThrowIfNull();
     private readonly IReferenceDataService _service = service.ThrowIfNull();
 
-    [HttpGet("{id}"), HttpHead("{id}")]
+    [HttpGet("{id}")]
     [ProducesResponseType(typeof(CustomerType), 200)]
     [ProducesNotFoundProblem()]
     public Task<IActionResult> GetAsync(string id, CancellationToken cancellationToken = default)
