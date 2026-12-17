@@ -14,9 +14,7 @@ public partial class OrderMutateTests
         Test.Http()
             .Run(HttpMethod.Post, "/api/orders", order)
             .AssertBadRequest()
-            .AssertErrors(
-                "Customer is required.",
-                "Order status is invalid.");
+            .AssertErrors("Customer is required.");   // The status is server-managed (read-only); the supplied value is ignored.
     }
 
     [Test]
@@ -25,7 +23,7 @@ public partial class OrderMutateTests
         var order = new Contoso.Orders.Contracts.Order
         {
             CustomerId = "CUST-3001",
-            StatusCode = "P",
+            StatusCode = "C",   // The status is server-managed (read-only); a new order is always pending.
             Items =
             [
                 new() { Id = "OI-3001", ProductId = "PROD-3001", Quantity = 2, UnitPrice = 19.95m }
@@ -44,7 +42,7 @@ public partial class OrderMutateTests
 
         created.Id.Should().NotBeNullOrEmpty();
         created.CustomerId.Should().Be(order.CustomerId);
-        created.StatusCode.Should().Be(order.StatusCode);
+        created.StatusCode.Should().Be("P");
         created.Items.Should().NotBeNull().And.HaveCount(1);
         created.Items![0].Id.Should().Be("OI-3001");
         created.Items[0].ProductId.Should().Be("PROD-3001");

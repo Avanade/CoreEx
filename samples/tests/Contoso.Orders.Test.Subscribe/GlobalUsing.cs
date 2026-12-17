@@ -1,0 +1,15 @@
+global using AwesomeAssertions;
+global using CoreEx;
+global using CoreEx.Azure.Messaging.ServiceBus;
+global using CoreEx.Database.SqlServer.Outbox;
+global using CoreEx.Events;
+global using CoreEx.Events.Subscribing;
+global using CoreEx.Events.Subscribing.Exceptions;
+global using CoreEx.UnitTesting;
+global using DbMigration = Contoso.Orders.Database.Program;
+global using Microsoft.DurableTask.Client;
+global using Microsoft.Extensions.DependencyInjection;
+global using NUnit.Framework;
+global using TestData = Contoso.Orders.Test.Common.TestData;
+global using UnitTestEx;
+global using UnitTestEx.Expectations;

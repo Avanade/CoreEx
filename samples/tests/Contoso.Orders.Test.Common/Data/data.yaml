@@ -1,3 +1,6 @@
 Orders:
   - Order:
     - { OrderId: ORD-1001, CustomerId: CUST-1001, StatusCode: P }
+    - { OrderId: ORD-2001, CustomerId: CUST-2001, StatusCode: S }
+    - { OrderId: ORD-2002, CustomerId: CUST-2002, StatusCode: S }
+    - { OrderId: ORD-3001, CustomerId: CUST-3001, StatusCode: C }

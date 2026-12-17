@@ -172,7 +172,7 @@ Use existing CoreEx patterns and align to the Product sample.
 ### Prepare to implement
 
 - `Inspect the current domain and list what is already set up before recommending changes.`
-- `Compare my use case to Product, Shopping, and Order.Workflow and tell me which pattern is closest.`
+- `Compare my use case to Products, Shopping, and Orders and tell me which pattern is closest.`
 - `Plan the feature in terms of Contracts, Application, Infrastructure, Api, and hosts.`
 
 ## When to Ask for Comparisons

@@ -134,6 +134,8 @@ Do not add `RefData<T>` helpers or conversion-only collection lookups. Null stay
 
 On contracts, declare `[ReferenceData<T>] public partial string? XxxCode { get; set; }` within a `[Contract]` partial class. Map/request-arrange through `XxxCode`; consume typed behavior through the generated `Xxx` accessor. See the [reference-data guide](../../src/CoreEx.RefData/README.md#reference-data-code-conversion) for conversion details.
 
+When application/domain logic depends on a stable reference-data code, name it with a `public const string` on a hand-authored partial of that reference-data contract and use the constant instead of repeating the literal. For CodeGen-generated reference-data types, add it in the optional partial extension, never in `.g.cs`; keep transitions and business rules in the application/domain layer.
+
 ## Source generation
 
 The `[Contract]` and `[ReferenceData]` class annotations drive the [`CoreEx.Generator`](../gen/CoreEx.Generator) Roslyn source generator.

@@ -389,6 +389,8 @@ Validate the request DTO with `.Unwrap()` and map only specified values into an 
 
 Reference data contracts are **generated, not hand-authored**. The source of truth is the `entities:` section of `ref-data.yaml` in the domain's `*.CodeGen` project. Running the CodeGen generates all artefacts across every layer -- contract class, API endpoint, service method, repository interface, repository implementation, and mapper -- as `.g.cs` files that must never be edited directly.
 
+When application or domain logic depends on a stable reference-data code (for example, order lifecycle statuses), declare a named `public const string` for that code on a hand-authored partial of the reference-data contract, and use that constant instead of repeating the literal. For CodeGen-generated types, put constants in the optional hand-authored partial extension; never edit the generated `.g.cs`. Add constants only for codes used by code, not every seeded row. Keep allowed transitions and other business rules in the application or domain layer; the constants name codes but do not make those rules configurable.
+
 > **Creation procedure → skill.** To create or modify a reference data type, invoke the
 > [`coreex-refdata`](/.github/skills/coreex-refdata/SKILL.md) skill — it drives the `ref-data.yaml` edit and the
 > `*.CodeGen` run across every layer. Never edit a generated `.g.cs` to work around a generation error — fix

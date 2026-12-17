@@ -20,7 +20,7 @@ public partial class {{Name}}Controller(CoreEx.AspNetCore.Mvc.WebApi webApi, IRe
     private readonly CoreEx.AspNetCore.Mvc.WebApi _webApi = webApi.ThrowIfNull();
     private readonly IReferenceDataService _service = service.ThrowIfNull();
 
-    [HttpGet("{id}"), HttpHead("{id}")]
+    [HttpGet("{id}")]
     [ProducesResponseType(typeof({{Name}}), 200)]
     [ProducesNotFoundProblem()]
     public Task<IActionResult> GetAsync({{IdDotNetType}} id, CancellationToken cancellationToken = default)

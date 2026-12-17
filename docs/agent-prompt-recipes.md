@@ -111,7 +111,7 @@ Show me the contract, service, and API implications using an existing sample.
 ```text
 Compare request/response plus outbox versus orchestration for this use case:
 <describe business process>.
-Use the Order.Workflow sample where relevant.
+Use the Orders orchestration sample where relevant.
 No code changes.
 ```
 

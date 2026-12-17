@@ -17,8 +17,6 @@ public partial class OrderMutateTests
     {
         var order = CreateOrder("UPD-CC");
 
-        order.StatusCode = "C";
-
         Test.Http()
             .Run(HttpMethod.Put, $"/api/orders/{order.Id}", order, requestModifier: r => r.WithIfMatch("AAAAAAAA"))
             .AssertPreconditionFailed();
@@ -29,7 +27,6 @@ public partial class OrderMutateTests
     {
         var order = CreateOrder("UPD-OK");
 
-        order.StatusCode = "C";
         order.CustomerId = "CUST-1001-UPDATED";
         order.Items =
         [
@@ -47,7 +44,7 @@ public partial class OrderMutateTests
             .Value!;
 
         updated.CustomerId.Should().Be("CUST-1001-UPDATED");
-        updated.StatusCode.Should().Be("C");
+        updated.StatusCode.Should().Be("P");
         updated.ETag.Should().NotBe(order.ETag);
         updated.Items.Should().NotBeNull().And.HaveCount(1);
         updated.Items![0].Id.Should().Be("OI-UPD-1");
@@ -77,5 +74,34 @@ public partial class OrderMutateTests
         updated.ChangeLog.Should().NotBeNull();
         updated.ChangeLog!.UpdatedBy.Should().BeNull();
         updated.ChangeLog.UpdatedOn.Should().BeNull();
+    }
+
+    [Test]
+    public void Order_Update_StatusIgnored()
+    {
+        var order = CreateOrder("UPD-SI");
+
+        // The status is server-managed (read-only); a supplied value is ignored, so there are no changes.
+        order.StatusCode = "C";
+
+        var updated = Test.Http<Contoso.Orders.Contracts.Order>()
+            .ExpectNoSqlServerOutboxEvents()
+            .Run(HttpMethod.Put, $"/api/orders/{order.Id}", order)
+            .AssertOK()
+            .Value!;
+
+        updated.StatusCode.Should().Be("P");
+        updated.ETag.Should().Be(order.ETag);
+    }
+
+    [Test]
+    public void Order_Update_NotPending()
+    {
+        var order = Submit(CreateOrder("UPD-NP"));
+
+        Test.Http()
+            .Run(HttpMethod.Put, $"/api/orders/{order.Id}", order)
+            .AssertBadRequest()
+            .AssertProblemDetails(p => p.Title.Should().Be("Order cannot be updated as it is no longer pending."));
     }
 }

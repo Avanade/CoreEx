@@ -111,7 +111,7 @@ The `Schema` command deploys idempotent objects under `Schema/` (stored procedur
 
 ### Data — seeding
 
-Seed data is declared in `Data/ref-data.yaml` using a concise schema → table → rows YAML structure. DbEx infers column types from the live schema and supports:
+Seed data is declared in `Data/ref-data.seed.yaml` using a concise schema → table → rows YAML structure. DbEx infers column types from the live schema and supports:
 
 - **Insert** (default) — straightforward row insertion.
 - **Merge** (`$` prefix on table name) — upsert semantics; idempotent on repeated runs.
@@ -150,7 +150,7 @@ schema: products        # schema (namespace) for all tables
 outbox: true            # create the outbox/lease migration and generate stored procedures/functions
 operations: true        # create the asynchronous operations table migration (only when used)
 tables:
-- name: brand           # reference-data tables (also seeded via Data/ref-data.yaml)
+- name: brand           # reference-data tables (also seeded via Data/ref-data.seed.yaml)
 - name: category
 - name: product         # transactional tables
 - name: inventory

@@ -16,9 +16,9 @@ public partial class OrderMutateTests
         var order = CreateOrder("PAT-VD");
 
         Test.Http()
-            .Run(HttpMethod.Patch, $"/api/orders/{order.Id}", new { status = "ZZ" }, requestModifier: r => r.WithIfMatch(order.ETag).WithMergePatchJsonContentType())
+            .Run(HttpMethod.Patch, $"/api/orders/{order.Id}", new { customerId = "" }, requestModifier: r => r.WithIfMatch(order.ETag).WithMergePatchJsonContentType())
             .AssertBadRequest()
-            .AssertErrors("Order status is invalid.");
+            .AssertErrors("Customer is required.");
     }
 
     [Test]
@@ -26,16 +26,17 @@ public partial class OrderMutateTests
     {
         var order = CreateOrder("PAT-OK");
 
-        order.StatusCode = "X";
+        order.CustomerId = "CUST-PAT-UPDATED";
 
         var updated = Test.Http<Contoso.Orders.Contracts.Order>()
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.orders.order.updated.v1"))
-            .Run(HttpMethod.Patch, $"/api/orders/{order.Id}", new { status = "X" }, requestModifier: r => r.WithIfMatch(order.ETag).WithMergePatchJsonContentType())
+            .Run(HttpMethod.Patch, $"/api/orders/{order.Id}", new { customerId = "CUST-PAT-UPDATED" }, requestModifier: r => r.WithIfMatch(order.ETag).WithMergePatchJsonContentType())
             .AssertOK()
             .AssertValue(order, "etag", "changelog")
             .Value!;
 
-        updated.StatusCode.Should().Be("X");
+        updated.CustomerId.Should().Be("CUST-PAT-UPDATED");
+        updated.StatusCode.Should().Be("P");
         updated.ETag.Should().NotBe(order.ETag);
 
         Test.Http<Contoso.Orders.Contracts.Order>()

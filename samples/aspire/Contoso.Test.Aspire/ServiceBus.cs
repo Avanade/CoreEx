@@ -4,7 +4,8 @@ public static class ServiceBus
 {
     public static CreateQueueOptions[]? GetQueues() =>
     [
-        new CreateQueueOptions("contoso-products") { RequiresSession = true }
+        new CreateQueueOptions("contoso-products") { RequiresSession = true },
+        new CreateQueueOptions(Contoso.Orders.Test.Common.ServiceBus.CommandQueue) { RequiresSession = true, MaxDeliveryCount = 10 }
     ];
 
     public static (CreateTopicOptions Topic, CreateSubscriptionOptions[] Subscriptions)[]? GetTopicsAndSubscriptions() =>

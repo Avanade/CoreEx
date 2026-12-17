@@ -8,7 +8,7 @@ public class OrderReadController(WebApi webApi, IOrderReadService service) : Con
     private readonly WebApi _webApi = webApi.ThrowIfNull();
     private readonly IOrderReadService _service = service.ThrowIfNull();
 
-    [HttpGet("{id}"), HttpHead("{id}")]
+    [HttpGet("{id}")]
     [ProducesResponseType(typeof(OrderContract), StatusCodes.Status200OK)]
     [ProducesNotFoundProblem()]
     public Task<IActionResult> GetAsync(string id, CancellationToken cancellationToken = default) => _webApi.GetAsync(Request, (_, ct)

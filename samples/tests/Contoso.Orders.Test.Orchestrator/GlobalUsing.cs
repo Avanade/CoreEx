@@ -1,0 +1,17 @@
+global using AwesomeAssertions;
+global using Contoso.Orders.Application.Interfaces;
+global using Contoso.Orders.Infrastructure.Adapters.Processing;
+global using Contoso.Orders.Orchestrator;
+global using Contoso.Orders.Orchestrator.Activities;
+global using Contoso.Orders.Orchestrator.Orchestrations;
+global using CoreEx;
+global using CoreEx.DurableTask;
+global using CoreEx.UnitTesting;
+global using DbMigration = Contoso.Orders.Database.Program;
+global using Microsoft.Data.SqlClient;
+global using Microsoft.Extensions.DependencyInjection;
+global using NUnit.Framework;
+global using System.Diagnostics;
+global using TestData = Contoso.Orders.Test.Common.TestData;
+global using UnitTestEx;
+global using UnitTestEx.Azure.Functions.Durable.TestHost;

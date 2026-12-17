@@ -8,7 +8,7 @@ public class EntryPoint
         builder.Services.AddMemoryCache();
         builder.Services.AddReferenceDataOrchestrator<ReferenceDataProvider>();
 
-        var jdr = JsonDataReader.ParseYaml<Contoso.Orders.Database.Program>("ref-data.yaml", JsonDataReaderOptions.CreateForReferenceData());
+        var jdr = JsonDataReader.ParseYaml<Contoso.Orders.Database.Program>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData());
         builder.Services.AddSingleton(new ReferenceDataProvider(jdr));
     }
 

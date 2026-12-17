@@ -50,7 +50,7 @@ podman compose -f docker-compose.yml down
 | `db-postgres` | `pgvector/pgvector:0.8.2-pg18-trixie` | 5432 | Products domain | PostgreSQL 18 with pgvector 0.8.2; password: `yourStrong#!Password` |
 | `redis-cache` | `redis:latest` | 6379 | All domains (FusionCache backplane) | No auth by default |
 | `servicebus-emulator` | `azure-messaging/servicebus-emulator:latest` | 5672 (AMQP), 5300 (mgmt) | Products.Subscribe, Shopping.Subscribe, all Relay hosts | Depends on `db-sql-server`; config mounted from `servicebus/Config.json` |
-| `dts-emulator` | `dts/dts-emulator:latest` | 8080, 8082 | Orders.Workflow.Worker, Orders.Api | Task hubs: `default`, `order` |
+| `dts-emulator` | `dts/dts-emulator:latest` | 8080, 8082 | Orders.Orchestrator, Orders.Subscribe, Orders.Api | Task hubs: `default`, `orders` |
 | `aspire-dashboard` | `aspire-dashboard:latest` | 18888 (UI), 4317 (OTLP) | Optional — any host with OTLP configured | Usable standalone; no need to run the full Aspire AppHost just for traces |
 
 ### Optional local embedding model
@@ -201,7 +201,7 @@ dotnet run --project samples/src/Contoso.Products.Database -- all
 dotnet run --project samples/src/Contoso.Shopping.Database -- all
 ```
 
-For Orders (WIP):
+For Orders:
 
 ```bash
 dotnet run --project samples/src/Contoso.Orders.Database -- all
@@ -231,9 +231,11 @@ dotnet run --project samples/src/Contoso.Shopping.Api
 dotnet run --project samples/src/Contoso.Shopping.Relay
 dotnet run --project samples/src/Contoso.Shopping.Subscribe
 
-# Orders (WIP)
-dotnet run --project samples/src/Contoso.Order.Workflow.Worker
+# Orders (the orchestrator requires the dts-emulator container)
 dotnet run --project samples/src/Contoso.Orders.Api
+dotnet run --project samples/src/Contoso.Orders.Relay
+dotnet run --project samples/src/Contoso.Orders.Subscribe
+dotnet run --project samples/src/Contoso.Orders.Orchestrator
 ```
 
 Intra-domain host tests (`*.Test.Api`, `*.Test.Subscribe`, `*.Test.Relay`) start their own in-process test host — they do not require any host process to be running. Infrastructure containers must still be up.
