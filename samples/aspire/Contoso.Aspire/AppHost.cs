@@ -83,6 +83,7 @@ builder.AddProject<Projects.Contoso_Orders_Api>("orders-api").WithReference(sqlS
 builder.AddProject<Projects.Contoso_Orders_Relay>("orders-relay").WithReference(sqlServer).WithReference(serviceBus).AddEndpoints("/health/ready/detailed").AddHostedServiceSupport();
 builder.AddProject<Projects.Contoso_Orders_Subscribe>("orders-subscribe").WithReference(sqlServer).WithReference(redis).WithReference(serviceBus).WithReference(durableTask).AddEndpoints("/health/ready/detailed").AddHostedServiceSupport();
 builder.AddProject<Projects.Contoso_Orders_Orchestrator>("orders-orchestrator").WithReference(sqlServer).WithReference(redis).WithReference(durableTask).AddEndpoints("/health/ready/detailed")
+    .WithMockHostEnvironment("PaymentsApi__BaseAddress", mockhost, "http")
     .WithUrlForEndpoint("https", ep => { ep.Url = "http://localhost:8082"; ep.DisplayText = "DTS Dashboard"; });
 
 // Run host.
@@ -91,5 +92,15 @@ await app.StartAsync();
 
 await app.HttpMock("mock-host", "http")
     .Request(HttpMethod.Post, "v3/mail/send").WithAnyBody().Respond.WithAsync(HttpStatusCode.Accepted);
+
+// Stand-in payment gateway (used by the Orders fulfilment saga); every payment is approved, captured and voidable.
+await app.HttpMock("mock-host", "http")
+    .Request(HttpMethod.Post, "api/payments/authorizations").WithAnyBody().Respond.WithJsonAsync(new { id = "AUTH-DEMO", status = "approved" });
+
+await app.HttpMock("mock-host", "http")
+    .Request(HttpMethod.Post, "api/payments/authorizations/AUTH-DEMO/capture").WithAnyBody().Respond.WithAsync(HttpStatusCode.OK);
+
+await app.HttpMock("mock-host", "http")
+    .Request(HttpMethod.Post, "api/payments/authorizations/AUTH-DEMO/void").WithNoBody().Respond.WithAsync(HttpStatusCode.OK);
 
 await app.WaitForShutdownAsync();

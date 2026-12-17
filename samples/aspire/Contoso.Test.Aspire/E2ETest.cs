@@ -42,6 +42,11 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         // Mock the SendGrid API so that the Shopping domain's Subscribe project can send emails without actually sending them.
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/v3/mail/send").WithAnyBody().Respond.WithAsync(HttpStatusCode.Accepted);
 
+        // Mock the payment gateway so that every checkout's Orders fulfilment saga is approved by default; individual tests register more specific (later, so preferred) stubs per order.
+        await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithAnyBody().Respond.WithJsonAsync(new { id = DefaultAuthorizationId, status = "approved" });
+        await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{DefaultAuthorizationId}/capture").WithAnyBody().Respond.WithAsync(HttpStatusCode.OK);
+        await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{DefaultAuthorizationId}/void").WithNoBody().Respond.WithAsync(HttpStatusCode.OK);
+
         _mcpEndpoint = app.GetEndpoint("contoso-mcp", "http").ToString().TrimEnd('/');
     }
 

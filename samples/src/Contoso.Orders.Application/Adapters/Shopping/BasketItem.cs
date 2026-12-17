@@ -33,6 +33,8 @@ public class BasketItem
     /// <summary>
     /// Gets or sets the unit of measure code.
     /// </summary>
+    /// <remarks>Serialized as '<c>unitOfMeasure</c>' to match the wire contract; CoreEx serializes a reference-data code property without its '<c>Code</c>' suffix.</remarks>
+    [JsonPropertyName("unitOfMeasure")]
     public string? UnitOfMeasureCode { get; set; }
 
     /// <summary>

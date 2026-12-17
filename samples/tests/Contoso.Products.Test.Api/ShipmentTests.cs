@@ -16,7 +16,7 @@ public class ShipmentTests : WithApiTester<Contoso.Products.Api.Program>
     public void Get_Found() => Test.Http<Shipment>()
         .Run(HttpMethod.Get, $"/api/shipments/{2004.ToGuid()}")
         .AssertOK()
-        .Value.Should().Match<Shipment>(x => x.StatusCode == ShipmentStatus.Dispatched && x.TrackingNumber == "TRK-2004");
+        .Value.Should().Match<Shipment>(x => x.StatusCode == ShipmentStatus.Dispatched && x.TrackingNumber == "TRK-2004" && x.Items!.Single().UnitOfMeasureCode == "EA");
 
     [Test]
     public void Get_NotFound() => Test.Http()
