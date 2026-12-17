@@ -72,6 +72,28 @@ public class SubscriberCleaningTests
     }
 
     [Test]
+    public async Task ValidationFailure_UsesInvalidDataPolicy()
+    {
+        var owner = new Owner(new InvalidSubscriber()) { InvalidDataHandling = ErrorHandling.DeadLetter };
+
+        var result = await owner.InvokeAsync(new EventData().WithValue(new Payload()));
+
+        result.Error.Should().BeOfType<CoreEx.Events.Subscribing.Exceptions.EventSubscriberDeadLetterException>().Which.GetBaseException().Should().BeOfType<CoreEx.ValidationException>();
+    }
+
+    [Test]
+    public async Task ValidationFailure_HandlerPolicyOverridesOwner()
+    {
+        var subscriber = new InvalidSubscriber { InvalidDataHandling = ErrorHandling.CompleteAsSilent };
+        var owner = new Owner(subscriber) { InvalidDataHandling = ErrorHandling.DeadLetter };
+
+        var result = await owner.InvokeAsync(new EventData().WithValue(new Payload()));
+
+        result.Error.Should().BeOfType<CoreEx.Events.Subscribing.Exceptions.EventSubscriberHandledException>().Which.ErrorHandling.Should().Be(ErrorHandling.CompleteAsSilent);
+        result.Error.GetBaseException().Should().BeOfType<CoreEx.ValidationException>();
+    }
+
+    [Test]
     public async Task KeyOnlyHandler_DoesNotCleanEnvelopeOrAttemptPayloadDeserialization()
     {
         var subscriber = new KeySubscriber();
@@ -162,6 +184,25 @@ public class SubscriberCleaningTests
     {
         protected override Task<Result> OnReceiveAsync(FailingPayload value, EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken)
             => throw new InvalidOperationException("Handler must not run.");
+    }
+
+    private sealed class InvalidSubscriber : SubscribedBase<Payload>
+    {
+        public override CoreEx.Validation.IValidator<Payload>? ValueValidator => new InvalidPayloadValidator();
+
+        protected override Task<Result> OnReceiveAsync(Payload value, EventData @event, EventSubscriberArgs args, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Handler must not run.");
+
+        private sealed class InvalidPayloadValidator : CoreEx.Validation.IValidator<Payload>
+        {
+            public Task<CoreEx.Validation.IValidationResult<Payload>> ValidateAsync(Payload value, CancellationToken cancellationToken)
+            {
+                var result = new Moq.Mock<CoreEx.Validation.IValidationResult<Payload>>();
+                result.SetupGet(x => x.HasErrors).Returns(true);
+                result.Setup(x => x.ToResult()).Returns(Result.Fail(new CoreEx.ValidationException("Invalid payload.")));
+                return Task.FromResult(result.Object);
+            }
+        }
     }
 
     private sealed class KeySubscriber : SubscribedBase

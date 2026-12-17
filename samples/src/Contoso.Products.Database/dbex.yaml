@@ -7,12 +7,24 @@ tables:
 - name: category
 - name: movement_kind
 - name: movement_status
+- name: shipment_status
 - name: sub_category
 - name: unit_of_measure
 
 # Transactional-data
 - name: inventory
 - name: movement
+- name: shipment
+  columns:
+  - name: shipping_address_json
+    property: ShippingAddress
+    type: Contracts.ShipmentAddress?
+  - name: items_json
+    property: Items
+    type: List<Contracts.ShipmentItem>?
+  - name: reply_context_json
+    property: ReplyContext
+    type: EventReplyContext?
 - name: product
   columns:
   - name: tags_json     # native JSONB (Postgres) — deliberate override of the bounded-text default, since Postgres JSON operators/indexing are wanted here

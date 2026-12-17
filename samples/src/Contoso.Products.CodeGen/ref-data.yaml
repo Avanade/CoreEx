@@ -9,6 +9,7 @@ entities:
 - name: Category
 - name: MovementKind
 - name: MovementStatus
+- name: ShipmentStatus
 - name: SubCategory
   properties:
   - name: CategoryCode

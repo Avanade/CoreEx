@@ -24,7 +24,7 @@ When enabled, typed payloads are cleaned once per deserialization with the same 
 
 - 🔄 **CloudEvent → `EventData` conversion**: `EventSubscriberBase` uses `IEventFormatter.ConvertFromCloudEvent` and `Parse` to produce a fully populated `EventData` before any handler is invoked.
 - 📬 **`SubscribedManager` dispatch**: Registers `SubscribedBase` handlers by `[Subscribe]` attribute; routes each event to exactly one handler or applies `NotSubscribedHandling` / `AmbiguousSubscriberHandling` policies.
-- ✉️ **Typed `SubscribedBase<TValue>`**: Deserializes `EventData.Data` to a strongly-typed `TValue` before invoking `OnReceiveAsync`, with `InvalidDataHandling` governing deserialization failures.
+- ✉️ **Typed `SubscribedBase<TValue>`**: Deserializes `EventData.Data` to a strongly-typed `TValue` before invoking `OnReceiveAsync`; `InvalidDataHandling` governs deserialization and payload-validation failures.
 - 🛡️ **Structured error handling**: `ErrorHandling` enum values are mapped per exception type via `ErrorHandler`; `AutoTransientHandling` automatically promotes `IExtendedException.IsTransient` exceptions to `Retry`; `WhereIsExtendedErrorHandling` catches all remaining `IExtendedException.IsError` cases.
 - 📥 **Inbox idempotency**: `IEventSubscriberInbox.InboxCheckAsync` can be enabled globally via `SubscribedManager.RequiresInbox(...)` or per-handler via `SubscribedBase.RequiresInboxCheck`; `InboxFailureHandling` governs failed checks.
 - 📊 **OpenTelemetry metrics**: `EventSubscriberMetrics` records a `messages.received` counter (with outcome tags) via `System.Diagnostics.Metrics`; `SubscribedInvoker` wraps handler invocations in activity spans.

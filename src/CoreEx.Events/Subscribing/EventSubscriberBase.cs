@@ -49,7 +49,7 @@ public abstract class EventSubscriberBase(IEventFormatter formatter, ILogger<Eve
     /// Gets or sets the <see cref="ErrorHandling"/> where the <see cref="EventData.Data"/> is not considered <i>valid</i>.
     /// </summary>
     /// <remarks>Defaults to <see cref="ErrorHandling.CompleteAsError"/> as it is considered poison and as such is unable to be processed.
-    /// <para>This is used by <see cref="DeserializeValue{TValue}(EventData, bool, ErrorHandling?, JsonSerializerOptions?)"/>.</para></remarks>
+    /// <para>This is used by <see cref="DeserializeValue{TValue}(EventData, bool, ErrorHandling?, JsonSerializerOptions?)"/> and by <see cref="SubscribedBase{TValue}.ValueValidator"/> failures, unless overridden on the handler.</para></remarks>
     public ErrorHandling InvalidDataHandling { get; set; } = ErrorHandling.CompleteAsError;
 
     /// <summary>

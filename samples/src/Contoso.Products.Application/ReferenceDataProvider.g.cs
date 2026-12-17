@@ -21,6 +21,7 @@ public partial class ReferenceDataProvider(IReferenceDataRepository repository) 
         (typeof(Category), typeof(CategoryCollection)),
         (typeof(MovementKind), typeof(MovementKindCollection)),
         (typeof(MovementStatus), typeof(MovementStatusCollection)),
+        (typeof(ShipmentStatus), typeof(ShipmentStatusCollection)),
         (typeof(SubCategory), typeof(SubCategoryCollection)),
         (typeof(UnitOfMeasure), typeof(UnitOfMeasureCollection)),
     ];
@@ -32,6 +33,7 @@ public partial class ReferenceDataProvider(IReferenceDataRepository repository) 
         ( "categories", typeof(Category) ),
         ( "movement-kinds", typeof(MovementKind) ),
         ( "movement-statuses", typeof(MovementStatus) ),
+        ( "shipment-statuses", typeof(ShipmentStatus) ),
         ( "sub-categories", typeof(SubCategory) ),
         ( "units-of-measure", typeof(UnitOfMeasure) )
     ];
@@ -43,6 +45,7 @@ public partial class ReferenceDataProvider(IReferenceDataRepository repository) 
         _ when type == typeof(Category) => await _repository.GetAllCategoriesAsync(cancellationToken).ConfigureAwait(false),
         _ when type == typeof(MovementKind) => await _repository.GetAllMovementKindsAsync(cancellationToken).ConfigureAwait(false),
         _ when type == typeof(MovementStatus) => await _repository.GetAllMovementStatusesAsync(cancellationToken).ConfigureAwait(false),
+        _ when type == typeof(ShipmentStatus) => await _repository.GetAllShipmentStatusesAsync(cancellationToken).ConfigureAwait(false),
         _ when type == typeof(SubCategory) => await _repository.GetAllSubCategoriesAsync(cancellationToken).ConfigureAwait(false),
         _ when type == typeof(UnitOfMeasure) => await _repository.GetAllUnitsOfMeasureAsync(cancellationToken).ConfigureAwait(false),
         _ => throw new InvalidOperationException($"Type {type.FullName} is not a known {nameof(IReferenceData)}.")

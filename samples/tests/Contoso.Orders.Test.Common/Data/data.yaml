@@ -1,6 +1,22 @@
 Orders:
   - Order:
-    - { OrderId: ORD-1001, CustomerId: CUST-1001, StatusCode: P }
-    - { OrderId: ORD-2001, CustomerId: CUST-2001, StatusCode: S }
-    - { OrderId: ORD-2002, CustomerId: CUST-2002, StatusCode: S }
-    - { OrderId: ORD-3001, CustomerId: CUST-3001, StatusCode: C }
+    - { OrderId: ORD-1001, CustomerId: CUST-1001, StatusCode: P, Total: 298, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-2001, CustomerId: CUST-2001, StatusCode: P, Total: 129, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-3001, CustomerId: CUST-3001, StatusCode: D, Total: 99, PaymentAuthorizationId: AUTH-3001, TrackingNumber: TRK-3001, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-4001, CustomerId: CUST-4001, StatusCode: X, Total: 59, CancelReason: "Payment declined: insufficient funds.", ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-5001, CustomerId: CUST-5001, StatusCode: P, Total: 129, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-5002, CustomerId: CUST-5002, StatusCode: P, Total: 129, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-5003, CustomerId: CUST-5003, StatusCode: P, Total: 129, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-5004, CustomerId: CUST-5004, StatusCode: P, Total: 129, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-5005, CustomerId: CUST-5005, StatusCode: P, Total: 129, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+    - { OrderId: ORD-5006, CustomerId: CUST-5006, StatusCode: P, Total: 129, ShippingAddressJson: { street1: "1 Dispatch Way", city: "Sydney", state: "NSW", postCode: "2000" } }
+  - OrderItem:
+    - { OrderItemId: ORD-1001-1, OrderId: ORD-1001, ProductId: PROD-19, Sku: SHIMANO-XT-M8100-RD, Text: Shimano Deore XT M8100 Rear Derailleur, Quantity: 2, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 258 }
+    - { OrderItemId: ORD-1001-2, OrderId: ORD-1001, ProductId: PROD-30, Sku: MUCOFF-TUBELESS-SEALANT, Text: Muc-Off MTB Tubeless Sealant, Quantity: 5, UnitOfMeasureCode: EA, UnitPrice: 8, Total: 40 }
+    - { OrderItemId: ORD-2001-1, OrderId: ORD-2001, ProductId: PROD-19, Quantity: 1, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 129 }
+    - { OrderItemId: ORD-5001-1, OrderId: ORD-5001, ProductId: PROD-19, Quantity: 1, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 129 }
+    - { OrderItemId: ORD-5002-1, OrderId: ORD-5002, ProductId: PROD-19, Quantity: 1, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 129 }
+    - { OrderItemId: ORD-5003-1, OrderId: ORD-5003, ProductId: PROD-19, Quantity: 1, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 129 }
+    - { OrderItemId: ORD-5004-1, OrderId: ORD-5004, ProductId: PROD-19, Quantity: 1, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 129 }
+    - { OrderItemId: ORD-5005-1, OrderId: ORD-5005, ProductId: PROD-19, Quantity: 1, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 129 }
+    - { OrderItemId: ORD-5006-1, OrderId: ORD-5006, ProductId: PROD-19, Quantity: 1, UnitOfMeasureCode: EA, UnitPrice: 129, Total: 129 }

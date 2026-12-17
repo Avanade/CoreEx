@@ -17,6 +17,21 @@ public partial class Order : ModelBase<string>
 
     /// <summary>Gets or sets the value of the '<c>StatusCode</c>' column (type '<c>NVARCHAR(50)</c>').</summary>
     public string StatusCode { get; set; } = default!;
+
+    /// <summary>Gets or sets the value of the '<c>ShippingAddressJson</c>' column (type '<c>NVARCHAR(2000) NULL</c>').</summary>
+    public Contracts.Address? ShippingAddress { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>Total</c>' column (type '<c>DECIMAL(18, 4)</c>').</summary>
+    public decimal Total { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>PaymentAuthorizationId</c>' column (type '<c>NVARCHAR(100) NULL</c>').</summary>
+    public string? PaymentAuthorizationId { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>TrackingNumber</c>' column (type '<c>NVARCHAR(100) NULL</c>').</summary>
+    public string? TrackingNumber { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>CancelReason</c>' column (type '<c>NVARCHAR(500) NULL</c>').</summary>
+    public string? CancelReason { get; set; }
 }
 
 #nullable restore

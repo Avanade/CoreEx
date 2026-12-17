@@ -86,6 +86,24 @@ public partial class ProductsDbContext
             e.Ignore(p => p.Description).Ignore(p => p.StartsOn).Ignore(p => p.EndsOn);
         });
 
+        // Add the entity/model configuration for the "products"."shipment_status" database table.
+        modelBuilder.Entity<Contoso.Products.Infrastructure.Persistence.ShipmentStatus>(e =>
+        {
+            e.ToTable("shipment_status", "products");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("shipment_status_id").HasColumnType("CHARACTER VARYING(50)");
+            e.Property(p => p.Code).HasColumnName("code").HasColumnType("CHARACTER VARYING(50)");
+            e.Property(p => p.Text).HasColumnName("text").HasColumnType("CHARACTER VARYING(250)");
+            e.Property(p => p.IsActive).HasColumnName("is_active").HasColumnType("BOOLEAN");
+            e.Property(p => p.SortOrder).HasColumnName("sort_order").HasColumnType("INTEGER");
+            e.Property(p => p.CreatedBy).HasColumnName("created_by").HasColumnType("CHARACTER VARYING(250)").ValueGeneratedOnUpdate();
+            e.Property(p => p.CreatedOn).HasColumnName("created_on").HasColumnType("TIMESTAMP WITH TIME ZONE").ValueGeneratedOnUpdate();
+            e.Property(p => p.UpdatedBy).HasColumnName("updated_by").HasColumnType("CHARACTER VARYING(250)").ValueGeneratedOnAdd();
+            e.Property(p => p.UpdatedOn).HasColumnName("updated_on").HasColumnType("TIMESTAMP WITH TIME ZONE").ValueGeneratedOnAdd();
+            e.Property(p => p.ETag).HasColumnName("xmin").HasColumnType("XID").IsRowVersion().HasConversion(ValueConverterBridge.Create<string?, uint>(BaseDatabase.RowVersionConverter));
+            e.Ignore(p => p.Description).Ignore(p => p.StartsOn).Ignore(p => p.EndsOn);
+        });
+
         // Add the entity/model configuration for the "products"."sub_category" database table.
         modelBuilder.Entity<Contoso.Products.Infrastructure.Persistence.SubCategory>(e =>
         {
@@ -147,6 +165,25 @@ public partial class ProductsDbContext
             e.Property(p => p.ProductId).HasColumnName("product_id").HasColumnType("CHARACTER VARYING(50)");
             e.Property(p => p.Quantity).HasColumnName("quantity").HasColumnType("NUMERIC(18, 2)");
             e.Property(p => p.UnitOfMeasureCode).HasColumnName("unit_of_measure_code").HasColumnType("CHARACTER VARYING(50)");
+            e.Property(p => p.CreatedBy).HasColumnName("created_by").HasColumnType("CHARACTER VARYING(250)").ValueGeneratedOnUpdate();
+            e.Property(p => p.CreatedOn).HasColumnName("created_on").HasColumnType("TIMESTAMP WITH TIME ZONE").ValueGeneratedOnUpdate();
+            e.Property(p => p.UpdatedBy).HasColumnName("updated_by").HasColumnType("CHARACTER VARYING(250)").ValueGeneratedOnAdd();
+            e.Property(p => p.UpdatedOn).HasColumnName("updated_on").HasColumnType("TIMESTAMP WITH TIME ZONE").ValueGeneratedOnAdd();
+            e.Property(p => p.ETag).HasColumnName("xmin").HasColumnType("XID").IsRowVersion().HasConversion(ValueConverterBridge.Create<string?, uint>(BaseDatabase.RowVersionConverter));
+        });
+
+        // Add the entity/model configuration for the "products"."shipment" database table.
+        modelBuilder.Entity<Contoso.Products.Infrastructure.Persistence.Shipment>(e =>
+        {
+            e.ToTable("shipment", "products");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("shipment_id").HasColumnType("CHARACTER VARYING(50)");
+            e.Property(p => p.ShipmentStatusCode).HasColumnName("shipment_status_code").HasColumnType("CHARACTER VARYING(50)");
+            e.Property(p => p.ShippingAddress).HasColumnName("shipping_address_json").HasColumnType("JSONB").HasConversion(TypeToJsonStringEfConverter<Contracts.ShipmentAddress?>.Default, TypeToJsonStringEfComparer<Contracts.ShipmentAddress?>.Default);
+            e.Property(p => p.Items).HasColumnName("items_json").HasColumnType("JSONB").HasConversion(TypeToJsonStringEfConverter<List<Contracts.ShipmentItem>?>.Default, TypeToJsonStringEfComparer<List<Contracts.ShipmentItem>?>.Default);
+            e.Property(p => p.TrackingNumber).HasColumnName("tracking_number").HasColumnType("CHARACTER VARYING(100)");
+            e.Property(p => p.CancelReason).HasColumnName("cancel_reason").HasColumnType("CHARACTER VARYING(500)");
+            e.Property(p => p.ReplyContext).HasColumnName("reply_context_json").HasColumnType("JSONB").HasConversion(TypeToJsonStringEfConverter<EventReplyContext?>.Default, TypeToJsonStringEfComparer<EventReplyContext?>.Default);
             e.Property(p => p.CreatedBy).HasColumnName("created_by").HasColumnType("CHARACTER VARYING(250)").ValueGeneratedOnUpdate();
             e.Property(p => p.CreatedOn).HasColumnName("created_on").HasColumnType("TIMESTAMP WITH TIME ZONE").ValueGeneratedOnUpdate();
             e.Property(p => p.UpdatedBy).HasColumnName("updated_by").HasColumnType("CHARACTER VARYING(250)").ValueGeneratedOnAdd();

@@ -23,8 +23,6 @@ public class OrderRepository(OrdersEfDb ef) : IOrderRepository
         return await _ef.Orders.UpdateAsync(order, ct).ConfigureAwait(false);
     }
 
-    public Task<DataResult> DeleteAsync(string id, CancellationToken ct = default) => _ef.Orders.DeleteAsync(id, ct);
-
     public async Task<ItemsResult<Contracts.OrderLite>> QueryAsync(QueryArgs? query, PagingArgs? paging, CancellationToken ct = default)
     {
         var parsed = OrderQueryArgsConfig.Default.Parse(query).ThrowOnError();
@@ -35,6 +33,8 @@ public class OrderRepository(OrdersEfDb ef) : IOrderRepository
             Id = x.Id,
             CustomerId = x.CustomerId,
             StatusCode = x.StatusCode,
+            Total = x.Total,
+            TrackingNumber = x.TrackingNumber,
             ChangeLog = new ChangeLog { CreatedBy = x.CreatedBy, CreatedOn = x.CreatedOn, UpdatedBy = x.UpdatedBy, UpdatedOn = x.UpdatedOn }
         }, paging, cancellationToken: ct).ConfigureAwait(false);
     }
@@ -58,25 +58,20 @@ public class OrderRepository(OrdersEfDb ef) : IOrderRepository
             var existingItem = existingItems.FirstOrDefault(e => e.Id == newItem.Id);
             if (existingItem is null)
             {
-                // New item: preserve the client-supplied identity used for future updates.
-                var addedItem = new Persistence.OrderItem
-                {
-                    Id = newItem.Id!,
-                    OrderId = order.Id!,
-                    ProductId = newItem.ProductId!,
-                    Quantity = newItem.Quantity,
-                    UnitPrice = newItem.UnitPrice
-                };
+                var addedItem = OrderMapper.MapItem(order.Id!, newItem);
                 model.Items ??= [];
                 model.Items.Add(addedItem);
                 _ef.DbContext.Entry(addedItem).State = EntityState.Added;
             }
             else
             {
-                // Existing item: update its properties.
                 existingItem.ProductId = newItem.ProductId!;
+                existingItem.Sku = newItem.Sku;
+                existingItem.Text = newItem.Text;
                 existingItem.Quantity = newItem.Quantity;
+                existingItem.UnitOfMeasureCode = newItem.UnitOfMeasureCode;
                 existingItem.UnitPrice = newItem.UnitPrice;
+                existingItem.Total = newItem.Total;
                 _ef.DbContext.Entry(existingItem).State = EntityState.Modified;
             }
         }

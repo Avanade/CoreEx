@@ -9,11 +9,11 @@ public class OrderQueryArgsConfig : QueryArgsConfig<OrderQueryArgsConfig>
     {
         // Configure the query arguments for filtering orders.
         WithFilter(filter => filter
-            .AddField<string>(nameof(Contracts.OrderBase.CustomerId), c => c.WithOperators(QueryFilterOperator.EqualityOperators))
-            .AddReferenceDataField<Contracts.OrderStatus>(nameof(Contracts.OrderBase.Status), "StatusCode"));
+            .AddField<string>(nameof(Contracts.Order.CustomerId), c => c.WithOperators(QueryFilterOperator.EqualityOperators))
+            .AddReferenceDataField<Contracts.OrderStatus>(nameof(Contracts.Order.Status), "StatusCode"));
 
         // Configure the query arguments for ordering orders.
         WithOrderBy(orderby => orderby
-            .AddField(nameof(Contracts.OrderBase.CustomerId), c => c.WithDefault().WithAlwaysInclude()));
+            .AddField(nameof(Contracts.Order.CustomerId), c => c.WithDefault().WithAlwaysInclude()));
     }
 }

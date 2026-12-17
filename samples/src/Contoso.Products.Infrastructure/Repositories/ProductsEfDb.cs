@@ -22,4 +22,6 @@ public sealed class ProductsEfDb(ProductsDbContext dbContext) : EfDb<ProductsDbC
     public EfDbModel<Persistence.Inventory> Inventory => Model<Persistence.Inventory>();
 
     public EfDbModel<Persistence.Movement> Movements => Model<Persistence.Movement>();
+
+    public EfDbModel<Persistence.Shipment> Shipments => Model<Persistence.Shipment>();
 }

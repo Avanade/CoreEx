@@ -10,9 +10,6 @@ public partial class OtherTests
             .AssertOK()
             .Value;
 
-        statuses.Should().HaveCountGreaterThanOrEqualTo(3);
-        statuses.Should().Contain(s => s.Code == "P" && s.Text == "Pending");
-        statuses.Should().Contain(s => s.Code == "C" && s.Text == "Confirmed");
-        statuses.Should().Contain(s => s.Code == "X" && s.Text == "Cancelled");
+        statuses.Select(s => (s.Code, s.Text)).Should().BeEquivalentTo([("A", "Authorized"), ("D", "Dispatched"), ("P", "Placed"), ("X", "Cancelled")]);
     }
 }

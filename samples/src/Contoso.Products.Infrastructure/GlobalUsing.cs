@@ -16,6 +16,7 @@ global using CoreEx.EntityFrameworkCore;
 global using CoreEx.EntityFrameworkCore.Converters;
 global using CoreEx.Events;
 global using CoreEx.Events.Publishing;
+global using CoreEx.Events.Subscribing.Replies;
 global using CoreEx.Mapping;
 global using CoreEx.RefData;
 global using CoreEx.Results;

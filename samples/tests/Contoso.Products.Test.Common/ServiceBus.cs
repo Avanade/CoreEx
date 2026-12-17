@@ -11,12 +11,18 @@ public static class ServiceBus
     public const string ReplyQueue = "contoso-shopping";
 
     /// <summary>
+    /// Gets the reply queue used to observe (deferred) replies addressed to Orders.
+    /// </summary>
+    public const string OrdersReplyQueue = "contoso-orders";
+
+    /// <summary>
     /// Gets the queue topology used by the Products tests.
     /// </summary>
     public static CreateQueueOptions[] GetQueues() =>
     [
         new CreateQueueOptions("contoso-products") { RequiresSession = true },
-        new CreateQueueOptions(ReplyQueue) { RequiresSession = true }
+        new CreateQueueOptions(ReplyQueue) { RequiresSession = true },
+        new CreateQueueOptions(OrdersReplyQueue) { RequiresSession = true }
     ];
 
     /// <summary>

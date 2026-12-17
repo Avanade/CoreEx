@@ -1,9 +1,9 @@
 namespace Contoso.Orders.Subscribe.Subscribers;
 
 /// <summary>
-/// Processes the self-addressed <c>order.process</c> command (published via the outbox when an order is submitted) by starting the order processing orchestration.
+/// Processes the self-addressed <c>order.process</c> command (published via the outbox when an order is placed) by starting the order process saga.
 /// </summary>
-/// <remarks>The command is the durable hand-off between the submit transaction and the orchestration; the start is idempotent (the instance identifier is the order identifier), so a redelivered command is safe.</remarks>
+/// <remarks>The command is the durable hand-off between the placement transaction and the orchestration; the start is idempotent (the instance identifier is the order identifier), so a redelivered command is safe.</remarks>
 [ScopedService, Subscribe("contoso.orders.order.process")]
 public class OrderProcessSubscriber(IOrderService service) : SubscribedBase
 {

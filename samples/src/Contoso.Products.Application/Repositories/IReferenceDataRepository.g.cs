@@ -23,6 +23,9 @@ public partial interface IReferenceDataRepository
     /// <summary>Gets all <see cref="MovementStatus"/> items.</summary>
     Task<MovementStatusCollection> GetAllMovementStatusesAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Gets all <see cref="ShipmentStatus"/> items.</summary>
+    Task<ShipmentStatusCollection> GetAllShipmentStatusesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Gets all <see cref="SubCategory"/> items.</summary>
     Task<SubCategoryCollection> GetAllSubCategoriesAsync(CancellationToken cancellationToken = default);
 

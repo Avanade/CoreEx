@@ -53,24 +53,40 @@ public class Program
         // Add the Durable Task client; used by the order processing adapter to start the orchestration.
         builder.Services.AddDurableTaskClient(b => b.UseDurableTaskScheduler(builder.Configuration.GetConnectionString("DurableTaskScheduler").ThrowIfNullOrEmpty("ConnectionStrings:DurableTaskScheduler")));
 
+        // Add the external payment gateway typed HTTP client; used by the payment adapter (Orchestrator host), registered here as Infrastructure services are dynamically registered.
+        builder.AddTypedHttpClient<PaymentsHttpClient>("PaymentsApi");
+
         // Add Azure Service Bus client using Aspire.
         builder.AddAzureServiceBusClient("ServiceBus");
 
         // Add the subscribed-manager; dynamically links to the individual subscribers.
         builder.Services.AddSubscribedManager((_, c) => c.AddSubscribersUsing<OrderProcessSubscriber>());
 
-        // Builds and creates the Azure Service Bus receiving services for the 'contoso-orders' command queue (commands are addressed to a single consuming domain via the NamedDestinationProvider).
+        // Builds and creates the Azure Service Bus receiving services; each receiver (and subscriber/hosted service) requires its own service key.
+        // Receiver 1: the shared 'contoso' topic 'orders' subscription (events; e.g. 'shopping.basket.checkedout').
         builder.Services.AzureServiceBusReceiving()
             .WithSessionReceiver(_ =>
             {
-                var o = ServiceBusSessionReceiverOptions.CreateForQueue("contoso-orders");             // Set the queue name; this must match the NamedDestinationProvider command destination.
+                var o = ServiceBusSessionReceiverOptions.CreateForTopicSubscription();                 // Set the topic and subscription from configuration.
+                o.SessionProcessorOptions.MaxConcurrentSessions = 4;                                   // Set the maximum number of concurrent sessions to process.
+                return o;
+            }, "receiver-events")
+            .WithKeyedSubscribedSubscriber("subscriber-events")                                        // Adds the service bus subscriber using the ^ SubscribedManager.
+            .WithHostedService("hosted-subscriber-events")                                             // Adds the ^ service bus receiver as a hosted service.
+            .Build();                                                                                  // Builds all the ^ services and adds to the service collection.
+
+        // Receiver 2: the 'contoso-orders' queue; commands addressed to the 'orders' domain (including the self-addressed 'order.process' command) and replies to commands sent with 'ReplyTo=orders' (e.g. 'products.shipment.request').
+        builder.Services.AzureServiceBusReceiving()
+            .WithSessionReceiver(_ =>
+            {
+                var o = ServiceBusSessionReceiverOptions.CreateForQueue("contoso-orders");             // Set the queue name; this must match the NamedDestinationProvider command/reply destination.
                 o.SessionProcessorOptions.MaxConcurrentSessions = 4;                                   // Set the maximum number of concurrent sessions to process.
                 o.MaxDeliveryCount = 10;                                                                // Matches the queue's maximum delivery count.
                 return o;
-            })
-            .WithSubscribedSubscriber()                                                                // Adds the service bus subscriber using the ^ SubscribedManager.
-            .WithHostedService()                                                                       // Adds the ^ service bus receiver as a hosted service.
-            .Build();                                                                                  // Builds all the ^ services and adds to the service collection.
+            }, "receiver-commands")
+            .WithKeyedSubscribedSubscriber("subscriber-commands")
+            .WithHostedService("hosted-subscriber-commands")
+            .Build();
 
         // Post-configure all health-checks; adds the standard tags.
         builder.Services.PostConfigureAllHealthChecks();
