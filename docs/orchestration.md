@@ -236,7 +236,7 @@ Activities are thin and retry-safe: they delegate to the application service, wh
 
 ## Compensation and Retries
 
-When a step in a multi-step workflow fails, the process may need to undo work already performed by earlier steps. That is the classic compensation or saga pattern.
+An orchestrated saga coordinates a sequence of local transactions. If a step fails before the pivot (the point of no return), compensating transactions counteract the effects of earlier committed steps; they do not roll back those transactions. See [choreography vs orchestration](./messaging.md#choreography-vs-orchestration) for how the two saga approaches differ.
 
 **Apply this when:**
 - Earlier steps have already committed side effects, for example inventory reservation or payment authorization.
@@ -555,7 +555,7 @@ sequenceDiagram
     participant Products as Products warehouse
     participant PDB as Products DB (outbox)
     participant PRelay as Products.Relay
-    Shopping->>SRelay: basket.checkedout (outbox; checkout stock already reserved)
+    Shopping->>SRelay: basket.checkedout (outbox, stock already reserved at checkout)
     SRelay->>SB: Publish to contoso topic
     SB->>OSub: basket.checkedout
     OSub->>ODB: Place order (id = basket id) + placed event + order.process command
@@ -573,7 +573,7 @@ sequenceDiagram
     PRelay->>SB: Publish reply to contoso-orders queue
     SB->>OSub: Deferred shipment reply
     OSub->>DTS: Raise external event for order instance
-    DTS->>Orc: Resume; record tracking; capture payment
+    DTS->>Orc: Resume to record tracking and capture payment
     Orc->>ODB: Dispatched state + event (one transaction)
 ```
 

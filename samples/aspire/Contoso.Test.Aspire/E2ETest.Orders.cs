@@ -52,6 +52,47 @@ public partial class E2ETest
     }
 
     [Test]
+    public async Task Orders_Checkout_PaymentCaptureFails_OrderStaysDispatchedAndAlertPublished()
+    {
+        var basketId = CreateBasket("Ava", "CaptureFailed");
+        var authorizationId = $"AUTH-{basketId}";
+        var trackingNumber = $"TRK-{basketId}";
+
+        Test.Checkpoint("Approve this order's authorization but reject its capture.");
+        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithJsonBody(new { reference = basketId, amount = 0m }, "amount").Respond.WithJsonAsync(new { id = authorizationId, status = "approved" }).ConfigureAwait(false);
+        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").WithAnyBody().Respond.WithAsync(HttpStatusCode.BadRequest).ConfigureAwait(false);
+
+        CheckoutBasket(basketId);
+
+        await Test.EventuallyAsync(_ => TryGetAsync<Shipment>(_productsApi, $"/api/shipments/{basketId}"), s => s?.StatusCode == ShipmentStatus.Pending,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+
+        Test.Checkpoint("Dispatch the shipment and observe the capture-failure alert published by Orders.");
+        Test.Http<Shipment>(_productsApi)
+            .Run(HttpMethod.Post, $"/api/shipments/{basketId}/dispatch", new ShipmentDispatchRequest { TrackingNumber = trackingNumber })
+            .AssertOK();
+
+        await using var client = new ServiceBusClient(_serviceBusConnectionString, new ServiceBusClientOptions
+        {
+            RetryOptions = new ServiceBusRetryOptions { MaxRetries = 0, TryTimeout = TimeSpan.FromSeconds(1) }
+        });
+
+        await Contoso.Customers.Test.Common.ServiceBus.ReceiveEventsAsync(client, [(basketId, "contoso.orders.order.paymentcapturefailed")]).ConfigureAwait(false);
+
+        var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
+        (await RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeTrue();
+
+        var order = Test.Http<Contoso.Orders.Contracts.Order>(_ordersApi)
+            .Run(HttpMethod.Get, $"/api/orders/{basketId}")
+            .AssertOK().Value ?? throw new InvalidOperationException($"Order '{basketId}' was not returned.");
+
+        order.StatusCode.Should().Be(Contoso.Orders.Contracts.OrderStatus.Dispatched);
+        order.TrackingNumber.Should().Be(trackingNumber);
+        order.PaymentAuthorizationId.Should().Be(authorizationId);
+        order.CancelReason.Should().BeNull();
+    }
+
+    [Test]
     public async Task Orders_Checkout_WarehouseCancels_PaymentVoidedAndStockReturned()
     {
         var basketId = CreateBasket("Mia", "WarehouseCancel");
@@ -130,7 +171,7 @@ public partial class E2ETest
 
         Test.Http(_productsApi).Run(HttpMethod.Get, $"/api/shipments/{basketId}").AssertNotFound();
 
-        Test.Checkpoint("The order was cancelled and its stock returned.");
+        Test.Checkpoint("The order was cancelled and the checkout reservation released or reversed.");
     }
 
     /// <summary>

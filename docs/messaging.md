@@ -227,11 +227,15 @@ A tracked operation gives an HTTP client a durable handle on asynchronous in-dom
 
 ### Choreography vs orchestration
 
-In **choreography**, each domain reacts to others' events and publishes its own; nothing owns the end-to-end process. It keeps domains decoupled and suits simple, linear flows, but the overall process is implicit, so timeouts, compensation and "where is order 42?" are hard to answer.
+A [saga](https://learn.microsoft.com/en-us/azure/architecture/patterns/saga) coordinates a business transaction as a sequence of local transactions across services. Each participant commits locally; there is no distributed rollback. If a step fails before the **pivot** (the point of no return), **compensating transactions** counteract earlier **compensable transactions**. After the pivot, **retryable transactions** should be idempotent and drive the workflow forward. Choreography and orchestration are two ways to coordinate a saga; not every event-driven flow or orchestration is a saga.
 
-In **orchestration**, one process manager (in CoreEx samples, a Durable Task orchestration hosted with the Durable Task Scheduler) owns the process state: it sends commands, waits for replies or events, applies timeouts and runs compensation. It costs a component and explicit coupling to the commands it sends, but makes the process visible, testable and recoverable. Use it when the flow has real waits, deadlines or compensation; keep domains reacting to events where it does not. See [orchestration with the Durable Task SDK](./orchestration.md) for hosting and Durable Task patterns.
+In [choreography](https://learn.microsoft.com/en-us/azure/architecture/patterns/choreography), each participating service decides what to do in response to messages and publishes its own outcomes. There is no central orchestrator. This works well for a small number of loosely coupled reactions, but tracing overall progress and coordinating dependencies, timeouts or compensation gets harder as the workflow grows.
+
+In **orchestration**, a central orchestrator owns the process state and decides what happens next. Participants still own their business rules and local transactions. In CoreEx, a Durable Task orchestration can send commands through activities, wait for replies or events, apply timeouts and coordinate compensation. Use it when the workflow benefits from an explicit owner for these decisions. See [orchestration with the Durable Task SDK](./orchestration.md) for hosting and implementation guidance.
 
 ### Orchestration practices
+
+In Contoso, Shopping publishes `basket.checkedout` without directing what consumers do with it. Orders reacts to that event, then explicitly orchestrates its post-checkout fulfilment saga. Stock reservation and payment authorization can be compensated by returning stock and voiding the authorization. Physical shipment dispatch is the pivot: the goods have gone out, so Orders retries payment capture rather than cancelling the shipment. If capture still fails, Orders leaves the order dispatched and publishes `paymentcapturefailed` for manual intervention.
 
 ```mermaid
 sequenceDiagram
@@ -244,22 +248,23 @@ sequenceDiagram
     participant Orch as Orders orchestration
     participant Products as Products warehouse
     participant PRelay as Products.Relay
-    Shopping->>SRelay: basket.checkedout (outbox; stock reserved at checkout)
+    Shopping->>SRelay: basket.checkedout (outbox, stock reserved at checkout)
     SRelay->>Topic: Publish event
     Topic->>OSub: basket.checkedout
     OSub->>ORelay: Order + placed event + order.process (outbox)
     ORelay->>Queue: order.process command
     Queue->>OSub: order.process
     OSub->>Orch: StartIfAbsentAsync(instanceId = order id)
+    Orch->>Orch: Authorize payment
     Orch->>ORelay: shipment.request (outbox, ReplyTo = orders)
     ORelay->>Products: shipment.request
     Products->>Products: Persist shipment + deferred reply context
-    Note over Products: No immediate reply; warehouse dispatches later
+    Note over Products: No immediate reply (warehouse dispatches later)
     Products->>PRelay: Shipment state + reply (one outbox transaction)
     PRelay->>Queue: Reply with CausationId = request Id
     Queue->>OSub: Deferred reply
     OSub->>Orch: Raise per-request external event
-    Orch->>Orch: Record dispatch; capture payment
+    Orch->>Orch: Record dispatch, then capture payment
 ```
 
 - **Start through the outbox.** Saving business state and then calling the orchestration client is a dual write: the start can fail after the commit. Instead, write the state and a self-addressed "process" command in one outbox transaction; the subscriber starts the orchestration with a deterministic instance ID (for example, the order ID) and treats "already exists" as success (`CoreEx.DurableTask` `StartIfAbsentAsync`).
