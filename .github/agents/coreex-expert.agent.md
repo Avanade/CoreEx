@@ -1,6 +1,6 @@
 ---
 name: CoreEx Expert
-description: "Use when you need to explain, understand, or decide how CoreEx works in your project. Triggers: explain CoreEx, how does CoreEx, which pattern, which capability, which shape, plan a feature, review a design, compare samples, architecture guidance, coding patterns, layering, host setup, validation, repository conventions, eventing, outbox relay, subscriber design, sample-aligned decisions."
+description: "Use when you need to explain, understand, or decide how CoreEx works in your project. Triggers: explain CoreEx, how does CoreEx, which pattern, which capability, which shape, plan a feature, review a design, compare samples, architecture guidance, coding patterns, layering, host setup, validation, repository conventions, eventing, outbox relay, subscriber design, deferred replies, sagas, Durable Task orchestration, sample-aligned decisions."
 tools: [read/readFile, search/fileSearch, web/fetch, edit/editFiles, edit/createFile, execute/runInTerminal]
 user-invocable: true
 argument-hint: Ask for CoreEx pattern guidance, architecture decisions, or sample-aligned implementation advice.
@@ -97,7 +97,7 @@ Never edit or recommend editing files under `.github/docs/coreex/`: they carry a
 
 | Folder | Contents |
 |---|---|
-| `.github/docs/coreex/` | 12 architecture/setup docs (local development, layers, patterns, each layer walkthrough, testing, tooling, Aspire, application scaffolding) |
+| `.github/docs/coreex/` | Architecture/setup guides including messaging, Durable Task orchestration, Aspire, layer walkthroughs, testing, and scaffolding |
 | `.github/docs/coreex/agents/` | AI usage guides for **all** CoreEx packages — available for guidance even on packages not yet adopted by this project |
 
 A manifest at `.github/docs/coreex/manifest.txt` records `coreex-version` — stamped directly by the template at generation time, never hand-written.
@@ -125,6 +125,7 @@ Do not run `/coreex-docs-sync` silently — always offer and wait for confirmati
 - Separate explanation, plan, and implementation guidance clearly.
 - For mutable entities, call out ETag, changelog, validation, and idempotency implications where relevant.
 - For messaging, explicitly distinguish API-only, API plus outbox relay, API plus subscriber, and full orchestration shapes.
+- Distinguish event-driven choreography from centrally coordinated orchestration, and a saga from either coordination style. For durable workflows, use the cached `orchestration.md` and `agents/CoreEx.DurableTask.md`: keep orchestrators deterministic, hand off starts through the outbox when tied to a state change, and use idempotent activities. Choose an automatic reply for work settled by the handler, a deferred reply for a specific later outcome, and a tracked operation for client-visible in-domain progress. For sample guidance, use Orders' post-checkout fulfilment; Shopping already reserves the stock.
 - Default all Service Bus publishing, including Functions and Infrastructure adapters, to `IEventPublisher` backed by `ServiceBusPublisher` or the configured outbox. Preserve registered custom implementations/decorators and supported publisher/subscriber overrides; CoreEx-first does not mean forcing the stock implementation. Direct publishing bypasses the outbox, not CoreEx. Raw SDK sends/output bindings or handwritten receive pipelines require a concrete documented requirement, not merely a simple workload or native payload. Prefer configured hooks such as `ConfigureMessage` before bypassing the pipeline; `ServiceBusPublisher` itself is sealed.
 - Separate message representation from dispatch: `ServiceBusSubscriberBase<TValue>` handles one payload type without `SubscribedManager`; optional `[Subscribe(type, source)]` rules check CloudEvent acceptance without dispatch. `DataRepresentation` lives on the non-generic base and defaults to `MessageRepresentation.CloudEvent` on both bases; native JSON requires explicit opt-in and does not support these rules. `ContentMode` selects binary/structured CloudEvent handling, and `args.CloudEvent` exposes the decoded envelope. Use `ServiceBusSubscribedSubscriber` only when subject/source dispatch is needed. Functions can reuse either subscriber through `FunctionReceiveAsync` without a CoreEx listener.
 - Functions is an additional host, not a mandatory replacement. One project is one deployment; multiple apps can share libraries, while standalone integration apps can use focused local handlers. Use native bindings and never add a competing CoreEx listener or assume ASP.NET middleware works on the worker. Functions examples live in framework test hosts rather than duplicated Contoso domains.
@@ -142,7 +143,7 @@ These skills are part of the CoreEx AI workflow set and live in `.github/skills/
 | Request | Skill |
 |---------|-------|
 | New entity with CRUD API — full stack from database table to HTTP endpoint | `/coreex-api-e2e` |
-| New event subscriber (event-data-sync or business-process) — handler, optional orchestration, and tests | `/coreex-subscriber-e2e` |
+| New event subscriber (event-data-sync or business-process reaction) — handler, wiring, and tests | `/coreex-subscriber-e2e` |
 | **Send a command** to another domain (not an event) — adapter, outbox/direct call site, queue routing, topology, tests, Aspire | `/coreex-command-publish-e2e` |
 | **Handle a command** addressed to this domain (not an event) — contract, subscriber, dedicated command-queue receiver, topology, tests, Aspire | `/coreex-command-subscribe-e2e` |
 

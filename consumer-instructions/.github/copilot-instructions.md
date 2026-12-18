@@ -29,6 +29,7 @@ CoreEx is a modular .NET framework for enterprise back-end services. It provides
 | `CoreEx.Cosmos` | Typed Cosmos access, partition-local outbox and change-feed relay; no operation store |
 | `CoreEx.Data` / `CoreEx.Data.GraphQL` | Querying, paging, and an optional GraphQL-lite bridge |
 | `CoreEx.Events` | Event publishing/subscribing: `EventData`, `IEventPublisher` |
+| `CoreEx.DurableTask` | Durable Task SDK integration: execution context, idempotent starts, and command-reply waits |
 | `CoreEx.Azure.Messaging.ServiceBus` | Azure Service Bus: subscriber base classes, publisher, receiver wiring |
 | `CoreEx.Azure.Functions` | Isolated-worker invocation context, MVC WebApi/idempotency and explicit native Service Bus settlement |
 | `CoreEx.Azure.Storage.Blobs` | Revision-pinned Blob input and create-only streamed JSONL/CSV reports |
@@ -54,12 +55,15 @@ CoreEx does not impose a specific folder or project structure. The following lay
 | Subscribe host | `*.Subscribe` | Message consumer composition root |
 | Outbox Relay host | `*.Relay` | Relay background service composition root |
 | Functions host | `*.Functions` | Native trigger composition root; shared business libraries or standalone local handlers |
+| Workflow worker | `*.Orchestrator` | Optional Durable Task host for deterministic workflows and thin activities |
 | Database tooling | `*.Database` | Design-time: schema, migrations, outbox provisioning (no runtime presence) |
 | CodeGen tooling | `*.CodeGen` | Design-time: reference-data or File C# generation (no runtime presence) |
 
 The Domain layer is **optional**. Introduce it only when the domain has aggregates with non-trivial invariants enforced at the model level. Simple CRUD-oriented domains can skip it entirely.
 
 Azure Functions is an additional host option, not another required layer. One Functions project is one deployment; several may reuse shared libraries, while standalone integration apps need no Application/Infrastructure/Contracts projects. Use `coreex-scaffold` for an empty host/test pair (`coreex-functions`, optional `--shared-core false`) and `coreex-functions` skill for real HTTP/Service Bus/Blob/Timer capabilities and tests. The [Functions instructions](/.github/instructions/coreex-functions.instructions.md) override ASP.NET startup examples for the isolated worker: native bindings own delivery, HTTP uses MVC WebApi, and no competing CoreEx receiver or automatic health endpoint is added.
+
+A Durable Task worker is optional and is composed explicitly; no CoreEx worker template is provided. Use the [messaging guide](/.github/docs/coreex/messaging.md#choreography-vs-orchestration) to choose between choreography and orchestration, then the [orchestration guide](/.github/docs/coreex/orchestration.md) for deterministic workflows, durable starts, and reply waits. An Aspire AppHost runs processes for local development; it does not manage durable business workflow state.
 
 Standalone repositories normally start with `coreex-solution`: root solution/build/package conventions and lightweight Test.Common by default, without business layers. Test projects explicitly reference the actual common project; runtime hosts do not. Package policy is independent of shared-core and follows effective CPM, with inline fallback when disabled. `coreex-codegen` is an optional independent console; File generation requires no database or reference data. Existing repositories use a reviewed `/coreex-scaffold` baseline retrofit, not root/host regeneration.
 

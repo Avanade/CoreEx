@@ -164,7 +164,7 @@ Good fit:
 - Shopping or basket domains that react to product or reservation events.
 - Services that maintain local replicas of upstream data.
 
-### 4. API + Worker / Orchestration
+### 4. Durable Workflow Orchestration
 
 Choose this when:
 
@@ -172,23 +172,23 @@ Choose this when:
 - You need retries, timers, external-event waits, fan-out/fan-in, batching, or compensation.
 - A request/response API plus pub/sub is not enough to model the process safely.
 
-Scaffold:
+Compose explicitly (there is no CoreEx Durable Task worker template):
 
 - Core domain projects
 - API host if the workflow is externally started or queried over HTTP
-- separate worker/orchestration host
+- separate `*.Orchestrator` worker when workload isolation is useful
 - supporting infrastructure for the workflow backend
 
 Pull in when needed:
 
-- Durable Task SDK + DTS patterns described in `docs/orchestration.md`
+- [`CoreEx.DurableTask`](https://www.nuget.org/packages/CoreEx.DurableTask) and the [Durable Task SDK + DTS patterns](./orchestration.md)
 - CoreEx telemetry and health checks in the worker host
 
 Usually add immediately:
 
 - Explicit orchestration contracts.
 - Activity boundaries around external calls.
-- Client endpoint or service to start/query workflow instances.
+- A durable handoff when the start depends on committed business state: enqueue a self-addressed command in the same transaction, then start with a deterministic business instance ID from the subscriber.
 
 Good fit:
 

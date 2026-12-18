@@ -40,7 +40,7 @@ If the developer means an event, stop and use `coreex-app-service` — nothing o
 - Receiving/handling a command — `coreex-command-subscribe-e2e`
 - A synchronous call that needs an answer — `coreex-adapter` (typed HTTP client)
 
-Where the sender needs an asynchronous outcome, set `EventData.ReplyTo` to the sender's own domain; a target with `ReplyToSubscriberBehavior` replies best effort (`.reply.succeeded` / `.reply.failed` titles) to the sender's command queue `{Destination}-{sender-domain}`, which the sender must receive via [`coreex-command-subscribe-e2e`](../coreex-command-subscribe-e2e/SKILL.md). Replies are not guaranteed — time out and deduplicate by `CausationId`.
+Where the sender needs an asynchronous outcome, set `EventData.ReplyTo` to the sender's own domain and receive `.reply.succeeded` / `.reply.failed` on its own command queue `{Destination}-{sender-domain}`. Agree whether the target returns an automatic best-effort reply or takes ownership of a durable deferred reply when the work completes later. The requester still needs a timeout policy and must tolerate duplicates. Match the reply's `CausationId` to the command `Id`. For a Durable Task requester, use `NewRequestId`, `DurableReplySubscriber`, and `WaitForReplyAsync` rather than waiting on a broadcast event. See the [messaging guide](/.github/docs/coreex/messaging.md#command-replies) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/messaging.md#command-replies)).
 
 ## Workflow Overview
 

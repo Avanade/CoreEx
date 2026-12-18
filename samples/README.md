@@ -107,7 +107,9 @@ graph TB
 
 ### Orders: post-checkout orchestration
 
-Shopping's checkout remains responsible for synchronously reserving inventory with Products and publishing the checkout outcome; Orders does not reserve the same stock a second time. Orders consumes `basket.checkedout`, uses the basket ID as the order ID, and durably starts a saga that authorizes payment, asks Products to dispatch the warehouse shipment, then captures payment after dispatch. Products owns shipment status and tracking; its `shipment.request` command carries `ReplyTo=orders`, and Products persists the deferred reply context with the pending shipment. Dispatch or warehouse cancellation writes the shipment state, domain event, and reply into the Products outbox transaction. A declined payment cancels the order and sends an idempotent `stock.return` command; a dispatch timeout publishes an overdue event but leaves the saga waiting for the same reply. The Orders API is read-only. See the [orchestration guide](../docs/orchestration.md) for the full flow and compensation behavior.
+Shopping reserves inventory with Products at checkout and publishes `basket.checkedout` without directing the consumers. Orders reacts to that event, reuses the basket ID as the order ID, and starts the fulfilment saga through its own outbox. The saga authorizes payment and asks Products to dispatch the already-reserved stock. Products owns the shipment; it captures the `EventReplyContext` when it handles `shipment.request` and writes the deferred reply and domain event in the same transaction as dispatch or warehouse cancellation.
+
+Payment decline releases or reverses the checkout reservation. Warehouse cancellation also voids the authorization. A dispatch timeout raises an overdue event and keeps waiting. Physical dispatch is the pivot: if capture fails after retries, the order stays dispatched and `paymentcapturefailed` signals manual intervention. The Orders API is read-only. See the [orchestration guide](../docs/orchestration.md) for the full flow.
 
 See [Patterns](docs/patterns.md) for the full catalog of architectural patterns demonstrated across the samples.
 

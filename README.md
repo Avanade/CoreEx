@@ -175,9 +175,11 @@ The included [change log](CHANGELOG.md) details all key changes per published ve
 
 → **[Messaging Guide](./docs/messaging.md)** — events vs commands, the transactional outbox, settlement, duplicates, automatic and deferred command replies, tracked operations, and orchestration guidance.
 
+→ **[Durable Workflow Orchestration](./docs/orchestration.md)** — use the Durable Task SDK with CoreEx for idempotent starts, command-reply waits, and the Orders fulfilment saga.
+
 ## Samples
 
-The repository includes [Contoso reference samples](./samples/README.md) that implement a fully working multi-domain service topology — Products, Shopping, and Orders — each with an API host, an Outbox Relay host, and an Event Subscriber host.
+The [Contoso reference samples](./samples/README.md) show Products, Shopping, Customers, and Orders working together. Shopping reserves stock at checkout; Orders coordinates payment and warehouse fulfilment in a dedicated `*.Orchestrator` host. Customers demonstrates Cosmos DB persistence and its change-feed outbox relay.
 
 | Resource | Description |
 |---|---|

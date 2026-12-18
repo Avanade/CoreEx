@@ -42,8 +42,9 @@ Resolve recorded decisions first, then ask only unresolved behavioral or design 
 | 2 | Command **entity and action** (e.g. `reservation` / `confirm`) | `EventData.CreateCommand("{target}", "{entity}", "{action}")`; subject `{parent}.{target}.{entity}.{action}` |
 | 3 | **Key-only** (`WithKey(id)`) or a **payload**? If payload: fields | Payload DTO in `Infrastructure/Clients/{Target}/`; subject `.v1` suffix when a payload exists |
 | 4 | What **triggers** it — which application-service operation? Must it commit atomically with a database write? | Outbox (default) vs direct publisher |
-| 5 | Is there a **compensating** command (undo/cancel on failure)? | Direct-to-broker path bypassing the outbox |
+| 5 | Is there a **compensating** command (undo/cancel on failure)? Does it accompany a committed local change? | Enqueue it with that change; choose a separate send policy if no local write commits |
 | 6 | Does the sending flow also make **synchronous HTTP calls** to the target or a third party? | Aspire wiring rules (see Phase 5) |
+| 7 | Must the sender observe the **outcome**? Does the target complete the work in the handler or later? | Automatic vs deferred reply; return route, correlation, timeout and duplicate handling |
 
 The **contract of the command is owned by the target domain**. If the target is in this solution, read its Contracts/Subscribe project for the agreed subject and payload; if external, agree the subject/payload with its owner and record it.
 
@@ -61,6 +62,7 @@ Invoke [`coreex-adapter`](../../coreex-adapter/SKILL.md) for:
 - **Implementation** in `Infrastructure/Adapters/{Target}/`. Build the command with `EventData.CreateCommand("{target}", "{entity}", "{action}").WithKey(id)` (or `CreateCommandWith` / `CreateCommand<T>` for a payload) and add it to the injected `IEventPublisher`.
 - **Payload DTO** (if any) in `Infrastructure/Clients/{Target}/` — the wire schema stays out of Application (anti-corruption).
 - `WithKey(id)` / `WithPartitionKey(...)` is what gives per-entity ordering: the command queue is session-enabled, so a key/partition key is effectively mandatory.
+- **Reply requested**: set `ReplyTo` to the sender's domain and make the original command `Id` available to the requester for matching on reply `CausationId`. When a Durable Task workflow owns the wait, create the request ID in the orchestrator with `NewRequestId`, pass it to the publishing activity, and use the instance ID as the command `Key` unless the reply subscriber uses a custom instance mapping. See the [messaging guide](/.github/docs/coreex/messaging.md#command-replies) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/messaging.md#command-replies)).
 
 Outbox vs direct:
 
@@ -76,7 +78,7 @@ For an explicitly native external contract, create the command normally and appl
 
 ### Step 2 — Call site (`coreex-app-service`)
 
-Invoke [`coreex-app-service`](../../coreex-app-service/SKILL.md). When using an outbox, call the adapter **inside** `_unitOfWork.TransactionAsync(...)` alongside the mutation, so the outbox row and the data commit atomically. Do not publish the command before or after the transaction; that loses atomicity. The compensating path sits in the failure branch, outside the rolled-back transaction. Without an outbox, call the direct-publishing adapter from the application operation or scoped file handler and await publication; do not fabricate a unit of work. For per-row Functions publishing, use the [fresh-scope pattern](../../coreex-functions/references/patterns.md#direct-service-bus-publishing-no-outbox).
+Invoke [`coreex-app-service`](../../coreex-app-service/SKILL.md). When using an outbox, call the adapter **inside** `_unitOfWork.TransactionAsync(...)` alongside the mutation, so the outbox row and the data commit atomically. Do not send the command before or after the transaction; that loses atomicity. Do not enqueue compensation in a transaction that rolls back. If compensation records a new local change, enqueue the command in that new transaction. Without an outbox, call the direct-publishing adapter from the application operation or scoped file handler and await publication; do not fabricate a unit of work. For per-row Functions publishing, use the [fresh-scope pattern](../../coreex-functions/references/patterns.md#direct-service-bus-publishing-no-outbox).
 
 ### Step 3 — Service Bus topology (inline)
 
@@ -92,6 +94,7 @@ public static CreateQueueOptions[]? GetQueues() =>
 - The name must equal the `NamedDestinationProvider` result exactly; a mismatch surfaces as the relay failing to send.
 - Legacy solutions that still use the emulator `servicebus/Config.json`: add the queue there and restart the emulator.
 - This makes `Test.ResetAzureServiceBusAsync()` (Relay/Subscribe/Aspire tests) create it. The **target's** own Test.Common defines the receiving side — see `coreex-command-subscribe-e2e`.
+- If a reply is requested, ensure the sender's command queue also exists and configure the reply subscriber on that receiver. For an orchestration, forward the reply with `DurableReplySubscriber`; `Reply:{requestId}` is an internal wait name, not a broker subject.
 
 ### Step 4 — API test (`coreex-test-api`)
 
@@ -104,7 +107,7 @@ Invoke [`coreex-test-api`](../../coreex-test-api/SKILL.md). For the triggering o
 - The first argument is the **queue** destination (not the topic) — this is the assertion that proves routing.
 - Direct/compensating publishes: `.ExpectAzureServiceBusEvents(...)`.
 - Any outbound HTTP from the same flow is mocked: `MockHttpClientFactory.Create()`, `mcf.CreateClient("{ClientName}").Request(...)`, `Test.ReplaceHttpClientFactory(mcf)`. Intra-domain dependencies are real; the target domain is **always** mocked here.
-- Add the failure case: the compensating command is emitted (and the outbox command is not).
+- When compensation is configured, assert what the failure policy emits and that no message from the rolled-back transaction survives.
 
 ### Step 5 — Relay test (`coreex-test-relay`)
 
@@ -125,6 +128,8 @@ When an `aspire/` folder exists, invoke [`coreex-aspire`](../../coreex-aspire/SK
 1. Add the queue to the Aspire topology class (`Contoso.Test.Aspire/ServiceBus.cs` equivalent), session-enabled, same name.
 2. Target **in the AppHost**: nothing else to wire for the broker; the E2E asserts the **effect in the target domain** (e.g. `GET` on the target API until the entity shows the confirmed state using `Test.EventuallyAsync` with an explicit finite timeout, not a fixed delay or handwritten retry loop). There is no broker-peek helper on the Aspire tester; delivery is proven by the Relay test.
 3. Target **outside the AppHost**: only the relay-to-broker leg can be proven; document that the consumer is out of scope, or stub it.
+
+For a reply-dependent flow with both sides in the AppHost, assert that the correlated reply resumes the requester and produces the expected outcome. Keep timeout and duplicate handling in focused requester tests. A timeout does not establish that the target failed or did not act.
 
 ## Phase 5 — HTTP calls outside the domain (only if Q6 = yes)
 

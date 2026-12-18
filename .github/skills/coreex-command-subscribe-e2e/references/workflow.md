@@ -46,6 +46,7 @@ Resolve recorded decisions first, then ask only unresolved behavioral or design 
 | 4 | Does it **persist new state**? | Steps 2/3 (migration + repository) |
 | 5 | Which **outcomes are expected, not errors** (e.g. "already applied", "not found because it expired")? | `ErrorHandler` mapping; tests |
 | 6 | Who **publishes** it — a domain in this AppHost, or external? Does the handler make **outbound HTTP calls**? | Aspire E2E shape and wiring |
+| 7 | Is a **reply** required? Is the work complete when the handler returns, or does another step complete it later? | Automatic best-effort reply vs deferred reply; persistence, outbox, and tests |
 
 Subject rule: `{parent}.{domain}.{entity}.{action}` (e.g. `contoso.products.reservation.confirm`); append `.v1` only when there is a payload. The domain segment **must be this domain** — it is the owner.
 
@@ -84,10 +85,10 @@ builder.Services.AzureServiceBusReceiving()
 ```
 
 - The hosted-service key is also the **health-check name** and the `/hosted-services/<key>/...` pause/resume name — keep it descriptive.
-- Ask whether requesters expect **best-effort replies** (`EventData.ReplyTo`). If so, add the reply behavior: `.WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) => s.Behaviors.Add(new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>())))`; the handler needs no reply code unless it returns a result via `args.SetReplyResultData(...)`. See [command replies](/.github/instructions/coreex-event-subscribers.instructions.md#command-replies-best-effort).
+- For automatic or deferred replies (`EventData.ReplyTo`), register `.WithKeyedSubscribedSubscriber("subscriber-commands", (sp, s) => s.Behaviors.Add(new ReplyToSubscriberBehavior(sp.GetRequiredService<IEventReplyPublisher>())))`. For work completed during handling, the behavior sends a best-effort reply after settlement. For work completed later, call `args.DeferReply()` and persist its optional `EventReplyContext` with the state, or hand it to an idempotently started Durable Task orchestration as the handler's final action. Commit the eventual reply with completion state through the outbox. The behavior stays registered to cover terminal failures of the deferring attempt. See [command replies](/.github/instructions/coreex-event-subscribers.instructions.md#command-replies-best-effort).
 - The queue must be session-enabled in topology. Its publisher may use `CoreEx:Host:ServiceBus:Destinations:{exact-queue-name}` for a destination-specific session strategy or bucket count; that producer-side setting is independent of this receiver's `MaxConcurrentSessions`.
 - A missing queue makes the hosted service fail to start (health check goes unhealthy) — that is the symptom to expect if topology is skipped.
-- The receiving Subscribe host does **not** need an outbound publisher unless the handler emits events.
+- The receiving Subscribe host needs outbound publishing only when the handler emits messages or the automatic reply behavior is enabled.
 
 ### Topology
 
@@ -116,6 +117,7 @@ r.IsSuccess.Should().BeTrue();
 - **Expected-outcome** case per `ErrorHandler` mapping (e.g. not found → `IsSuccess` with information handling).
 - **Validation failure** if there is a payload.
 - **Idempotency**: receive the same command twice.
+- **Deferred reply (if selected)**: prove there is no immediate success reply, then exercise the completion path and assert the resulting outbox reply and its `CausationId`. If the handler cannot save or hand off the work, assert that a terminal failure is still eligible for an automatic failure reply.
 - **Unsubscribed** (once per host): an unmatched subject fails with `EventSubscriberHandledException` / `ErrorHandling.CompleteAsSilent` and message `No subscriber matched the event.`
 - Any outbound HTTP from the handler is mocked with `MockHttpClientFactory` + `Test.ReplaceHttpClientFactory(mcf)`.
 - Event receiver tests use `"subscriber-events"`; command tests use `"subscriber-commands"`. Do not mix.

@@ -8,7 +8,7 @@
 
 # coreex-subscriber-e2e: Workflow
 
-Full step-by-step workflow for adding a new event or command subscriber end-to-end in a CoreEx solution. Resolve requirements before implementation and pass confirmed context to each L1 skill so answered questions are not repeated.
+Full step-by-step workflow for adding a new event subscriber end-to-end in a CoreEx solution. Use [`coreex-command-subscribe-e2e`](../../coreex-command-subscribe-e2e/SKILL.md) instead for addressed commands. Resolve requirements before implementation and pass confirmed context to each L1 skill so answered questions are not repeated.
 
 ---
 
@@ -35,10 +35,10 @@ Resolve recorded project decisions first. Ask only unresolved behavioral or desi
 
 | # | Question | Why needed |
 |---|---|---|
-| 1 | What is the event or command subject? (e.g. `products.product.modified`, `shopping.basket.checkout`) | Drives subscriber subject registration and test assertions |
-| 2 | Which scenario does this subscriber implement? — **Command handler** (inbound command triggers a direct action — for commands prefer [`coreex-command-subscribe-e2e`](../../coreex-command-subscribe-e2e/SKILL.md), which also covers the dedicated queue receiver, topology and Aspire), **Event-data-sync** (inbound event replicates data to a local store via `IXxxSyncAdapter`), or **Business-process** (inbound event triggers multi-step orchestration) | Determines which L1 steps run |
-| 3 | Does a new DTO contract need to be created for the event/command payload, or does one already exist? | Gates Step 1 (`coreex-contract`) |
-| 4 | (Business-process and command scenarios) Does the handler need to persist state to a new local store shape (relational table or Cosmos container)? | Gates Steps 2 and 3 (migration + repository) |
+| 1 | What is the event subject? (e.g. `products.product.modified`, `shopping.basket.checkedout`) | Drives subscriber subject registration and test assertions |
+| 2 | Which scenario does this subscriber implement? — **Event-data-sync** (replicates data to a local store via `IXxxSyncAdapter`) or **Business-process reaction** (delegates to a local application operation, such as placing an order and handing off fulfilment) | Determines which L1 steps run |
+| 3 | Does a new DTO contract need to be created for the event payload, or does one already exist? | Gates Step 1 (`coreex-contract`) |
+| 4 | (Business-process reaction only) Does the handler need to persist state to a new local store shape (relational table or Cosmos container)? | Gates Steps 2 and 3 (migration + repository) |
 | 5 | (If `data-provider` was unrecorded) Does this solution have local persistence (`SqlServer` / `Postgres` / `Cosmos`)? | Required before Steps 2–3 can be evaluated |
 
 **Do not ask** about `messaging-provider`, `outbox-enabled`, or `rop-enabled` if already recorded in Feature Configuration — include resolved values in the implementation plan instead.
@@ -55,9 +55,9 @@ Invoke each applicable L1 skill in the order below. Pass the context resolved in
 
 Invoke [`coreex-contract`](../../coreex-contract/SKILL.md).
 
-Pass: type name for the event/command payload, properties (name, type, required/optional). For event payloads, this is typically a flat DTO mirroring the published event shape.
+Pass: type name for the event payload and properties (name, type, required/optional). This is typically a flat DTO mirroring the published event shape.
 
-Skip this step if the event/command DTO type already exists in the Contracts project.
+Skip this step if the event DTO type already exists in the Contracts project.
 
 ---
 
@@ -79,7 +79,7 @@ Steps 2 and 3 are always skipped together for **event-data-sync** scenarios — 
 
 ---
 
-### Step 4 — `coreex-app-service` _(command handler and business-process scenarios)_
+### Step 4 — `coreex-app-service` _(business-process reaction only)_
 
 Invoke [`coreex-app-service`](../../coreex-app-service/SKILL.md).
 
@@ -93,7 +93,7 @@ Skip for **event-data-sync** scenarios — the subscriber calls `IXxxSyncAdapter
 
 Invoke [`coreex-subscriber`](../../coreex-subscriber/SKILL.md).
 
-Pass: subject, DTO type (from Step 1 or the existing type), scenario type (command / event-data-sync / business-process), what the handler calls (app-service from Step 4, or `IXxxSyncAdapter` for sync scenarios), `messaging-provider` from Feature Configuration.
+Pass: subject, DTO type (from Step 1 or the existing type), scenario type (event-data-sync / business-process reaction), what the handler calls (app-service from Step 4, or `IXxxSyncAdapter` for sync scenarios), `messaging-provider` from Feature Configuration.
 
 The L1 skill generates the subscriber class, `ValueValidator`, and `ErrorHandler` wiring — no Subscribe host `Program.cs` edit is needed; `AddSubscribersUsing<T>()` discovers all `[Subscribe]`-decorated classes automatically.
 
@@ -122,5 +122,6 @@ Pass: subscriber class name, subject, scenario type, expected outcome (success p
 - **Never re-ask in a later step** what was answered in Phase 2.
 - **Steps 2 and 3 are skipped together** for event-data-sync scenarios — the SyncAdapter owns local persistence; do not scaffold a parallel repository for the same entity.
 - **Step 4 is skipped for event-data-sync** — the direct `IXxxSyncAdapter` call is intentional; an intermediate app-service adds no value and splits responsibility incorrectly.
-- **Step 1 is optional** — if the event/command payload type already exists, skip it without asking again.
+- **Step 1 is optional** — if the event payload type already exists, skip it without asking again.
+- **Durable handoff is not orchestration.** If the reaction needs to start a durable workflow after committing local state, enqueue a self-addressed start command with the state. Keep coordination in the worker; see the [Orders example](/.github/docs/coreex/orchestration.md#project-layout) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md#project-layout)).
 - **Subject naming** follows the convention recorded in `coreex-event-subscribers.instructions.md` — confirm the subject format matches the publishing domain's convention before writing the subscriber registration.

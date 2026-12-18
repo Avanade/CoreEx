@@ -17,7 +17,7 @@ public class WarehouseFulfilmentScenario : IScenario
         // Step 1: Find the pending shipments (awaiting dispatch).
         var shipments = await context.StepAsync("Find pending shipments.", async () =>
         {
-            var response = await context.TestContext.ProductsHttpClient.GetAsync($"/api/shipments?$filter={Uri.EscapeDataString($"status eq '{ShipmentStatus.Pending}'")}&$top=50");
+            var response = await context.TestContext.ProductsHttpClient.GetAsync($"/api/shipments?$filter={Uri.EscapeDataString($"status eq '{ShipmentStatus.Pending}'")}&$take=50");
             return await response.GetValueAsync<Shipment[]>();
         }, result => $"{result!.Length} pending shipment(s) found.");
 

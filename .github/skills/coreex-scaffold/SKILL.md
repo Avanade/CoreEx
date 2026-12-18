@@ -47,6 +47,8 @@ For step-by-step guidance, see [references/workflow.md](references/workflow.md).
 
 For local Functions infrastructure, read [references/local-infrastructure.md](references/local-infrastructure.md): Compose/Azurite, test-owned Service Bus topology, guarded queue setup and host connection settings. Apply it when local setup is requested, not automatically during empty scaffolding.
 
+An Aspire AppHost coordinates local processes, not durable business workflows. There is no `coreex-orchestrator` template; compose a Durable Task worker explicitly using the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)).
+
 ## Interactive Interview Rules
 
 - Resolve recorded decisions and inspect the existing solution before asking.

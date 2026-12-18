@@ -49,11 +49,14 @@ Manual local broker-reset fixtures are destructive tooling, not ordinary invocat
 | `*.Test.Unit` | `WithGenericTester<EntryPoint>` | Component/unit — isolated, no infrastructure |
 | `*.Test.Subscribe` | `WithApiTester<Program>` | Integration over subscriber host |
 | `*.Test.Relay` | `WithApiTester<Program>` | Integration over relay host |
+| `*.Test.Orchestrator` | `WithApiTester<Program>` + `UnitTestEx.DurableTask` | Real registered workflow and activities with an in-memory scheduler; a runtime test is needed to prove real scheduler and broker wiring. |
 | `*.Test.Functions` | `FunctionTester.Create<TFunction>()` (no mandatory fixture base) | Worker invocation/component tests; Core Tools/Aspire for runtime binding/delivery proofs. |
 
 **Rule**: intra-domain dependencies (database, cache, outbox) are real; inter-domain HTTP calls and direct broker publishes are always mocked.
 
 For outbound HTTP, choose the double by process boundary, not by host type. Typed-client unit tests and in-process host tests use UnitTestEx `MockHttpClientFactory` with `ReplaceHttpClientFactory`; separately running hosts need a reachable stub. See [testing outbound HTTP](/.github/skills/coreex-functions/references/patterns.md#testing-outbound-http) and the [Aspire MockHost conventions](/.github/instructions/coreex-aspire.instructions.md).
+
+For Durable Task, exercise workflow decisions and application-owned effects in the worker's in-memory tests. Keep a representative cross-host test for the outbox-to-broker-to-scheduler reply path; the in-memory worker does not prove scheduler runtime or serialization parity. See [Durable Task testing](/.github/docs/coreex/orchestration.md#testing) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md#testing)).
 
 ## Execution Evidence
 

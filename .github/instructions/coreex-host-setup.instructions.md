@@ -92,6 +92,7 @@ Api, Subscribe, and Relay hosts are optional additions to the base `coreex` solu
 | Subscribe | Author the requested subscribers via `coreex-subscriber`; do not re-scaffold. | `coreex-subscribe` emits the host and test project; author only the requested handlers afterward. |
 | Relay | For an add/create request, report it as already present; do not re-scaffold or augment it. | `coreex-relay` is complete as emitted; do not add domain logic or unnecessary registrations/tests. |
 | Functions | Author the capability and tests via `coreex-functions`; do not re-scaffold. | `coreex-functions` emits an empty host and test project; shared-core by default, standalone with `--shared-core false`. |
+| Orchestrator | Keep replayable coordination in the worker and I/O in activities. | No template. Compose the Durable Task worker explicitly; use the [worker setup guide](/.github/docs/coreex/orchestration.md#worker-host-setup) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md#worker-host-setup)). |
 
 Preserve the recorded Feature Configuration and stop on disagreement with provider artefacts. Run addon templates from the solution root with the full suffixed name (`{Solution}.Api`, `{Solution}.Subscribe`, `{Solution}.Relay`); their `src/` and `tests/` paths are already part of the template. The scaffold skill owns the option mapping and commands.
 

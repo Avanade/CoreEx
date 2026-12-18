@@ -46,8 +46,6 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithAnyBody().Respond.WithJsonAsync(new { id = DefaultAuthorizationId, status = "approved" });
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{DefaultAuthorizationId}/capture").WithAnyBody().Respond.WithAsync(HttpStatusCode.OK);
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{DefaultAuthorizationId}/void").WithNoBody().Respond.WithAsync(HttpStatusCode.OK);
-
-        _mcpEndpoint = app.GetEndpoint("contoso-mcp", "http").ToString().TrimEnd('/');
     }
 
     [Test]
