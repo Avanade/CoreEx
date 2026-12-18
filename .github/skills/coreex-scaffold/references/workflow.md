@@ -312,7 +312,7 @@ Recommended options:
 
 Interpretation:
 
-- `Yes` means run `dotnet new coreex-aspire -n Company.Product.Books.Aspire` after every chosen host template, passing `--has-api`/`--has-relay`/`--has-subscribe` to match the hosts chosen in questions 3-5, and `--data-provider`/`--messaging-provider` to match questions 6/7.
+- `Yes` means run `dotnet new coreex-aspire -n Company.Product.Books.Aspire` after every chosen host template, matching the host and provider flags to the selected topology. Include `--has-orchestrator true` only when the worker is present and should run under Aspire.
 - `No` means skip `coreex-aspire` entirely.
 
 Default: `No`.
@@ -354,7 +354,9 @@ State that the workflow will finish by wiring projects into the solution and run
 2. Install `CoreEx.Template` if it is missing.
 3. Always run `--dry-run` before the first real template invocation unless the workspace is empty and the command shape is already obvious.
 4. Stop if the dry-run shows nested root folders, incorrect host names, or a layout that conflicts with the existing repo.
-5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches). Add `coreex-database` when the selected provider needs database tooling and `coreex-codegen` when reference-data generation is enabled; these are separate add-on projects, not part of `coreex`. Then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`).
+5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches). Add `coreex-database` when the selected provider needs database tooling and `coreex-codegen` when reference-data generation is enabled; these are separate add-on projects, not part of `coreex`. With a data provider and reference data enabled, `Test.Unit` references the Database project for its canonical ref-data seed, so `coreex-database` is required before the solution builds. With `data-provider: None`, no Database project is needed; `Test.Unit` owns its seed in `Data/ref-data.seed.yaml`. Then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`, `base.Orchestrator`).
+
+   For a requested Durable Task worker, dry-run `dotnet new coreex-orchestrator -n Company.Product.Books.Orchestrator --dry-run` from the solution root, then scaffold and register `src/Company.Product.Books.Orchestrator` under `hosts` and `tests/Company.Product.Books.Test.Orchestrator` under `tests`. Reuse the pinned package policy; for an existing solution lacking Durable Task package versions, match the template release and existing central or inline package policy instead of regenerating the root. Run the generated in-memory test. A live worker additionally needs a scheduler: merge the `dts-emulator` service documented in the generated worker's `AGENTS.md` into the root `docker-compose.yml` (preserving existing services; create the file if absent), keeping its task hub aligned with `ConnectionStrings:DurableTaskScheduler`. Use the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) for scheduler setup. When wiring an existing AppHost, add only the missing worker resource, project reference and scheduler configuration through `coreex-aspire` rather than regenerating the AppHost.
 6. For retrofit work, add only the missing hosts unless the user explicitly asked for broader reshaping.
 7. If an Aspire AppHost was requested, run `coreex-aspire` last, after every chosen host template has already been generated -- its `--has-*` flags and generated `Projects.*` references depend on those hosts already existing. Preserve its visible external resources using `CoreEx.UnitTesting`'s `AddExternalConnectionString`; do not replace them with parameter-only `AddConnectionString(name)` calls or duplicate the helper locally. Configure `ConnectionStrings` in the AppHost; Cosmos's resource URL is derived from `AccountEndpoint`, while Compose retains infrastructure lifecycle ownership.
 8. Apply the skill's [Host-Addition Checklist](../SKILL.md#host-addition-checklist) for recording, solution registration, and any IDE-safe deferral; never hand-edit `.slnx`.
@@ -435,7 +437,7 @@ When the user explicitly asks for successful local build and test, use this orde
 5. Run `tools/[solution].CodeGen` from its own directory when reference data is enabled.
 6. Run `dotnet build` on the solution.
 7. Run the unit test project.
-8. Run API, relay, and subscriber test projects sequentially; await each result before starting the next. See [test execution guidance](/.github/instructions/coreex-tests.instructions.md#execution-evidence) before parallelizing independent unit-test projects.
+8. Run the selected host test projects, including the in-memory Orchestrator tests when added. Run infrastructure-dependent API, relay, and subscriber tests sequentially; await each result before starting the next. See [test execution guidance](/.github/instructions/coreex-tests.instructions.md#execution-evidence) before parallelizing independent unit-test projects.
 
 For an AppHost User Secret, run `dotnet user-secrets set "ConnectionStrings:{name}" "<connection-string>" --project aspire/[solution].Aspire/[solution].Aspire.csproj`, replacing `{name}` with the generated resource name (`Postgres`, `SqlServer`, `Cosmos`, or `ServiceBus`). Use the generated local Compose values for development unless an override is required.
 

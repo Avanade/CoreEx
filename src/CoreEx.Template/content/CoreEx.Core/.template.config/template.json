@@ -194,8 +194,13 @@
           "exclude": [
             "src/app-name.Application/ReferenceDataProvider.g.cs",
             "src/app-name.Application/Repositories/IReferenceDataRepository.g.cs",
-            "src/app-name.Infrastructure/Repositories/ReferenceDataRepository.cs",
-            "tests/app-name.Test.Common/Data/ref-data.seed.yaml"
+            "src/app-name.Infrastructure/Repositories/ReferenceDataRepository.cs"
+          ]
+        },
+        {
+          "condition": "(!refdata-enabled || has-data-provider)",
+          "exclude": [
+            "tests/app-name.Test.Unit/Data/**"
           ]
         },
         {

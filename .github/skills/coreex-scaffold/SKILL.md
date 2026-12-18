@@ -1,6 +1,6 @@
 ---
 name: coreex-scaffold
-description: "Guide CoreEx solution scaffolding and retrofit decisions after bootstrap. USE FOR: choosing coreex templates and options (API, Relay, Subscribe, database, messaging, refdata, DDD, ROP), checking the current solution shape, adding missing hosts or an Aspire AppHost, or preparing a first local runnable state. DO NOT USE FOR: unrelated runtime debugging, creating the initial AI bootstrap (use coreex-bootstrap), or re-scaffolding an existing solution. INVOKES: workspace inspection, a one-question interview, pinned template installation, dry-run validation, template generation or retrofit, solution wiring, and focused build/test validation."
+description: "Guide CoreEx solution scaffolding and retrofit decisions after bootstrap. USE FOR: choosing the business-layer foundation, optional Database/CodeGen tools, API, Relay, Subscribe, Functions or Durable Task Orchestrator hosts, and Aspire; checking an existing solution shape; or preparing a first local runnable state. DO NOT USE FOR: unrelated runtime debugging, creating the initial AI bootstrap (use coreex-bootstrap), or re-scaffolding an existing solution. INVOKES: workspace inspection, a one-question interview, pinned template installation, dry-run validation, template generation or retrofit, solution wiring, and focused build/test validation."
 argument-hint: "Optional: base solution name, whether this is new or retrofit, required hosts, database choice, messaging needs, and whether to add an Aspire AppHost for local orchestration."
 tags: ["coreex", "scaffolding", "retrofit", "template", "hosts", "aspire", "apphost", "orchestration"]
 ---
@@ -21,7 +21,7 @@ Guides a repository through the right CoreEx setup path by interviewing the user
 
 - Starting a new CoreEx domain or service from a repository that already contains only the bootstrap AI assets.
 - Deciding whether the first cut should create just the API host or also include the outbox relay and/or subscriber hosts.
-- Adding missing `Api`, `Relay`, `Subscribe` or `Functions` hosts, including standalone Functions integration apps without shared libraries.
+- Adding missing `Api`, `Relay`, `Subscribe`, `Functions` or `Orchestrator` hosts, including standalone Functions integration apps without shared libraries.
 - Adding a repository/Test.Common baseline without business layers, or an independent CodeGen console without a database/reference-data scaffold.
 - Preparing local Functions dependencies and test-owned broker topology without adding application capabilities.
 - Adding an Aspire AppHost so a solution's hosts can be run and debugged together locally, with a dashboard.
@@ -47,7 +47,7 @@ For step-by-step guidance, see [references/workflow.md](references/workflow.md).
 
 For local Functions infrastructure, read [references/local-infrastructure.md](references/local-infrastructure.md): Compose/Azurite, test-owned Service Bus topology, guarded queue setup and host connection settings. Apply it when local setup is requested, not automatically during empty scaffolding.
 
-An Aspire AppHost coordinates local processes, not durable business workflows. There is no `coreex-orchestrator` template; compose a Durable Task worker explicitly using the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)).
+An Aspire AppHost coordinates local processes, not durable business workflows. Add `coreex-orchestrator` only when a Durable Task worker is requested; it emits a generic worker and in-memory workflow tests. Use `coreex-orchestration` for workflow behavior or `coreex-orchestration-e2e` for a new end-to-end process.
 
 ## Interactive Interview Rules
 
@@ -98,7 +98,8 @@ Set outbox to `true` only when the user chose owned persistence and reliable pub
 | "I need reference data." | `--refdata-enabled true` |
 | "I want a Domain layer." | Add `coreex-domain` addon after `coreex` |
 | "I want Result/ROP style pipelines." | `--rop-enabled true` |
-| "I want to run everything locally with one command / a dashboard." | Add `coreex-aspire` after all chosen hosts exist, with `--has-api`/`--has-relay`/`--has-subscribe` matching what was chosen |
+| "I need a Durable Task worker." | Add `coreex-orchestrator`; no database or broker is needed just for the worker. |
+| "I want to run everything locally with one command / a dashboard." | Add `coreex-aspire` after the selected hosts; set their `--has-*` flags, including `--has-orchestrator true` only if adding the worker to Aspire. |
 
 ## Prerequisite
 
@@ -126,9 +127,10 @@ Before this skill runs, the repository must already be in one of these states:
   - `coreex-api -n Company.Product.Books.Api`
   - `coreex-relay -n Company.Product.Books.Relay`
   - `coreex-subscribe -n Company.Product.Books.Subscribe`
+  - `coreex-orchestrator -n Company.Product.Books.Orchestrator`
   - `coreex-aspire -n Company.Product.Books.Aspire`
 - Addon templates **always require `-n`** — the folder name is the 3-part base and cannot supply the addon's suffix automatically.
-- `coreex-aspire` also always requires `--has-api`/`--has-relay`/`--has-subscribe` set explicitly to match whichever hosts this solution actually has — unlike the other host templates, there is no shared parameter it can derive this from.
+- Set `--has-api`, `--has-relay`, and `--has-subscribe` explicitly to match the selected hosts. Set `--has-orchestrator true` to include a generated worker; it defaults to `false`.
 - Do not pass the 3-part base name to an addon template; doing so causes it to emit into `src/Company.Product.Books/` instead of its own suffixed folder, colliding with (or overwriting) sibling addons.
 - If the user gives only a two-part name, ask for the missing segment before running any template.
 - If the repository already exists with a non-canonical root name (e.g., `Avanade.Books`), prefer a manual retrofit unless the user explicitly wants to rename the solution first.
@@ -206,6 +208,7 @@ Host projects always live physically under `src/` and are grouped under the virt
 ```text
 # Existing implementations: preserve root policy and generate only missing addons.
 # A missing standalone baseline uses the reviewed retrofit workflow, never coreex --force.
+dotnet new coreex-database   -n Company.Product.Books.Database --data-provider <provider> --refdata-enabled <bool> --outbox-enabled <bool>
 dotnet new coreex-domain     -n Company.Product.Books.Domain    # optional: only when DDD is needed
 dotnet new coreex-api        -n Company.Product.Books.Api ...
 dotnet new coreex-relay      -n Company.Product.Books.Relay ...
@@ -244,9 +247,9 @@ dotnet new coreex-aspire    -n Company.Product.Books.Aspire --has-api ... --has-
 
 | Need | Recommendation |
 |---|---|
-| Empty repo, own data, expose HTTP only | `coreex` + `coreex-api` |
-| Empty repo, own data, expose HTTP, publish reliable events | `coreex` + `coreex-api` + `coreex-relay` |
-| Empty repo, expose HTTP, publish events, consume events | `coreex` + `coreex-api` + `coreex-relay` + `coreex-subscribe` |
+| Empty repo, own data, expose HTTP only | `coreex` + `coreex-database` + `coreex-api` |
+| Empty repo, own data, expose HTTP, publish reliable events | `coreex` + `coreex-database` + `coreex-api` + `coreex-relay` |
+| Empty repo, own data, expose HTTP, publish and consume events | `coreex` + `coreex-database` + `coreex-api` + `coreex-relay` + `coreex-subscribe` |
 | Existing repo missing only runtime hosts | Infer current shape, then add only the missing hosts |
 | Functions integration with shared business logic | `coreex-functions -n <deployment>.Functions`, with `--solution-name <shared-prefix>` if different |
 | Standalone Blob/Service Bus/HTTP/Timer integration | `coreex-solution` + `coreex-functions --shared-core false`, with the actual Test.Common reference; add capabilities via `coreex-functions` skill |
@@ -266,11 +269,13 @@ dotnet new coreex-aspire    -n Company.Product.Books.Aspire --has-api ... --has-
 |---|---|---|
 | CoreEx AI workflow assets | `coreex-ai` | Installs the `.github/` instructions, skills, prompts, agents, and docs cache, plus `.claude/` commands — run at repo root before or after scaffolding |
 | CoreEx solution baseline | `coreex-solution` | Root solution/build/package conventions and Test.Common by default, without business layers |
+| CoreEx database utilities | `coreex-database` | Adds a design-time console for SQL Server/PostgreSQL migrations or Cosmos provisioning; match the foundation's provider and feature flags |
 | CoreEx code-generation console | `coreex-codegen` | Independent design-time tool; explicit File generation requires no database/ref-data |
 | CoreEx domain service foundation | `coreex` | Scaffolds Contracts, Application, Infrastructure, Test.Common, and Test.Unit; add host templates to compose a deployable service |
 | CoreEx Domain layer | `coreex-domain` | Adds a Domain project for DDD — run after `coreex`, wire via `dotnet sln add` |
 | CoreEx API host | `coreex-api` | Adds an ASP.NET Core API host |
 | CoreEx Outbox Relay host | `coreex-relay` | Adds an outbox relay host |
+| CoreEx Orchestrator host | `coreex-orchestrator` | Adds a Durable Task worker and in-memory test project |
 | CoreEx Subscriber host | `coreex-subscribe` | Adds an event subscriber host |
 | CoreEx Functions host | `coreex-functions` | Adds an empty isolated-worker host and test project; optional `--shared-core false` |
 | CoreEx Aspire AppHost | `coreex-aspire` | Adds an Aspire AppHost orchestrating this solution's own hosts — run after those hosts exist |

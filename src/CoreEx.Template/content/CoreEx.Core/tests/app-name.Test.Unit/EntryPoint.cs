@@ -12,11 +12,15 @@ public class EntryPoint
 // #if refdata-enabled
         builder.Services.AddReferenceDataOrchestrator<ReferenceDataProviderDecorator>();
 
+// #if implement-none-data
+        // No Database project exists, so the unit tests own their reference data seed.
+        var jdr = JsonDataReader.ParseYaml<EntryPoint>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.CamelCase));
+// #elif implement-cosmos
         // Reuse the "real" database configured reference data.
-// #if implement-cosmos
-        var jdr = JsonDataReader.ParseYaml<app-name.Test.Common.TestData>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.CamelCase));
+        var jdr = JsonDataReader.ParseYaml<app-name.Database.Program>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.CamelCase));
 // #else
-        var jdr = JsonDataReader.ParseYaml<app-name.Test.Common.TestData>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.SnakeCase));
+        // Reuse the "real" database configured reference data.
+        var jdr = JsonDataReader.ParseYaml<app-name.Database.Program>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.SnakeCase));
 // #endif
         builder.Services.AddSingleton(new ReferenceDataProviderDecorator(jdr));
 // #endif
@@ -29,7 +33,7 @@ public class EntryPoint
         public override Task<IReferenceDataCollection> GetAsync(Type type, CancellationToken cancellationToken = default) => type switch
         {
             // Add a case per reference data type a validator under test needs. '{RefData}' is the contract type and
-// #if implement-cosmos
+// #if (implement-cosmos || implement-none-data)
             // '{RefData}Collection' its collection; 'ref-data.$^Type' is the key into the seed data (container id, then the type discriminator group).
             //_ when type == typeof(ref-data-name) => Task.FromResult((IReferenceDataCollection)jdr.Deserialize<ref-data-nameCollection>("ref-data.$^Type")!),
 // #else

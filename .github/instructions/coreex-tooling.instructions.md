@@ -25,6 +25,8 @@ Developer-time tooling has **no runtime presence**. Add only the tools the solut
 
 `coreex-codegen` scaffolds an independent non-packable console when explicitly requested through [coreex-scaffold](/.github/skills/coreex-scaffold/SKILL.md). Follow effective central/inline package policy; never add CoreEx.CodeGen to runtime hosts. YAML targets an existing runtime project, not a CodeGen ProjectReference.
 
+The `coreex` foundation does not emit either tool. Use `coreex-database` for the domain's provider-specific migrations or Cosmos provisioning. For reference-data generation, enable `--refdata-enabled true` and select the matching `--data-provider` on `coreex-codegen`; File-only generation does not need either option. Reuse existing consoles rather than regenerating them.
+
 > **Related skills:** this file holds the invariants (command reference, YAML structure, table templates, casing,
 > generated-file ownership) that must hold on **any** tooling edit. For the step-by-step **creation** procedures,
 > invoke the skills: [`coreex-db-migration`](/.github/skills/coreex-db-migration/SKILL.md) (author/apply a migration

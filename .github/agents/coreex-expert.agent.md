@@ -146,6 +146,9 @@ These skills are part of the CoreEx AI workflow set and live in `.github/skills/
 | New event subscriber (event-data-sync or business-process reaction) — handler, wiring, and tests | `/coreex-subscriber-e2e` |
 | **Send a command** to another domain (not an event) — adapter, outbox/direct call site, queue routing, topology, tests, Aspire | `/coreex-command-publish-e2e` |
 | **Handle a command** addressed to this domain (not an event) — contract, subscriber, dedicated command-queue receiver, topology, tests, Aspire | `/coreex-command-subscribe-e2e` |
+| **Create a new durable process** — start boundary, workflow, optional command/reply hand-offs, boundary tests | `/coreex-orchestration-e2e` |
+
+For workflow changes within an existing worker, use `/coreex-orchestration`. For the worker/test scaffold alone, use `/coreex-scaffold` with `coreex-orchestrator`; Aspire integration is optional and distinct from Durable Task. The `coreex` foundation has no Database or CodeGen console; reuse existing tooling or add `coreex-database` for owned persistence and `coreex-codegen` for File or reference-data generation.
 
 **Add or modify a single capability** → route to the matching per-capability (L1) skill:
 

@@ -114,6 +114,7 @@ The repo already exposes several entry points. Use them intentionally.
 | Add capabilities to an existing domain. | `CoreEx Expert` or normal chat with inspect-first prompts | Best for incremental retrofits such as relay, subscribe, and messaging alignment now that scaffolding is deterministic and capability work is manual. |
 | Start local dependencies or sample runtime. | `init`, `setup`, or Aspire tooling | Best for environment and sample execution workflows. |
 | Send/receive a command, add an event subscriber, or add an Aspire E2E test. | `coreex-command-publish-e2e`, `coreex-command-subscribe-e2e`, `coreex-subscriber-e2e`, `coreex-aspire` | Guided end-to-end workflows covering code, Service Bus topology, tests and Aspire wiring. |
+| Implement a Durable Task workflow or create a new durable process end to end. | `coreex-orchestration`, `coreex-orchestration-e2e` | Use `coreex-scaffold` for the worker alone; use the end-to-end skill when a new process also needs its start boundary and integration tests. |
 
 ## A Good Question Usually Includes Four Things
 

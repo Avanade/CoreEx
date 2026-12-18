@@ -285,6 +285,12 @@
     <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-command-subscribe-e2e.prompt.md;$(_RepoRoot).github/skills/coreex-command-subscribe-e2e/SKILL.md;$(_RepoRoot).github/skills/coreex-command-subscribe-e2e/references/workflow.md;$(_RepoRoot).claude/commands/coreex-command-subscribe-e2e.md"
           DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-command-subscribe-e2e.prompt.md;$(_AiAiGenRoot).github/skills/coreex-command-subscribe-e2e/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-command-subscribe-e2e/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-command-subscribe-e2e.md"
           SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-orchestration.prompt.md;$(_RepoRoot).github/skills/coreex-orchestration/SKILL.md;$(_RepoRoot).github/skills/coreex-orchestration/references/workflow.md;$(_RepoRoot).claude/commands/coreex-orchestration.md"
+          DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-orchestration.prompt.md;$(_AiAiGenRoot).github/skills/coreex-orchestration/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-orchestration/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-orchestration.md"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-orchestration-e2e.prompt.md;$(_RepoRoot).github/skills/coreex-orchestration-e2e/SKILL.md;$(_RepoRoot).github/skills/coreex-orchestration-e2e/references/workflow.md;$(_RepoRoot).claude/commands/coreex-orchestration-e2e.md"
+          DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-orchestration-e2e.prompt.md;$(_AiAiGenRoot).github/skills/coreex-orchestration-e2e/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-orchestration-e2e/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-orchestration-e2e.md"
+          SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-subscriber-e2e.prompt.md;$(_RepoRoot).github/skills/coreex-subscriber-e2e/SKILL.md;$(_RepoRoot).github/skills/coreex-subscriber-e2e/references/workflow.md;$(_RepoRoot).claude/commands/coreex-subscriber-e2e.md"
           DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-subscriber-e2e.prompt.md;$(_AiAiGenRoot).github/skills/coreex-subscriber-e2e/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-subscriber-e2e/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-subscriber-e2e.md"
           SkipUnchangedFiles="true" />

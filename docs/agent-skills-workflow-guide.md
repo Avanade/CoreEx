@@ -18,6 +18,8 @@ CoreEx now uses the `CoreEx.Template` `dotnet new` template pack for determinist
 | `/coreex-<capability>` | Skills (L1) | Add or change one building block (contract, repository, service, API, validator, etc.) | Guided, convention-aligned changes to an existing domain |
 | `/coreex-*-e2e` | Skills (L2) | Deliver a whole slice across layers, tests and Aspire | New entity, event subscriber, or command send/receive |
 | `/coreex-aspire` | Skill | Wire AppHost, `MockHost` and `Test.Aspire` end-to-end tests | Cross-domain E2E coverage |
+| `/coreex-orchestration` | Skill | Add or change a Durable Task workflow in an existing worker | Replay-safe coordination, retry-safe activities and in-memory tests |
+| `/coreex-orchestration-e2e` | Skill | Create a durable process from start boundary to outcome | Worker, optional message hand-offs and boundary tests |
 | `/coreex-bootstrap` | Skill | Initialize blank-repository guidance and chain to scaffold | First-time repository setup after `coreex-ai` |
 | `/coreex-scaffold` | Skill | Choose and execute the appropriate template commands | Guided greenfield scaffolding |
 | `/coreex-docs-sync` | Skill | Refresh the whole version-pinned AI bundle | After a CoreEx package version change |
@@ -185,6 +187,7 @@ User: Ready to test Orders and Shopping domains together
 | `coreex-command-publish-e2e` | This domain must **send a command** to another domain: adapter, outbox vs direct publish, `NamedDestinationProvider` queue routing, Service Bus topology, tests and Aspire E2E |
 | `coreex-command-subscribe-e2e` | This domain must **receive a command** addressed to it: contract, app service, subscriber, dedicated keyed queue receiver, tests and Aspire E2E |
 | `coreex-aspire` | Wiring a host, queue/topic, inter-domain dependency or third-party stub (`MockHost`) into the AppHost and `Test.Aspire` |
+| `coreex-orchestration-e2e` | Creating a durable process including its start boundary and tests; use `coreex-orchestration` for changes inside an existing worker |
 
 **Events vs commands:** events go to the shared topic and any interested domain may subscribe; a command goes to the target domain's own queue (`{destination}-{domain}`) and is only ever consumed by that domain. Pick the skill accordingly.
 
@@ -368,7 +371,7 @@ A: Yes, when the codebase is unfamiliar or when you are not sure whether it alre
 
 **Q: What if I only want part of the scaffolded shape?**
 
-A: Use only the templates you actually need. Start with `dotnet new coreex` for the shared solution shape, then add `coreex-api`, `coreex-relay`, or `coreex-subscribe` only if the use case requires them.
+A: Use only the templates you actually need. Start with `dotnet new coreex` for the business layers and tests. Add `coreex-database` for owned persistence, `coreex-codegen` for generation, and only the hosts the use case requires.
 
 ---
 

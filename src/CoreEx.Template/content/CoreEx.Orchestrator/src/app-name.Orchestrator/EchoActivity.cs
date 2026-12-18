@@ -7,6 +7,5 @@ namespace app-name.Orchestrator;
 public sealed class EchoActivity(ExecutionContext executionContext) : CoreExTaskActivity<string, string>(executionContext)
 {
     /// <inheritdoc/>
-    protected override Task<string> OnRunAsync(TaskActivityContext context, string input)
-        => Task.FromResult(input);
+    protected override Task<string> OnRunAsync(TaskActivityContext context, string input) => Task.FromResult(input);
 }

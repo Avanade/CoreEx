@@ -77,7 +77,7 @@ A version mismatch between the installed AI-asset bundle (`.github/docs/coreex/m
 
 ### Command catalog
 
-The consumer bundle contains **25 CoreEx skills** (18 L1, four L2, bootstrap, scaffold, and docs-sync), **24 prompt wrappers**, **26 Claude commands** (one per skill plus expert guidance), **14 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
+The consumer bundle contains **27 CoreEx skills** (19 L1, five L2, bootstrap, scaffold, and docs-sync), **26 prompt wrappers**, **28 Claude commands** (one per skill plus expert guidance), **14 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
 
 | Command | Type | What it does |
 |---------|------|-------------|
@@ -112,10 +112,11 @@ Each skill adds or modifies one capability in an existing solution. Invoke it as
 | [`coreex-test-subscribe`](./skills/coreex-test-subscribe/) | Subscriber tests |
 | [`coreex-test-relay`](./skills/coreex-test-relay/) | Outbox relay tests |
 | [`coreex-aspire`](./skills/coreex-aspire/) | Aspire AppHost wiring, service-bus topology, MockHost stubs, and `Test.Aspire` E2E tests |
+| [`coreex-orchestration`](./skills/coreex-orchestration/) | Replay-safe Durable Task workflows, retry-safe activities, task registration, and in-memory tests |
 
 #### End-to-end workflow skills (L2)
 
-Four skills orchestrate a complete vertical slice by gathering all context upfront and invoking the appropriate L1 skills in sequence — no repeated questions. They are **creation-only** — modifications to an existing entity or subscriber always target the relevant L1 skill directly.
+These skills orchestrate a complete new slice by gathering context upfront and invoking the appropriate L1 skills in sequence. Changes to an existing entity, subscriber, or workflow target the relevant L1 skill directly.
 
 | Skill / prompt | What it orchestrates |
 |----------------|---------------------|
@@ -123,6 +124,7 @@ Four skills orchestrate a complete vertical slice by gathering all context upfro
 | [`coreex-subscriber-e2e`](./skills/coreex-subscriber-e2e/) | New event subscriber (data-sync / business-process; for **commands** use the two command skills below) — contract (if new) → migration + repository (if new entity) → app-service (if needed) → subscriber handler → integration tests |
 | [`coreex-command-publish-e2e`](./skills/coreex-command-publish-e2e/) | Send a **command** to another domain — adapter → transactional call site (outbox vs direct) → `NamedDestinationProvider` queue routing → Test.Common `ServiceBus` queue → API + Relay tests → Aspire E2E |
 | [`coreex-command-subscribe-e2e`](./skills/coreex-command-subscribe-e2e/) | Handle a **command** addressed to this domain — contract (if payload) → migration + repository (if new state) → app-service → subscriber → dedicated keyed command-queue receiver → `ServiceBus` queue → Subscribe tests → Aspire E2E |
+| [`coreex-orchestration-e2e`](./skills/coreex-orchestration-e2e/) | Create a **durable process** — start boundary, worker workflow and activities, optional command/reply hand-offs, and boundary tests |
 
 ## Customising CoreEx AI assets
 

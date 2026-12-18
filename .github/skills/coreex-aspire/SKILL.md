@@ -49,6 +49,8 @@ Get this wrong and the E2E either hides a real integration (stubbing an in-AppHo
 
 ## Workflow Overview
 
+For an existing Durable Task worker, reference its project and pass the external `DurableTaskScheduler` connection resource to it. For a new AppHost use `coreex-aspire --has-orchestrator true` after scaffolding the worker; retrofit an existing AppHost without rerunning the template. Compose retains emulator ownership. A readiness probe checks the host, not workflow execution; use the real start boundary and assert the completed business outcome when the test needs to prove the integration.
+
 1. **Inspect** — read AppHost, MockHost, Test.Aspire, Test.Common `ServiceBus`, the calling host's `Program.cs` + `appsettings.Development.json`.
 2. **Interview** — what changed; where each callee lives; which async effect the E2E should prove.
 3. **AppHost** — add/adjust visible external resources via `CoreEx.UnitTesting`'s `AddExternalConnectionString`, `AddProject` + `WithReference` (+ `ProjectReference`); service-discovery `BaseAddress`; MockHost wiring.

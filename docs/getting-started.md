@@ -128,7 +128,7 @@ That's it — accept all defaults. This configures PostgreSQL, Azure Service Bus
 
 This emits the solution file, business-layer projects under `src/`, test projects under `tests/`, `docker-compose.yml`, and config files. Database provisioning and CodeGen are separate add-on templates, so the core solution stays buildable without either tool.
 
-For the default PostgreSQL/reference-data setup, add the two optional tools and register them in the solution:
+For the default PostgreSQL/reference-data setup, add the two optional tools and register them in the solution. `Test.Unit` reuses the Database project's canonical ref-data seed, so the solution builds once `coreex-database` is added:
 
 ```bash
 dotnet new coreex-database -n Avanade.Hr.People.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
@@ -412,6 +412,8 @@ This uses [`coreex-scaffold`](https://github.com/Avanade/CoreEx/blob/main/.githu
 ---
 
 ## What's next
+
+If your process needs durable coordination across steps or a later reply, add the optional `coreex-orchestrator` worker and its in-memory test project. Use `/coreex-orchestration` for the workflow itself or `/coreex-orchestration-e2e` when the process also needs a start path and boundary tests. Aspire runs the worker locally only if wired to do so; it does not take the place of Durable Task. See the [orchestration guide](orchestration.md#worker-host-setup).
 
 | Resource | Description |
 |---|---|

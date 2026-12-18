@@ -14,6 +14,8 @@ Full step-by-step workflow for adding or modifying a reference data type. Follow
 
 ## Phase 1 — Establish Baseline
 
+Reuse existing Database and CodeGen projects. The `coreex` template does not emit either: when missing and needed for this path, use `coreex-scaffold` to add `coreex-database` and/or `coreex-codegen --refdata-enabled true` with the domain's recorded provider. Add only the missing tools; wiring an already-generated type into a contract does not require either console.
+
 Before any change, bring the persistence baseline to a known good state and identify the scope.
 
 1. Identify the data provider in use: PostgreSQL (`.pgsql` / `snake_case`), SQL Server (`.sql` / `PascalCase`), or Cosmos (`ConfigureProvisionArgs(...)` + container-keyed seed data). Check `*.Database/Program.cs` if unsure.

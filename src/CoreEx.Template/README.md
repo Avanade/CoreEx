@@ -200,7 +200,7 @@ dotnet new coreex-ai --app-folder services/shopping
 
 ## Template 2 -- `coreex` (Solution scaffold)
 
-Scaffolds the shared business-layer core: the `.slnx` solution file, solution-wide configuration files (`.editorconfig`, `Directory.Build.props`, `Directory.Packages.props`), the `Contracts`, `Application`, `Infrastructure` class-library projects, and test projects. Database and CodeGen tooling are separate add-ons; see "Template 10 -- `coreex-codegen`" and "Template 11 -- `coreex-database`" below. The optional `Domain` project is a separate add-on — see "Template 3 -- `coreex-domain`".
+Scaffolds the shared business-layer core: the `.slnx` solution file, solution-wide configuration files (`.editorconfig`, `Directory.Build.props`, `Directory.Packages.props`), the `Contracts`, `Application`, `Infrastructure` class-library projects, and test projects. Database and CodeGen tooling are separate add-ons; see "Template 10 -- `coreex-codegen`" and "Template 11 -- `coreex-database`" below. With a data provider and reference data enabled, `Test.Unit` reads the canonical ref-data seed from `tools/<name>.Database`, so add `coreex-database` before building. With `--data-provider None`, `Test.Unit` instead owns its seed at `tests/<name>.Test.Unit/Data/ref-data.seed.yaml`. The optional `Domain` project is a separate add-on — see "Template 3 -- `coreex-domain`".
 
 Run this **once per domain** from the solution root directory.
 
