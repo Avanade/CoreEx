@@ -44,10 +44,7 @@ reference data, validation, and data access — into a consistent, composable ba
 | `CoreEx.CodeGen` | Dev-time reference-data and CSV/JSON/JSONL generation; EF model templates and relational outbox/operations provisioning for DbEx |
 | `CoreEx.IO` | Host-neutral CSV, streaming JSON document and nested JSONL validation, streamed diagnostics, immutable replay and scoped execution |
 
-**Architecture overview**: layered services (Contracts → Application → Infrastructure) with
-composition-root hosts (Api, Relay, Subscribe). See [samples/docs/layers.md](./samples/docs/layers.md)
-for the full dependency diagram and [samples/docs/patterns.md](./samples/docs/patterns.md) for the
-pattern catalog.
+**Architecture overview**: layered services (Contracts → Application → Infrastructure) with composition-root hosts (Api, Relay, Subscribe). See the [layer guide](./samples/docs/layers.md) and [pattern catalog](./samples/docs/patterns.md). Orders adds an `*.Orchestrator` worker for its post-checkout fulfilment saga; workflows coordinate deterministic steps, while activities delegate business rules and writes to application services. Start with the [messaging guide](./docs/messaging.md#choreography-vs-orchestration) for choosing a coordination style and the [orchestration guide](./docs/orchestration.md) for implementation.
 
 Azure Functions is an additional host option: one `*.Functions` project per deployment, sharing application libraries or standalone with capability-local handlers. Scaffold the empty host/test pair via `coreex-functions` (`--shared-core false` for standalone); use `/coreex-functions` for native HTTP/Service Bus/Blob/Timer capabilities and meaningful tests. Functions-specific examples are executable framework test hosts, not another Contoso domain.
 

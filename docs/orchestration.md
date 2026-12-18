@@ -537,7 +537,7 @@ The Orders sample keeps the orchestration in its own host and the business logic
 | `Contoso.Orders.Application` | Places orders from the Shopping basket event, exposes read and fulfilment services, and defines payment, warehouse and orchestration adapter interfaces; no Durable Task dependency. |
 | `Contoso.Orders.Infrastructure` | Implements the adapters and typed HTTP clients; starts the orchestration through `DurableTaskClient.StartIfAbsentAsync`. |
 | `Contoso.Orders.Api` | Read-only order GET/query endpoints; checkout and order placement are event-driven, not API mutations. |
-| `Contoso.Orders.Relay` | Relays outbox messages to Service Bus (events to the `contoso` topic; commands and replies to the `contoso-orders` queue). |
+| `Contoso.Orders.Relay` | Relays orders' outbox messages to Service Bus: events to `contoso`, the start command to `contoso-orders`, and warehouse commands to `contoso-products`. The Products relay sends the shipment reply to `contoso-orders`. |
 | `Contoso.Orders.Subscribe` | Consumes `basket.checkedout` from the `orders` topic subscription, places the order and writes `order.process`; consumes that command to start the saga and consumes deferred shipment replies to raise orchestration external events. |
 | `Contoso.Orders.Orchestrator` | Durable Task worker host; orchestrators and activities (`OrderTasks.Register`) run the payment-and-dispatch saga. |
 | `Contoso.Products` | Owns warehouse stock and shipment state. The `shipment.request` command persists a pending shipment and its reply context; later dispatch/cancel atomically publishes the reply and shipment event via the Products outbox. |
@@ -559,22 +559,27 @@ sequenceDiagram
     SRelay->>SB: Publish to contoso topic
     SB->>OSub: basket.checkedout
     OSub->>ODB: Place order (id = basket id) + placed event + order.process command
+    ODB-->>ORelay: Read committed outbox messages
     ORelay->>SB: Publish order.process to contoso-orders queue
     SB->>OSub: order.process
     OSub->>DTS: StartIfAbsentAsync(instanceId = order id)
-    DTS->>Orc: Authorize payment activity
-    Orc->>Orc: Request shipment and wait for reply
-    Orc->>ORelay: shipment.request command + reply context (outbox)
+    DTS->>Orc: Run order workflow
+    Orc->>Orc: Authorize payment via activity
+    Orc->>ODB: Request shipment activity enqueues shipment.request with ReplyTo=orders
+    Orc->>Orc: Wait for reply by request ID
+    ODB-->>ORelay: Read committed shipment request
     ORelay->>SB: Publish to contoso-products queue
     SB->>Products: shipment.request
     Products->>PDB: Persist pending shipment + reply context
     Note over Products,PDB: Reply is deferred while warehouse processes the shipment
     Products->>PDB: Dispatch: status + shipment event + succeeded reply (one transaction)
+    PDB-->>PRelay: Read committed reply
     PRelay->>SB: Publish reply to contoso-orders queue
     SB->>OSub: Deferred shipment reply
     OSub->>DTS: Raise external event for order instance
-    DTS->>Orc: Resume to record tracking and capture payment
-    Orc->>ODB: Dispatched state + event (one transaction)
+    DTS->>Orc: Resume on shipment reply
+    Orc->>ODB: Record dispatch activity commits state + event
+    Orc->>Orc: Capture payment using an activity
 ```
 
 Every host that dynamically registers the Infrastructure services registers a `DurableTaskClient` (the adapter's dependency), consistent with how the hosts register every typed HTTP client used by Infrastructure adapters.
@@ -627,28 +632,28 @@ var result = await run.WaitForCompletionAsync();
 result.AssertCompleted();
 ```
 
-`Contoso.Orders.Test.Subscribe` verifies basket-event order placement, command-to-orchestration start and deferred-reply delivery against the DTS emulator; no worker runs, so started instances remain pending and are purged. `Contoso.Test.Aspire` covers the real cross-domain checkout-to-dispatch flow, including payment capture, plus the declined-payment cancellation and stock-return path.
+`Contoso.Orders.Test.Subscribe` verifies basket-event order placement, command-to-orchestration start and deferred-reply delivery against the DTS emulator; no worker runs, so started instances remain pending and are purged. `Contoso.Test.Aspire` exercises the real cross-domain flow: successful dispatch and capture, payment decline and inventory release, warehouse cancellation and payment void, and capture failure after dispatch with an alert and no order cancellation.
 
 ---
 
 ## Running Locally
 
-This repository includes the DTS emulator in [docker-compose.yml](../docker-compose.yml) (task hubs `default` and `orders`). Start it with the container infrastructure:
+This repository includes the DTS emulator in [docker-compose.yml](../docker-compose.yml) (task hubs `default` and `orders`). Start the sample infrastructure:
 
 ```bash
-docker compose up -d dts-emulator
+podman compose -f docker-compose.yml up -d
 ```
 
-For the full cross-domain workflow, start the Aspire AppHost, which wires the real Shopping, Orders and Products hosts plus the local payment-gateway mock:
+For an interactive run, follow the sample's [database setup and Aspire startup guide](https://github.com/Avanade/CoreEx/blob/main/samples/docs/aspire.md). The AppHost wires the real Shopping, Orders and Products hosts plus the local payment-gateway mock:
 
 ```bash
-aspire run --project samples/aspire/Contoso.Aspire
+dotnet run --project samples/aspire/Contoso.Aspire
 ```
 
-Then run the cross-domain smoke tests with the service containers already running:
+For automated coverage, run the Orders tests with the service containers already running but without starting a separate AppHost. The fixture starts its own AppHost and resets its test infrastructure:
 
 ```bash
 dotnet test samples/aspire/Contoso.Test.Aspire --framework net10.0 --filter "FullyQualifiedName~Orders_Checkout"
 ```
 
-The Orders hosts connect to `http://localhost:8080`, task hub `orders`, with `Authentication=None`; the Durable Task dashboard is at `http://localhost:8082`. An existing emulator container must be recreated (`docker compose up -d dts-emulator`) to pick up a task hub change. The payment gateway is a WireMock stub in Aspire; it does not call an external payment service.
+The Orders hosts connect to `http://localhost:8080`, task hub `orders`, with `Authentication=None`; the Durable Task dashboard is at `http://localhost:8082`. An existing emulator container must be recreated when its task hub configuration changes. The payment gateway is a WireMock stub in Aspire; it does not call an external payment service.

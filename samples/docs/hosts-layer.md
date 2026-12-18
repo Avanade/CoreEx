@@ -1,16 +1,19 @@
 # Host Patterns
 
-CoreEx is largely agnostic to the choice of host technology. A domain can be exposed through any combination of host types — API, Outbox Relay, and Subscribe — each as a separate deployable process. All three are implemented here as ASP.NET Core hosts, which provides a consistent model for health checks, OpenTelemetry, and runtime management endpoints, but any .NET host type (Worker Service, console, etc.) would work equally well.
+CoreEx is largely agnostic to the choice of host technology. The samples use ASP.NET Core for API, Outbox Relay, and Subscribe processes to share health checks, OpenTelemetry, and runtime management endpoints. Orders also has an optional Durable Task worker. Use an Aspire AppHost for local process lifecycle, not as the runtime for a business saga.
 
 The host is the **composition root** of the application. It sits above all layers — wiring Contracts, Application, Domain, and Infrastructure together via dependency injection — but it does not reach into those layers directly. Where business operations are needed (API request handling, event subscription processing), the host delegates to Application-layer services; it never bypasses the Application layer to call Infrastructure directly. The host itself contains no business logic.
 
 **Example projects**
 
-| Host type | Products | Shopping | Customers |
-|---|---|---|---|
-| API | [`Contoso.Products.Api`](../src/Contoso.Products.Api) | [`Contoso.Shopping.Api`](../src/Contoso.Shopping.Api) | [`Contoso.Customers.Api`](../src/Contoso.Customers.Api) |
-| Outbox Relay | [`Contoso.Products.Relay`](../src/Contoso.Products.Relay) | [`Contoso.Shopping.Relay`](../src/Contoso.Shopping.Relay) | [`Contoso.Customers.Relay`](../src/Contoso.Customers.Relay) |
-| Subscribe | [`Contoso.Products.Subscribe`](../src/Contoso.Products.Subscribe) | [`Contoso.Shopping.Subscribe`](../src/Contoso.Shopping.Subscribe) | Not implemented |
+| Host type | Products | Shopping | Customers | Orders |
+|---|---|---|---|---|
+| API | [`Contoso.Products.Api`](../src/Contoso.Products.Api) | [`Contoso.Shopping.Api`](../src/Contoso.Shopping.Api) | [`Contoso.Customers.Api`](../src/Contoso.Customers.Api) | [`Contoso.Orders.Api`](https://github.com/Avanade/CoreEx/tree/main/samples/src/Contoso.Orders.Api) |
+| Outbox Relay | [`Contoso.Products.Relay`](../src/Contoso.Products.Relay) | [`Contoso.Shopping.Relay`](../src/Contoso.Shopping.Relay) | [`Contoso.Customers.Relay`](../src/Contoso.Customers.Relay) | [`Contoso.Orders.Relay`](https://github.com/Avanade/CoreEx/tree/main/samples/src/Contoso.Orders.Relay) |
+| Subscribe | [`Contoso.Products.Subscribe`](../src/Contoso.Products.Subscribe) | [`Contoso.Shopping.Subscribe`](../src/Contoso.Shopping.Subscribe) | Not implemented | [`Contoso.Orders.Subscribe`](https://github.com/Avanade/CoreEx/tree/main/samples/src/Contoso.Orders.Subscribe) |
+| Orchestrator | — | — | — | [`Contoso.Orders.Orchestrator`](https://github.com/Avanade/CoreEx/tree/main/samples/src/Contoso.Orders.Orchestrator) |
+
+Orders.Subscribe starts workflows idempotently and forwards warehouse replies. The worker runs deterministic orchestrators and thin activities; Orders application services own the business transitions and outbox writes. See the [Durable Task orchestration guide](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md#project-layout).
 
 ---
 

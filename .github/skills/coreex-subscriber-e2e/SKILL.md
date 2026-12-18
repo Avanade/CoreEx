@@ -1,8 +1,8 @@
 ---
 name: coreex-subscriber-e2e
 description: "Create a complete new event subscriber end-to-end in a single guided workflow: event DTO contract (if new), subscriber handler, optional application service and repository, and integration tests. USE FOR: adding a brand-new subscriber to an existing CoreEx Subscribe host for event-data-sync replication or event-driven business-process choreography. DO NOT USE FOR: command handling (use coreex-command-subscribe-e2e), sending a command (use coreex-command-publish-e2e), modifying an existing subscriber (use coreex-subscriber directly), API endpoint work (use coreex-api-e2e), or setting up the Subscribe host itself (use coreex-scaffold)."
-argument-hint: "Optional: event or command subject, subscriber scenario (command / event-data-sync / business-process)"
-tags: ["coreex", "subscriber", "event", "command", "end-to-end", "vertical-slice", "messaging"]
+argument-hint: "Optional: event subject, subscriber scenario (event-data-sync / business-process)"
+tags: ["coreex", "subscriber", "event", "end-to-end", "vertical-slice", "messaging"]
 ---
 
 <!--
@@ -15,16 +15,16 @@ tags: ["coreex", "subscriber", "event", "command", "end-to-end", "vertical-slice
 
 # CoreEx: Add Subscriber (End-to-End)
 
-Guides you through adding a complete new event or command subscriber in one sitting: resolves requirements through focused interactions, identifies the right scenario path, then invokes the appropriate L1 skills in sequence without repeating answered questions.
+Guides you through adding a complete new event subscriber in one sitting: resolves requirements through focused interactions, identifies the right scenario path, then invokes the appropriate L1 skills in sequence without repeating answered questions.
 
 ## When to Use
 
 - Adding a brand-new subscriber to an existing CoreEx Subscribe host
-- You know the event or command subject and want the full slice — contract, handler, optional orchestration, and tests — in one workflow
-- Covers the event-data-sync and business-process scenarios; for a **command** (queue-based, needs a dedicated receiver in the Subscribe host) prefer [`coreex-command-subscribe-e2e`](../coreex-command-subscribe-e2e/SKILL.md), which also covers topology and Aspire
+- You know the event subject and want the full slice: contract as needed, handler, and tests. For a durable workflow that reacts to the event, use the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)); this skill covers the subscriber boundary, not the workflow.
 
 ## When Not to Use
 
+- Handling an addressed **command** — use [`coreex-command-subscribe-e2e`](../coreex-command-subscribe-e2e/SKILL.md) for the dedicated receiver, topology and Aspire
 - Modifying an existing subscriber handler — invoke `coreex-subscriber` directly
 - Setting up the Subscribe host itself (it does not yet exist) — use `coreex-scaffold`
 - Building an API endpoint — use `coreex-api-e2e`
@@ -42,10 +42,10 @@ For full step-by-step guidance see [`references/workflow.md`](references/workflo
 
 | Step | Skill | Condition |
 |---|---|---|
-| 1 | [`coreex-contract`](../coreex-contract/SKILL.md) | Only if a new event/command DTO type is needed |
+| 1 | [`coreex-contract`](../coreex-contract/SKILL.md) | Only if a new event DTO type is needed |
 | 2 | [`coreex-db-migration`](../coreex-db-migration/SKILL.md) | Only for business-process scenario when a new local entity table is needed (`data-provider ≠ None`) |
 | 3 | [`coreex-repository`](../coreex-repository/SKILL.md) | Only when Step 2 runs |
-| 4 | [`coreex-app-service`](../coreex-app-service/SKILL.md) | Only for command and business-process scenarios that need orchestration beyond a direct adapter/sync call |
+| 4 | [`coreex-app-service`](../coreex-app-service/SKILL.md) | For business-process reactions that need a local application operation |
 | 5 | [`coreex-subscriber`](../coreex-subscriber/SKILL.md) | Always |
 | 6 | [`coreex-test-subscribe`](../coreex-test-subscribe/SKILL.md) | Always |
 
@@ -53,9 +53,8 @@ For full step-by-step guidance see [`references/workflow.md`](references/workflo
 
 | Scenario | Steps that run |
 |---|---|
-| **Command handler** — inbound command triggers an app-service action | 1 (if new DTO) → 4 → 5 → 6 |
 | **Event-data-sync** — inbound event replicates data into a local store via `IXxxSyncAdapter` | 1 (if new DTO) → 5 → 6 |
-| **Business-process choreography** — inbound event triggers a multi-step business process | 1 (if new DTO) → 2 + 3 (if new entity) → 4 → 5 → 6 |
+| **Business-process reaction** — inbound event triggers a local operation, which may hand work off durably | 1 (if new DTO) → 2 + 3 (if new entity) → 4 → 5 → 6 |
 
 ## Key References
 

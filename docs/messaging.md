@@ -221,7 +221,7 @@ A tracked operation gives an HTTP client a durable handle on asynchronous in-dom
 | Question | Prefer |
 |---|---|
 | Does another domain need to know something happened, without the publisher caring who? | Domain event |
-| Does the sender need one specific domain to act, and to know the result? | Command with reply (automatic for quick work, deferred for long-running work) |
+| Does the sender need one specific domain to act, and to know the result? | Command with reply (automatic when a best-effort outcome at settlement is enough, deferred when the outcome must be sent durably) |
 | Does an external client need to poll the progress and result of one domain's asynchronous work? | Tracked operation |
 | Are there several steps, waits, timeouts or compensations whose state must survive restarts? | Orchestration |
 
@@ -235,7 +235,7 @@ In **orchestration**, a central orchestrator owns the process state and decides 
 
 ### Orchestration practices
 
-In Contoso, Shopping publishes `basket.checkedout` without directing what consumers do with it. Orders reacts to that event, then explicitly orchestrates its post-checkout fulfilment saga. Stock reservation and payment authorization can be compensated by returning stock and voiding the authorization. Physical shipment dispatch is the pivot: the goods have gone out, so Orders retries payment capture rather than cancelling the shipment. If capture still fails, Orders leaves the order dispatched and publishes `paymentcapturefailed` for manual intervention.
+In Contoso, Shopping publishes `basket.checkedout` without directing what consumers do with it. Orders reacts to that event, then explicitly orchestrates its post-checkout fulfilment saga. Before dispatch, compensation can release or reverse the checkout reservation and void an existing payment authorization. A dispatch timeout means the outcome is unknown: Orders emits `dispatchoverdue` and keeps waiting rather than cancelling. Physical dispatch is the pivot: the goods have gone out, so Orders records dispatch and retries payment capture rather than cancelling the shipment. If capture still fails, Orders leaves the order dispatched and publishes `paymentcapturefailed` for manual intervention.
 
 ```mermaid
 sequenceDiagram

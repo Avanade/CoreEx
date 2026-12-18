@@ -394,6 +394,6 @@ If alignment is unclear, ask the CoreEx Expert agent.
 
 - [CoreEx Capabilities](capabilities.md) — Detailed feature guide
 - [Application Scaffolding Guide](application-scaffolding-guide.md) — Deep dive on domain structure
-- [Orchestration Guide](orchestration.md) — Aspire and distributed app patterns
+- [Orchestration Guide](orchestration.md) — durable business workflows with the Durable Task SDK; use the [Aspire guide](../samples/docs/aspire.md) for local process orchestration
 - [Aspire sample guide](../samples/docs/aspire.md) — AppHost, `MockHost` and `Test.Aspire` end-to-end tests
 - [Agent Interaction Guide](agent-interaction-guide.md) — How to interact with CoreEx agents effectively

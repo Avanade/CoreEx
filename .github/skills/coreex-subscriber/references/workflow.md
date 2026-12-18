@@ -278,42 +278,27 @@ saga pattern helps choose the right scenario type.
 
 ### What is a Saga?
 
-A saga is a sequence of local transactions across multiple services where each transaction publishes
-a message to trigger the next step. If a step fails, compensating transactions undo prior work. This
-provides eventual consistency without distributed two-phase commits.
+A [saga](https://learn.microsoft.com/en-us/azure/architecture/patterns/saga) coordinates a sequence of local transactions across services. Before the pivot (point of no return), compensating transactions can counteract committed work. After the pivot, retry idempotent steps to drive the workflow forward; do not assume there is a distributed rollback.
 
 There are two coordination styles:
 
 | Style | Description | CoreEx fit |
 |---|---|---|
-| **Choreography** | Each service reacts to events and publishes its own events. No central coordinator. | Event-BusinessProcess subscribers + Outbox relay |
-| **Orchestration** | A central coordinator (e.g., Durable Task, Azure Logic Apps) tells each service what to do. | Orchestrator calls service APIs; services remain passive |
+| **Choreography** | Each service decides what to do in response to messages; there is no central orchestrator. | Business-process subscribers delegate to local services, which can publish their outcomes through the outbox. |
+| **Orchestration** | A central orchestrator owns workflow state and coordinates the participants; they still own their local business operations. | Durable Task activities send commands or call adapters; the orchestrator waits for replies or events and decides what happens next. |
 
 ### Choreography with CoreEx Subscribers
 
-> Example uses an illustrative Shopping/Products reservation flow — substitute your own domains,
-> entities, subjects, and `{solution}` literals.
-
-The Shopping/Products reservation flow is a choreography saga:
-
-1. **Shopping** places an order → publishes `reservation.confirm` command via Outbox relay
-2. **Products** `ReservationConfirmSubscriber` receives it → `IMovementService.ConfirmReservationAsync()` → publishes `movement.confirmed` events via Outbox
-3. **Shopping** (or another service) may subscribe to those events to continue the workflow
-
-Compensation follows the same pattern: Shopping publishes `reservation.cancel`, Products cancels and
-restores inventory.
+In [choreography](https://learn.microsoft.com/en-us/azure/architecture/patterns/choreography), a subscriber can react to a publisher's business event without the publisher naming the consumer or prescribing its action. In Contoso, Shopping publishes `basket.checkedout` and Orders reacts by placing an order. This event-driven handoff is distinct from Shopping's synchronous stock reservation and its addressed `reservation.confirm` command. It is also distinct from the Orders fulfilment saga that starts after the handoff.
 
 **Design rules for choreography:**
-- Each service only knows about its own events — never about the internal state of other services.
+- Depend on other services' published contracts, not on their internal state.
 - Compensating commands/events follow the same subscriber pattern as forward commands.
 - Keep sagas as short as possible — each additional step is another failure point.
 - Idempotency is essential — messages can be replayed; use `ErrorHandler` to handle "already done" gracefully.
 - Limit cross-domain coordination where possible — every saga hop adds latency and failure surface area.
 
-> **Orchestration note:** When coordination complexity exceeds what choreography can handle cleanly,
-> consider a Durable Task-based orchestrator (the CoreEx samples' Aspire setup includes the
-> Durable Task emulator). Orchestration is out of scope for the subscriber skill — it lives in a
-> dedicated orchestrator service, not in subscriber classes.
+> **Orchestration note:** Subscribers may start a durable workflow or forward a reply through `DurableReplySubscriber`; they do not drive its steps. Use the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) for the complete Orders example.
 
 ---
 

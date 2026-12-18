@@ -41,7 +41,7 @@ Developer asks a CoreEx question
    ▼
 Use local cache (always preferred over live GitHub fetches)
    │
-   ├── .github/docs/coreex/*.md           ← 12 architecture/setup docs
+   ├── .github/docs/coreex/*.md           ← architecture/setup docs, including messaging and durable orchestration
    │
    └── .github/docs/coreex/agents/*.md   ← 23 per-package AI guides
               │

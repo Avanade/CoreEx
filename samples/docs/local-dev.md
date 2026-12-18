@@ -252,7 +252,7 @@ When you need all domains running together — for cross-domain request flows, d
 # Ensure infrastructure is running first (see above)
 podman compose -f docker-compose.yml up -d
 
-# Then start the AppHost (starts all 8 hosts as child processes)
+# Then start the AppHost (starts the sample hosts, including the Orders worker)
 aspire run
 # or
 dotnet run --project samples/aspire/Contoso.Aspire

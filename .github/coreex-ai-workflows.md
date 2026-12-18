@@ -30,6 +30,8 @@ This folder contains the AI artefacts that give GitHub Copilot and Claude Code a
 
 The agent uses a local doc cache installed by `dotnet new coreex-ai` and refreshed by `/coreex-docs-sync` to avoid live GitHub fetches on every question. It includes all 23 CoreEx package guides, distinguishing packages referenced by the project from ones it could adopt. See the [agent README](./agents/README.md) for the resolution flowchart, cache structure, and adoption guide.
 
+For business workflows, start with the [messaging decision guide](/.github/docs/coreex/messaging.md#choosing-the-mechanism) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/messaging.md#choosing-the-mechanism)), then use the [Durable Task guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) if the process needs a durable coordinator. Subscriber skills cover message handling and handoff, not implementing the orchestration; there is no dedicated worker template.
+
 ## Instructions
 
 Instructions are passive — no action is needed to activate them. The global file applies to every session; area files are injected automatically based on what you are editing.

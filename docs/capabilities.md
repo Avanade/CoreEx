@@ -1095,7 +1095,7 @@ public class ProductCreatedDomainEvent { ... }
 _mediator.Publish(new ProductCreatedDomainEvent(...)); // In-process
 ```
 
-**Why:** Keep services decoupled and independent. If you need cross-domain orchestration, use integration events and let services react asynchronously.
+**Why:** Keep services decoupled through published contracts. Let participants react to integration events when choreography is enough; use a durable orchestrator when one process needs to own decisions, waits, or compensation. See [choreography vs orchestration](messaging.md#choreography-vs-orchestration).
 
 ---
 
