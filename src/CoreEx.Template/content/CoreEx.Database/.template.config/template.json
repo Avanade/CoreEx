@@ -1,0 +1,193 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "https://github.com/avanade/coreex",
+  "classifications": [ "CoreEx", "Database" ],
+  "identity": "CoreEx.Database",
+  "name": "CoreEx database utilities",
+  "description": "A provider-specific database migration or provisioning console for a CoreEx domain.",
+  "shortName": "coreex-database",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sourceName": "app-name.Database",
+  "preferNameDirectory": false,
+  "symbols": {
+    "domain-name": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "ValueSecondToLastDotDelimited",
+      "replaces": "domain-name"
+    },
+    "domain-name-lower": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "ValueSecondToLastDotDelimitedLower",
+      "replaces": "domain-name-lower"
+    },
+    "db-name": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "ValueSecondToLastDotDelimitedKebabCase",
+      "fileRename": "db-name",
+      "replaces": "db-name"
+    },
+    "pg-schema": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "ValueSecondToLastDotDelimitedSnakeCase",
+      "replaces": "pg-schema"
+    },
+    "date-now": {
+      "type": "generated",
+      "generator": "now",
+      "parameters": {
+        "format": "yyyyMMdd"
+      },
+      "fileRename": "date-now",
+      "replaces": "date-now"
+    },
+    "data-provider": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        { "choice": "SqlServer", "displayName": "SQL Server" },
+        { "choice": "Postgres", "displayName": "PostgreSQL" },
+        { "choice": "Cosmos", "displayName": "Azure Cosmos DB" }
+      ],
+      "defaultValue": "Postgres",
+      "displayName": "Data provider",
+      "description": "Select the provider used by the CoreEx domain."
+    },
+    "implement-sqlserver": {
+      "type": "computed",
+      "value": "data-provider == 'SqlServer'"
+    },
+    "implement-postgres": {
+      "type": "computed",
+      "value": "data-provider == 'Postgres'"
+    },
+    "implement-cosmos": {
+      "type": "computed",
+      "value": "data-provider == 'Cosmos'"
+    },
+    "refdata-enabled": {
+      "type": "parameter",
+      "datatype": "bool",
+      "displayName": "Reference data enabled",
+      "description": "Include reference-data provisioning and seed data.",
+      "defaultValue": "true"
+    },
+    "outbox-enabled": {
+      "type": "parameter",
+      "datatype": "bool",
+      "displayName": "Outbox enabled",
+      "description": "Include transactional outbox provisioning.",
+      "defaultValue": "true"
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(implement-cosmos)",
+          "exclude": [
+            "tools/app-name.Database/dbex.yaml",
+            "tools/app-name.Database/Migrations/**"
+          ]
+        },
+        {
+          "condition": "(implement-sqlserver)",
+          "exclude": [ "tools/app-name.Database/Migrations/*.pgsql" ]
+        },
+        {
+          "condition": "(implement-postgres)",
+          "exclude": [ "tools/app-name.Database/Migrations/*.sql" ]
+        },
+        {
+          "condition": "(!refdata-enabled)",
+          "exclude": [ "tools/app-name.Database/Data/ref-data.seed.yaml" ]
+        }
+      ]
+    }
+  ],
+  "specialCustomOperations": {
+    "*.cs": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "actionableIf": [ "// #if" ],
+            "actionableElse": [ "// #else" ],
+            "actionableElseif": [ "// #elseif", "// #elif" ],
+            "endif": [ "// #endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "*.csproj": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "actionableIf": [ "<!--#if" ],
+            "actionableElse": [ "<!--#else" ],
+            "actionableElseif": [ "<!--#elseif", "<!--#elif" ],
+            "endif": [ "<!--#endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    },
+    "*.yaml": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "actionableIf": [ "# #if" ],
+            "actionableElse": [ "# #else" ],
+            "actionableElseif": [ "# #elseif", "# #elif" ],
+            "endif": [ "# #endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    }
+  },
+  "forms": {
+    "ValueSecondToLastDotDelimited": {
+      "identifier": "replace",
+      "pattern": "^(?:.*\\.)?([^.]+)\\.[^.]+$",
+      "replacement": "$1"
+    },
+    "ValueSecondToLastDotDelimitedLower": {
+      "identifier": "chain",
+      "steps": [ "ValueSecondToLastDotDelimited", "LowerCase" ]
+    },
+    "ValueSecondToLastDotDelimitedKebabCase": {
+      "identifier": "chain",
+      "steps": [ "ValueSecondToLastDotDelimited", "PascalCaseToKebabCase", "LowerCase" ]
+    },
+    "ValueSecondToLastDotDelimitedSnakeCase": {
+      "identifier": "chain",
+      "steps": [ "ValueSecondToLastDotDelimited", "PascalCaseToSnakeCase", "LowerCase" ]
+    },
+    "LowerCase": {
+      "identifier": "lowerCase"
+    },
+    "PascalCaseToKebabCase": {
+      "identifier": "replace",
+      "pattern": "([a-z])([A-Z])",
+      "replacement": "$1-$2"
+    },
+    "PascalCaseToSnakeCase": {
+      "identifier": "replace",
+      "pattern": "([a-z])([A-Z])",
+      "replacement": "$1_$2"
+    }
+  }
+}

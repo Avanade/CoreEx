@@ -121,6 +121,8 @@ Before this skill runs, the repository must already be in one of these states:
 - The `coreex` (solution) template takes the **3-part base name**: `-n Company.Product.Books`. If the current directory is already named `Company.Product.Books`, `-n` can be omitted — the template uses the folder name automatically.
 - Every **addon template** — `coreex-domain` included — takes a **4-part name** with its suffix appended:
   - `coreex-domain -n Company.Product.Books.Domain`
+  - `coreex-database -n Company.Product.Books.Database`
+  - `coreex-codegen -n Company.Product.Books.CodeGen`
   - `coreex-api -n Company.Product.Books.Api`
   - `coreex-relay -n Company.Product.Books.Relay`
   - `coreex-subscribe -n Company.Product.Books.Subscribe`
@@ -161,7 +163,11 @@ Do not pass data-provider/outbox/refdata flags to this template or automatically
 # Step 1: Run the solution template. If the folder is named Avanade.Product.Books, -n can be omitted.
 dotnet new coreex -n Avanade.Product.Books --data-provider SqlServer --messaging-provider ServiceBus --refdata-enabled true --outbox-enabled true --rop-enabled false
 
-# Step 1a (optional): Add the Domain layer when domain complexity warrants DDD.
+# Step 1a (as needed): Add tooling separately from the core business layers.
+dotnet new coreex-database -n Avanade.Product.Books.Database --data-provider SqlServer --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen -n Avanade.Product.Books.CodeGen --data-provider SqlServer --refdata-enabled true
+
+# Step 1b (optional): Add the Domain layer when domain complexity warrants DDD.
 dotnet new coreex-domain -n Avanade.Product.Books.Domain
 dotnet sln Avanade.Product.Books.slnx add src/Avanade.Product.Books.Domain --include-references false
 
@@ -173,7 +179,9 @@ dotnet new coreex-subscribe -n Avanade.Product.Books.Subscribe --data-provider S
 # Step 2a (optional): Add an Aspire AppHost for local orchestration, once the hosts above exist.
 dotnet new coreex-aspire -n Avanade.Product.Books.Aspire --has-api true --has-relay true --has-subscribe true --data-provider SqlServer --messaging-provider ServiceBus
 
-# Step 3: Add host and test projects to the solution file.
+# Step 3: Add tool, host and test projects to the solution file.
+dotnet sln Avanade.Product.Books.slnx add tools/Avanade.Product.Books.Database --solution-folder tools --include-references false
+dotnet sln Avanade.Product.Books.slnx add tools/Avanade.Product.Books.CodeGen --solution-folder tools --include-references false
 dotnet sln Avanade.Product.Books.slnx add src/Avanade.Product.Books.Api --solution-folder hosts --include-references false
 dotnet sln Avanade.Product.Books.slnx add tests/Avanade.Product.Books.Test.Api --solution-folder tests --include-references false
 dotnet sln Avanade.Product.Books.slnx add src/Avanade.Product.Books.Relay --solution-folder hosts --include-references false
@@ -184,7 +192,8 @@ dotnet sln Avanade.Product.Books.slnx add aspire/Avanade.Product.Books.Aspire --
 dotnet sln Avanade.Product.Books.slnx add aspire/Avanade.Product.Books.Aspire.MockHost --include-references false
 dotnet sln Avanade.Product.Books.slnx add aspire/Avanade.Product.Books.Test.Aspire --include-references false
 
-# Step 4: Validate the generated solution.
+# Step 4: Generate reference data after the API host exists, then validate the solution.
+dotnet run --project tools/Avanade.Product.Books.CodeGen
 dotnet build Avanade.Product.Books.slnx
 dotnet test tests/Avanade.Product.Books.Test.Unit
 # Run broader test projects only when their local infrastructure dependencies are available.

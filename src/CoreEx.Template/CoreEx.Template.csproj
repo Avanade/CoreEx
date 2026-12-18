@@ -16,6 +16,8 @@
     <Content Update="content/CoreEx.Domain/.template.config/template.json" Pack="true" />
     <!-- CoreEx.Aspire has no CoreEx NuGet package dependency and no COREEX_VERSION token — pack its template.json directly. -->
     <Content Update="content/CoreEx.Aspire/.template.config/template.json" Pack="true" />
+    <!-- CoreEx.Database is an add-on over the package policy and projects emitted by CoreEx.Core. -->
+    <Content Update="content/CoreEx.Database/.template.config/template.json" Pack="true" />
   </ItemGroup>
 
   <ItemGroup>

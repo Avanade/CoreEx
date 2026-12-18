@@ -17,7 +17,7 @@ A CoreEx microservice for the `domain-name` domain.
 - **Data provider:** None — facade over an external system (no local database)
 <!-- #endif -->
 <!-- #if (refdata-enabled && has-data-provider) -->
-- **Reference data:** Enabled — `tools/app-name.CodeGen/` + `src/app-name.Application/ReferenceDataProvider.g.cs`
+- **Reference data:** Enabled — `src/app-name.Application/ReferenceDataProvider.g.cs`; add the `coreex-codegen` tool to generate the reference-data layer
 <!-- #endif -->
 <!-- #if rop-enabled -->
 - **Railway-oriented programming:** Enabled — services return `Result`/`Result<T>`
@@ -56,23 +56,32 @@ app-name/
 │   ├── app-name.Contracts/        # Public contracts, DTOs, event schemas
 │   ├── app-name.Application/      # Services, validators, repository interfaces
 │   └── app-name.Infrastructure/   # EF Core / Cosmos DB repositories, outbox, external adapters
-<!-- #if has-data-provider -->
-├── tools/
-<!-- #if (refdata-enabled && has-data-provider) -->
-│   ├── app-name.CodeGen/          # Reference data C# generation (reads ref-data.yaml)
-<!-- #endif -->
-<!-- #if implement-cosmos -->
-│   └── app-name.Database/         # Cosmos DB database/container provisioning and seeding
-<!-- #else -->
-│   └── app-name.Database/         # Database migrations and seeding (DbEx)
-<!-- #endif -->
-<!-- #endif -->
 └── tests/
     ├── app-name.Test.Common/      # Shared test infrastructure, seed data and (Service Bus) topology
     └── app-name.Test.Unit/        # Fast isolated unit tests (no I/O)
 ```
 
 Host projects (`app-name.Api`, `app-name.Relay`, `app-name.Subscribe`) are added separately with `dotnet new coreex-api`, `coreex-relay`, and `coreex-subscribe`. See [Adding hosts](#adding-hosts) below.
+
+## Optional developer tools
+
+The `coreex` template contains the business layers and tests only. Add the database utility project when this solution owns a database, using the same provider and feature flags selected for `coreex`, then register it in the solution:
+
+```bash
+dotnet new coreex-database -n app-name.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet sln app-name.slnx add tools/app-name.Database/app-name.Database.csproj --solution-folder tools
+```
+
+Change `--data-provider` to `SqlServer` or `Cosmos` to match this solution. The Database project handles relational migrations for SQL Server/PostgreSQL and container provisioning for Cosmos. Omit it when the data provider is `None`.
+
+When reference data is enabled, add the CoreEx CodeGen project and register it in the solution:
+
+```bash
+dotnet new coreex-codegen -n app-name.CodeGen --refdata-enabled true --data-provider Postgres
+dotnet sln app-name.slnx add tools/app-name.CodeGen/app-name.CodeGen.csproj --solution-folder tools
+```
+
+Use the same provider as the CoreEx domain. For a file-only integration, add `coreex-codegen` without `--refdata-enabled` or `--data-provider`; it then emits no `ref-data.yaml`.
 
 ---
 
@@ -166,6 +175,8 @@ Connection strings are in each host's `appsettings.Development.json` under the `
 <!-- #if implement-cosmos -->
 ## Database
 
+If the optional Database project has not been added yet, follow [Optional developer tools](#optional-developer-tools) first.
+
 The Cosmos DB database and containers are provisioned (not migrated) from code, then seeded — required once on first run and after any container change:
 
 ```bash
@@ -209,6 +220,8 @@ See `tools/app-name.Database/Migrations/` for migration scripts and `tools/app-n
 ---
 
 ## Reference data code generation
+
+If the optional CodeGen project has not been added yet, follow [Optional developer tools](#optional-developer-tools) first.
 
 After editing `tools/app-name.CodeGen/ref-data.yaml`, regenerate the C# reference data layer:
 

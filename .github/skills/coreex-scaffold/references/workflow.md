@@ -354,7 +354,7 @@ State that the workflow will finish by wiring projects into the solution and run
 2. Install `CoreEx.Template` if it is missing.
 3. Always run `--dry-run` before the first real template invocation unless the workspace is empty and the command shape is already obvious.
 4. Stop if the dry-run shows nested root folders, incorrect host names, or a layout that conflicts with the existing repo.
-5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches), then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`).
+5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches). Add `coreex-database` when the selected provider needs database tooling and `coreex-codegen` when reference-data generation is enabled; these are separate add-on projects, not part of `coreex`. Then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`).
 6. For retrofit work, add only the missing hosts unless the user explicitly asked for broader reshaping.
 7. If an Aspire AppHost was requested, run `coreex-aspire` last, after every chosen host template has already been generated -- its `--has-*` flags and generated `Projects.*` references depend on those hosts already existing. Preserve its visible external resources using `CoreEx.UnitTesting`'s `AddExternalConnectionString`; do not replace them with parameter-only `AddConnectionString(name)` calls or duplicate the helper locally. Configure `ConnectionStrings` in the AppHost; Cosmos's resource URL is derived from `AccountEndpoint`, while Compose retains infrastructure lifecycle ownership.
 8. Apply the skill's [Host-Addition Checklist](../SKILL.md#host-addition-checklist) for recording, solution registration, and any IDE-safe deferral; never hand-edit `.slnx`.
@@ -386,6 +386,8 @@ Every addon template — `coreex-domain` included — takes a **4-part name** wi
 
 ```sh
 dotnet new coreex-domain     -n Company.Product.Books.Domain
+dotnet new coreex-database   -n Company.Product.Books.Database
+dotnet new coreex-codegen    -n Company.Product.Books.CodeGen
 dotnet new coreex-api        -n Company.Product.Books.Api
 dotnet new coreex-relay      -n Company.Product.Books.Relay
 dotnet new coreex-subscribe -n Company.Product.Books.Subscribe

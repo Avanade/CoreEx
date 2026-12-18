@@ -124,9 +124,20 @@ Run `dotnet new coreex` from inside your solution folder. The folder name is use
 dotnet new coreex
 ```
 
-That's it — accept all defaults. This gives you PostgreSQL, Azure Service Bus, transactional outbox, and reference data code generation out of the box.
+That's it — accept all defaults. This configures PostgreSQL, Azure Service Bus, transactional outbox, and reference-data support in the business layers.
 
-This emits the solution file, `src/`, `tests/`, `tools/`, `docker-compose.yml`, and config files.
+This emits the solution file, business-layer projects under `src/`, test projects under `tests/`, `docker-compose.yml`, and config files. Database provisioning and CodeGen are separate add-on templates, so the core solution stays buildable without either tool.
+
+For the default PostgreSQL/reference-data setup, add the two optional tools and register them in the solution:
+
+```bash
+dotnet new coreex-database -n Avanade.Hr.People.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen -n Avanade.Hr.People.CodeGen --refdata-enabled true --data-provider Postgres
+dotnet sln Avanade.Hr.People.slnx add tools/Avanade.Hr.People.Database/Avanade.Hr.People.Database.csproj --solution-folder tools
+dotnet sln Avanade.Hr.People.slnx add tools/Avanade.Hr.People.CodeGen/Avanade.Hr.People.CodeGen.csproj --solution-folder tools
+```
+
+Add the Database project only when `--data-provider` is not `None`; add CodeGen when reference-data or generated-file tooling is needed. Match each add-on's provider and feature flags to the core solution.
 
 > **Note:** The scaffold compiles cleanly straight away — `dotnet restore` and `dotnet build` will both succeed. It is, however, an intentional empty shell: the layer structure is in place but there are no entities, no API routes, no EF mappings, and no ref-data types yet. The AI agent in step 7 is what implements your first domain entity and makes the solution functional.
 
@@ -139,7 +150,7 @@ If your project requires a different shape, the full option set is:
 | `--data-provider` | `SqlServer` · `Postgres` · `None` | `Postgres` | `None` for a facade over an external system |
 | `--messaging-provider` | `ServiceBus` · `None` | `ServiceBus` | Azure Service Bus emulator is wired into `docker-compose.yml` when enabled |
 | `--outbox-enabled` | `true` · `false` | `true` | Transactional outbox — commit events atomically with database writes |
-| `--refdata-enabled` | `true` · `false` | `true` | Reference data code generation from `tools/[name].CodeGen/ref-data.yaml` |
+| `--refdata-enabled` | `true` · `false` | `true` | Enables reference-data support; add `coreex-codegen` separately to generate it from `ref-data.yaml` |
 | `--rop-enabled` | `true` · `false` | `false` | Railway-oriented programming — services return `Result`/`Result<T>` |
 
 > **Need a DDD Domain layer?** `coreex` no longer scaffolds `Domain` directly — run `dotnet new coreex-domain` afterwards to add it as a separate project, wire it into the solution with `dotnet sln <name>.slnx add src/<name>.Domain`, and add a project reference from `Application` to the new `Domain` project: `dotnet add src/<name>.Application/<name>.Application.csproj reference src/<name>.Domain/<name>.Domain.csproj`. Without that last step, Application-layer code cannot use the aggregate types at all. Only add a Domain layer when the entity has real invariants to enforce (state machines, cross-property rules) — most CRUD-style entities don't need it.

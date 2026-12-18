@@ -14,9 +14,9 @@ public class EntryPoint
 
         // Reuse the "real" database configured reference data.
 // #if implement-cosmos
-        var jdr = JsonDataReader.ParseYaml<app-name.Database.Program>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.CamelCase));
+        var jdr = JsonDataReader.ParseYaml<app-name.Test.Common.TestData>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.CamelCase));
 // #else
-        var jdr = JsonDataReader.ParseYaml<app-name.Database.Program>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.SnakeCase));
+        var jdr = JsonDataReader.ParseYaml<app-name.Test.Common.TestData>("ref-data.seed.yaml", JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.SnakeCase));
 // #endif
         builder.Services.AddSingleton(new ReferenceDataProviderDecorator(jdr));
 // #endif

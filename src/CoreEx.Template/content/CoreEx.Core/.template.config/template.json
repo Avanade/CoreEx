@@ -195,15 +195,12 @@
             "src/app-name.Application/ReferenceDataProvider.g.cs",
             "src/app-name.Application/Repositories/IReferenceDataRepository.g.cs",
             "src/app-name.Infrastructure/Repositories/ReferenceDataRepository.cs",
-            "tools/app-name.CodeGen/**",
-            "tools/app-name.Database/Data/ref-data.seed.yaml"
+            "tests/app-name.Test.Common/Data/ref-data.seed.yaml"
           ]
         },
         {
           "condition": "(implement-none-data)",
           "exclude": [
-            "tools/app-name.Database/**",
-            "tools/app-name.CodeGen/**",
             "src/app-name.Infrastructure/Repositories/domain-nameDbContext.cs",
             "src/app-name.Infrastructure/Repositories/domain-nameEfDb.cs",
             "src/app-name.Infrastructure/Repositories/domain-nameCosmosDb.cs",
@@ -213,8 +210,6 @@
         {
           "condition": "(implement-cosmos)",
           "exclude": [
-            "tools/app-name.Database/dbex.yaml",
-            "tools/app-name.Database/Migrations/**",
             "src/app-name.Infrastructure/Repositories/domain-nameDbContext.cs",
             "src/app-name.Infrastructure/Repositories/domain-nameEfDb.cs"
           ]
@@ -222,14 +217,6 @@
         {
           "condition": "(!implement-cosmos)",
           "exclude": [ "src/app-name.Infrastructure/Repositories/domain-nameCosmosDb.cs" ]
-        },
-        {
-          "condition": "(implement-sqlserver)",
-          "exclude": [ "tools/app-name.Database/Migrations/*.pgsql" ]
-        },
-        {
-          "condition": "(implement-postgres)",
-          "exclude": [ "tools/app-name.Database/Migrations/*.sql" ]
         },
         {
           "condition": "(!implement-servicebus)",
