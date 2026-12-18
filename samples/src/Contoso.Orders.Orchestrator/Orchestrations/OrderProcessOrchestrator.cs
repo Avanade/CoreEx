@@ -19,6 +19,7 @@ public sealed class OrderProcessOrchestrator : CoreExTaskOrchestrator<OrderProce
     /// <inheritdoc/>
     protected override async Task<string?> OnRunAsync(TaskOrchestrationContext context, OrderProcessRequest input)
     {
+        // Authorize the payment; where declined, the order is cancelled (and the stock returned) by the step itself and the saga ends.
         var status = await CallActivityAsync<string, string?>(context, nameof(AuthorizePaymentActivity), input.OrderId, DurableRetry.DefaultOptions);
         if (status != OrderStatus.Authorized)
         {
@@ -26,9 +27,11 @@ public sealed class OrderProcessOrchestrator : CoreExTaskOrchestrator<OrderProce
             return status;
         }
 
+        // Request the warehouse ship the order (awaiting its deferred reply).
         var requestId = NewRequestId(context);
         await CallActivityAsync(context, nameof(RequestDispatchActivity), new DispatchRequest(input.OrderId, requestId), DurableRetry.DefaultOptions);
 
+        // Wait for the warehouse to dispatch the order (or cancel it); each time the overdue interval elapses a <c>dispatchoverdue</c> event is raised and the wait continues (the same request, so a late reply is still received).
         DurableReply? reply;
         while ((reply = await WaitForReplyAsync(context, requestId, input.DispatchOverdueAfter)) is null)
         {
@@ -40,22 +43,28 @@ public sealed class OrderProcessOrchestrator : CoreExTaskOrchestrator<OrderProce
         {
             var problem = reply.GetProblemDetails();
             var reason = $"Shipment cancelled by the warehouse: {problem?.Detail ?? problem?.Title ?? reply.ErrorCode ?? "no reason provided"}";
+
+            // The warehouse cancelled the shipment, so cancel the order (and return the stock).
             await CallActivityAsync(context, nameof(CancelOrderActivity), new OrderCancellation(input.OrderId, reason), DurableRetry.DefaultOptions);
             Logger.LogInformation("Order {OrderId} cancelled; {Reason}.", input.OrderId, reason);
             return OrderStatus.Cancelled;
         }
 
+        // The order has been dispatched, so record the tracking number and capture the payment.
         await CallActivityAsync(context, nameof(CompleteDispatchActivity), new DispatchCompletion(input.OrderId, reply.GetValue<DispatchedShipment>()?.TrackingNumber), DurableRetry.DefaultOptions);
 
         try
         {
+            // Capture the payment; where it fails, raise an event for operational intervention.
             await CallActivityAsync(context, nameof(CapturePaymentActivity), input.OrderId, DurableRetry.DefaultOptions);
         }
         catch (TaskFailedException ex)
         {
+            // The payment capture failed, so raise an event for operational intervention.
             await CallActivityAsync(context, nameof(PaymentCaptureFailedActivity), new PaymentCaptureFailure(input.OrderId, ex.FailureDetails.ErrorMessage), DurableRetry.DefaultOptions);
         }
 
+        // The order is now dispatched and the payment captured (or failed), so the saga ends.
         Logger.LogInformation("Order {OrderId} dispatched.", input.OrderId);
         return OrderStatus.Dispatched;
     }
