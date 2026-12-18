@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Microservice", "Application" ],
-  "identity": "CoreEx.Solution",
-  "name": "CoreEx Application services",
-  "description": "A solution template for the core application services, tooling, and test projects using CoreEx.",
+  "classifications": [ "CoreEx", "Application", "Solution" ],
+  "identity": "CoreEx.DomainService",
+  "name": "CoreEx domain service foundation",
+  "description": "Creates a CoreEx solution with Contracts, Application, and Infrastructure projects plus Test.Common and Test.Unit. Add host and optional tooling templates to compose a deployable service.",
   "shortName": "coreex",
   "tags": {
     "language": "C#",

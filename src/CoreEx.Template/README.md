@@ -9,7 +9,7 @@
 | Short name | Template | Emits |
 |---|---|---|
 | `coreex-ai` | CoreEx AI assets | `.github/` instructions, prompts, skills, and agents + `.claude/` commands — run at repo root; supports `--app-folder` for monorepos |
-| `coreex` | CoreEx domain-based microservice application | Solution scaffold: `src/` libraries + `tests/` (Test.Common + Test.Unit); no Database or CodeGen projects |
+| `coreex` | CoreEx domain service foundation | Contracts, Application, and Infrastructure projects plus Test.Common and Test.Unit; add host and optional tooling templates to compose a deployable service |
 | `coreex-domain` | CoreEx Domain layer | `src/[name].Domain/` DDD project — add-on, run after `coreex` when domain complexity warrants it |
 | `coreex-api` | CoreEx API host | `src/[name].Api/` host project + `tests/[solution].Test.Api/` integration test project |
 | `coreex-relay` | CoreEx Outbox Relay host | `src/[name].Relay/` host project + `tests/[solution].Test.Relay/` integration test project |

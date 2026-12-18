@@ -267,7 +267,7 @@ dotnet new coreex-aspire    -n Company.Product.Books.Aspire --has-api ... --has-
 | CoreEx AI workflow assets | `coreex-ai` | Installs the `.github/` instructions, skills, prompts, agents, and docs cache, plus `.claude/` commands — run at repo root before or after scaffolding |
 | CoreEx solution baseline | `coreex-solution` | Root solution/build/package conventions and Test.Common by default, without business layers |
 | CoreEx code-generation console | `coreex-codegen` | Independent design-time tool; explicit File generation requires no database/ref-data |
-| CoreEx Application services | `coreex` | Scaffolds the implementation layers (Contracts, Application, Infrastructure, etc.) |
+| CoreEx domain service foundation | `coreex` | Scaffolds Contracts, Application, Infrastructure, Test.Common, and Test.Unit; add host templates to compose a deployable service |
 | CoreEx Domain layer | `coreex-domain` | Adds a Domain project for DDD — run after `coreex`, wire via `dotnet sln add` |
 | CoreEx API host | `coreex-api` | Adds an ASP.NET Core API host |
 | CoreEx Outbox Relay host | `coreex-relay` | Adds an outbox relay host |
