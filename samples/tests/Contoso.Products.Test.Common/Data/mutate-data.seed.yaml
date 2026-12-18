@@ -36,7 +36,8 @@ products:
     - { inventory_id: ^1, qty_on_hand: 3 }
     - { inventory_id: ^16, qty_on_hand: 1 }
     - { inventory_id: ^24, qty_on_hand: 3 }
-    - { inventory_id: ^28, qty_on_hand: 5 }
+    # Shopping, MCP, and Orders checkouts share this stock in Test.Aspire.
+    - { inventory_id: ^28, qty_on_hand: 20 }
   - movement:
     - { movement_id: ^1, product_id: ^1, quantity: -2, reference_id: ^1000, movement_kind_code: I, movement_status_code: P, unit_of_measure_code: EA }
     - { movement_id: ^2, product_id: ^6, quantity: -1, reference_id: ^1000, movement_kind_code: I, movement_status_code: P, unit_of_measure_code: EA }

@@ -2,24 +2,15 @@ namespace Contoso.Test.Aspire;
 
 public partial class E2ETest
 {
-    private string _mcpEndpoint = string.Empty;
-
     [Test]
     public async Task Contoso_Mcp_FullBasketLifecycle()
     {
-        Test.Checkpoint("Increase inventory for the seeded, active Product used by the MCP basket scenario.");
         var productId = 28.ToGuid().ToString();
-        Test.Http(_productsApi)
-            .Run(HttpMethod.Post, "/api/inventory/adjust", new MovementRequest
-            {
-                Id = Runtime.NewGuid().ToString(),
-                Products = new() { { productId, new MovementRequestProduct { Quantity = 5, UnitOfMeasureCode = "EA" } } }
-            })
-            .AssertOK();
+        var app = await Test.GetDistributedApplicationAsync().ConfigureAwait(false);
 
         await using var client = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
         {
-            Endpoint = new Uri($"{_mcpEndpoint}/mcp"),
+            Endpoint = new Uri(app.GetEndpoint("contoso-mcp", "http"), "/mcp"),
             EnableStandaloneGetStream = false
         })).ConfigureAwait(false);
 

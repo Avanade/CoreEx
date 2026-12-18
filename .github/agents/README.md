@@ -43,7 +43,7 @@ Use local cache (always preferred over live GitHub fetches)
    │
    ├── .github/docs/coreex/*.md           ← architecture/setup docs, including messaging and durable orchestration
    │
-   └── .github/docs/coreex/agents/*.md   ← 23 per-package AI guides
+   └── .github/docs/coreex/agents/*.md    ← per-package AI guides
               │
     inspect project package references
     to distinguish:
@@ -59,7 +59,7 @@ The manifest records only `coreex-version`. Package adoption is determined from 
 
 `CoreEx.Template` packages the documentation at release time. `coreex-ai` installs it; `/coreex-docs-sync` reinstalls the bundle from the release matching the project's CoreEx NuGet version.
 
-**`.github/docs/coreex/`** — 14 architecture/setup docs:
+**`.github/docs/coreex/`** — architecture/setup docs:
 
 | File | Content |
 |------|---------|
