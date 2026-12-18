@@ -80,12 +80,13 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
     {
         MockAuthorize("approved", "AUTH-5003");
         var @void = MockVoid("AUTH-5003");
+        var warehouseReason = new string('x', 600);
 
         await using var run = await StartAsync("ORD-5003");
 
         // The warehouse cancels the shipment (a failed deferred reply); the saga compensates: void the payment, return the stock and cancel the order.
         var requestId = await WaitForShipmentRequestAsync("ORD-5003");
-        await RaiseReplyAsync(run, EventData.CreateFailedReply(CreateReplyContext("ORD-5003", requestId), new CoreEx.Http.Abstractions.ProblemDetails { Title = "Shipment cancelled.", Detail = "Damaged in warehouse.", ErrorCode = "shipment-cancelled" }));
+        await RaiseReplyAsync(run, EventData.CreateFailedReply(CreateReplyContext("ORD-5003", requestId), new CoreEx.Http.Abstractions.ProblemDetails { Title = "Shipment cancelled.", Detail = warehouseReason, ErrorCode = "shipment-cancelled" }));
 
         var result = await run.WaitForCompletionAsync();
         result.AssertCompleted();
@@ -93,10 +94,32 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
 
         var order = await GetOrderAsync("ORD-5003");
         order.StatusCode.Should().Be(OrderStatus.Cancelled);
-        order.CancelReason.Should().Be("Shipment cancelled by the warehouse: Damaged in warehouse.");
+        order.CancelReason.Should().StartWith("Shipment cancelled by the warehouse: ");
+        order.CancelReason!.Length.Should().Be(500);
 
         @void.Verify();
         (await GetOutboxEventTypesAsync("ORD-5003")).Should().BeEquivalentTo(["contoso.orders.order.authorized.v1", "contoso.products.shipment.request.v1", "contoso.orders.order.cancelled.v1", "contoso.products.stock.return"]);
+    }
+
+    [TestCase("{}")]
+    [TestCase("{\"status\":\"processing\"}")]
+    [TestCase("{\"status\":\"approved\"}")]
+    public async Task OrderProcess_InvalidPaymentResponse_FailsWithoutCancelling(string responseJson)
+    {
+        _payments.Request(HttpMethod.Post, "api/payments/authorizations")
+            .WithAnyBody()
+            .Respond.With(responseJson, HttpStatusCode.OK, "application/json");
+
+        await using var run = await StartAsync("ORD-5006");
+
+        var result = await run.WaitForCompletionAsync();
+        result.AssertFailed().AssertFailureCausedBy<BusinessException>();
+
+        var order = await GetOrderAsync("ORD-5006");
+        order.StatusCode.Should().Be(OrderStatus.Placed);
+        order.CancelReason.Should().BeNull();
+        order.PaymentAuthorizationId.Should().BeNull();
+        (await GetOutboxEventTypesAsync("ORD-5006")).Should().BeEmpty();
     }
 
     [Test]

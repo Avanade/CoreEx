@@ -13,9 +13,18 @@ public class PaymentAdapter(PaymentsHttpClient client) : IPaymentAdapter
     public async Task<PaymentAuthorization> AuthorizeAsync(Order order, CancellationToken ct = default)
     {
         var response = await _client.AuthorizeAsync(new PaymentAuthorizeRequest { Reference = order.ThrowIfNull().Id, CustomerId = order.CustomerId, Amount = order.Total }, GetIdempotencyKey(order, "authorize"), ct).ConfigureAwait(false);
-        return string.Equals(response.Status, PaymentAuthorizeResponse.ApprovedStatus, StringComparison.OrdinalIgnoreCase)
-            ? new PaymentAuthorization(true, response.Id.ThrowIfNullOrEmpty(), null)
-            : new PaymentAuthorization(false, null, response.DeclineReason);
+        if (string.Equals(response.Status, PaymentAuthorizeResponse.ApprovedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrEmpty(response.Id))
+                throw new BusinessException("The payment gateway approved the authorization without returning an authorization identifier.");
+
+            return new PaymentAuthorization(true, response.Id, null);
+        }
+
+        if (string.Equals(response.Status, PaymentAuthorizeResponse.DeclinedStatus, StringComparison.OrdinalIgnoreCase))
+            return new PaymentAuthorization(false, null, response.DeclineReason);
+
+        throw new BusinessException($"The payment gateway returned an unknown authorization status '{response.Status ?? "<missing>"}'.");
     }
 
     /// <inheritdoc/>

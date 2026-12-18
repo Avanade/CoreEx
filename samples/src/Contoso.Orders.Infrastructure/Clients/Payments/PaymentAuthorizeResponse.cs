@@ -11,6 +11,11 @@ public class PaymentAuthorizeResponse
     public const string ApprovedStatus = "approved";
 
     /// <summary>
+    /// Gets the declined status value.
+    /// </summary>
+    public const string DeclinedStatus = "declined";
+
+    /// <summary>
     /// Gets or sets the authorization identifier.
     /// </summary>
     public string? Id { get; set; }

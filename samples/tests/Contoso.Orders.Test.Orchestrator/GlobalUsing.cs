@@ -1,5 +1,6 @@
 global using AwesomeAssertions;
 global using Contoso.Orders.Application.Adapters.Products;
+global using Contoso.Orders.Application.Adapters.Payments;
 global using Contoso.Orders.Application.Interfaces;
 global using Contoso.Orders.Contracts;
 global using Contoso.Orders.Infrastructure.Adapters.Processing;

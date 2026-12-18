@@ -6,6 +6,8 @@ namespace Contoso.Orders.Application;
 [ScopedService<IOrderFulfilmentService>]
 public class OrderFulfilmentService(IUnitOfWork unitOfWork, IOrderRepository repository, IPaymentAdapter paymentAdapter, IWarehouseAdapter warehouseAdapter, ILogger<OrderFulfilmentService> logger) : IOrderFulfilmentService
 {
+    private const int MaxCancelReasonLength = 500;
+
     private readonly IUnitOfWork _unitOfWork = unitOfWork.ThrowIfNull();
     private readonly IOrderRepository _repository = repository.ThrowIfNull();
     private readonly IPaymentAdapter _paymentAdapter = paymentAdapter.ThrowIfNull();
@@ -130,7 +132,7 @@ public class OrderFulfilmentService(IUnitOfWork unitOfWork, IOrderRepository rep
     private Task CancelOrderAsync(Order order, string reason, CancellationToken ct)
     {
         order.StatusCode = OrderStatus.Cancelled;
-        order.CancelReason = reason;
+        order.CancelReason = reason.Length <= MaxCancelReasonLength ? reason : reason[..(char.IsHighSurrogate(reason[MaxCancelReasonLength - 1]) ? MaxCancelReasonLength - 1 : MaxCancelReasonLength)];
         return UpdateAsync(order, "Cancelled", ct, () => _warehouseAdapter.ReturnStock(order.Id!));
     }
 
