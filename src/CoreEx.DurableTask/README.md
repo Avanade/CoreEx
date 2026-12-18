@@ -8,7 +8,7 @@
 
 For CoreEx-aware retries, call `services.AddDurableTaskExceptionPropertiesProvider()` in the worker services; it registers `CoreExExceptionPropertiesProvider` as the singleton `IExceptionPropertiesProvider` unless one is already registered. Durable Task Scheduler and the Azure Functions Durable extension then persist CoreEx error and transient flags in activity failure details.
 
-For tracing, call `builder.WithCoreExDurableTaskTelemetry()` in worker hosts and in hosts using the `DurableTaskClient`; it adds the Durable Task SDK `Microsoft.DurableTask` source (orchestration, activity and client spans). CoreEx does not add its own orchestration or activity spans: orchestrator spans would duplicate on every replay, and the work within an activity is traced by the CoreEx instrumentation it invokes.
+For tracing, call `builder.WithCoreExDurableTaskTelemetry()` in worker hosts and in hosts using the `DurableTaskClient`; it adds the Durable Task SDK `Microsoft.DurableTask` source (orchestration, activity and client spans). The worker's `CompleteActivityTask` / `CompleteOrchestratorTask` calls to the Scheduler run outside any orchestration span, so the HTTP client instrumentation exports them as standalone root traces; this is expected SDK behavior and is not filtered, as the gRPC method is only known after the sampling decision. CoreEx does not add its own orchestration or activity spans: orchestrator spans would duplicate on every replay, and the work within an activity is traced by the CoreEx instrumentation it invokes.
 
 The SDK has no worker middleware, and orchestration tags are not visible to activities, so CoreEx metadata (correlation, tenant, user and an optional deferred reply context) travels within a serializable input envelope. Base classes unwrap the envelope: the orchestrator forwards it to activities and sub-orchestrations, and the activity establishes the scoped `ExecutionContext` from it before executing.
 
@@ -22,7 +22,7 @@ The SDK has no worker middleware, and orchestration tags are not visible to acti
 
 - 🧭 **Execution context propagation**: `DurableContext` captures and re-applies correlation, tenant and user; `CoreExTaskActivity` makes the scoped `ExecutionContext` current with correlation logging and trace tagging.
 - 🔁 **Idempotent starts**: `StartIfAbsentAsync` uses the backend instance-id reuse policy, so an existing instance is never terminated or replaced.
-- 📨 **Awaiting command replies**: `WaitForReplyAsync` waits on a per-request wait name (`Reply:{requestId}`; the Durable Task external event name, not a message title) with a durable timeout, supporting concurrent (fan-out) requests; `DurableReplySubscriber` raises received replies on the awaiting instance.
+- 📨 **Awaiting command replies**: `WaitForReplyAsync` waits on a per-request wait name (`Reply:{requestId}`; the Durable Task external event name, not a message title) with a durable timeout, supporting concurrent (fan-out) requests; `DurableReplySubscriber` raises received replies on the awaiting instance. The reply retains its event trace context; activities called after the reply is received (through the base orchestrator) automatically add a span link to the trace that produced it, without changing the orchestration parentage.
 - ↩️ **Owning a deferred reply**: `DurableContext.Reply` carries the requester's `EventReplyContext` so the final activity creates the reply and publishes it through the transactional outbox with the completion state.
 
 ## Key types
@@ -37,7 +37,8 @@ The SDK has no worker middleware, and orchestration tags are not visible to acti
 | **[`CoreExExceptionPropertiesProvider`](./CoreExExceptionPropertiesProvider.cs)** | Adds CoreEx exception flags and error metadata to Durable Task failure details for retry classification. |
 | **[`DurableRetry`](./DurableRetry.cs)** | Creates activity retry options that classify CoreEx and unclassified failures, with configurable fail-fast exception types. |
 | **[`DurableTaskClientExtensions`](./DurableTaskClientExtensions.cs)** | `StartIfAbsentAsync`, and best-effort `TryRaiseEventAsync`/`TryRaiseReplyAsync`. |
-| **[`DurableReply`](./DurableReply.cs)** | Command reply external-event payload (outcome, error code, data). |
+| **[`DurableReply`](./DurableReply.cs)** | Command reply external-event payload (outcome, error code, data and trace context). |
+| **[`DurableTraceLink`](./DurableTraceLink.cs)** | Received reply trace context carried in the `DurableContext` (`Link`); activities add it as a span link without reparenting. |
 | **[`DurableReplySubscriber`](./DurableReplySubscriber.cs)** | Subscriber base (sealed receive) raising received replies on the awaiting orchestration instance; for custom processing, compose `DurableReply.TryCreate` and `TryRaiseReplyAsync` in your own subscriber. |
 
 ## Usage

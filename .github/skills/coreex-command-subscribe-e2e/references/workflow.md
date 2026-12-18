@@ -127,7 +127,7 @@ When an `aspire/` folder exists, invoke [`coreex-aspire`](../../coreex-aspire/SK
 
 1. Add the queue (session-enabled) to the Aspire topology class, same name.
 2. The Subscribe host must be in the AppHost with `WithReference` to the service bus and its database (existing pattern).
-3. **Publisher in the AppHost**: the E2E drives the publishing operation over HTTP and polls the **effect in this domain** (bounded loop) — that proves outbox → relay → queue → subscriber end to end.
+3. **Publisher in the AppHost**: the E2E drives the publishing operation over HTTP and polls the **effect in this domain** with `Test.EventuallyAsync` and an explicit finite timeout — that proves outbox → relay → queue → subscriber end to end.
 4. **Publisher external**: cannot E2E the origin; drive the effect only if a stub/simulated send is feasible, otherwise state the limitation.
 5. **Handler makes outbound HTTP calls**: in-AppHost domain → `WithReference` + `https+http://{resource}`; third party → MockHost + `WithMockHostEnvironment(...)` + `app.HttpMock(...)` stubs. See [`/.github/instructions/coreex-aspire.instructions.md`](/.github/instructions/coreex-aspire.instructions.md).
 

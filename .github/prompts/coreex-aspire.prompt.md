@@ -17,7 +17,7 @@ Use `.github/skills/coreex-aspire/SKILL.md` and its referenced workflow as the a
 Operational contract:
 - Read the solution-root `AGENTS.md` **Feature Configuration** first; inspect the existing `aspire/` projects before asking anything.
 - Decide every HTTP call outside the domain explicitly: an in-AppHost domain uses `WithReference` (no stub); a third party or out-of-AppHost domain uses the MockHost with `WithMockHostEnvironment` and `app.HttpMock` stubs.
-- Use the `OnBeforeStartAsync` / `OnAfterStartAsync` lifecycle with `app.*` helpers; poll asynchronous effects with a bounded loop.
+- Use the `OnBeforeStartAsync` / `OnAfterStartAsync` lifecycle with `app.*` helpers; poll asynchronous effects with `Test.EventuallyAsync` and an explicit finite timeout.
 - If any prompt text conflicts with the skill, the skill wins.
 
 Outcome:

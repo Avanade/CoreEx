@@ -54,17 +54,14 @@ public partial class E2ETest
 
     private async Task WaitForDocumentAsync(Npgsql.NpgsqlDataSource source, string id, string? expected, CancellationToken cancellationToken = default)
     {
-        for (var attempt = 0; attempt < 90; attempt++)
+        await Test.EventuallyAsync(async token =>
         {
             await using var command = source.CreateCommand("SELECT document FROM products.product_search WHERE product_id = $1 AND profile = $2 AND recipe = $3");
             command.Parameters.AddWithValue(id);
             command.Parameters.AddWithValue(OllamaHttpClient.Profile);
             command.Parameters.AddWithValue(Contoso.Products.Application.Search.ProductSearchDocument.TemplateVersion);
-            var document = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
-            if (expected is null ? document is null : document?.Contains(expected, StringComparison.Ordinal) == true)
-                return;
-            Test.Delay(1000, $"Waiting for product '{id}' search projection after outbox delivery; poll {attempt + 1}/90.");
-        }
-        Assert.Fail($"Search projection for product '{id}' did not {(expected is null ? "disappear" : "contain the current description")} after 90 polls.");
+            return await command.ExecuteScalarAsync(token).ConfigureAwait(false) as string;
+        }, document => expected is null ? document is null : document?.Contains(expected, StringComparison.Ordinal) == true,
+            timeout: TimeSpan.FromSeconds(90), interval: TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
     }
 }

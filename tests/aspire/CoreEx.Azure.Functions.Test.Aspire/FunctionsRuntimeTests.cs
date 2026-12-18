@@ -153,19 +153,9 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
         var first = SendIdempotentAsync(id, "wait", id);
         try
         {
-            var entered = false;
-            for (var attempt = 0; attempt < 100; attempt++)
-            {
-                if (await ReadIdempotencyCountAsync(id) == 1)
-                {
-                    entered = true;
-                    break;
-                }
+            await Test.EventuallyAsync(_ => ReadIdempotencyCountAsync(id), count => count == 1,
+                timeout: TimeSpan.FromSeconds(10), interval: TimeSpan.FromMilliseconds(100));
 
-                await Task.Delay(100);
-            }
-
-            entered.Should().BeTrue("the first request must be inside application execution before sending the duplicate");
             using var duplicate = await SendIdempotentAsync(id, "wait", id);
             await AssertIdempotencyProblemAsync(duplicate, HttpStatusCode.Conflict);
             (await ReadIdempotencyCountAsync(id)).Should().Be(1);
@@ -313,18 +303,14 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
             message.ApplicationProperties[header] = traceParent;
 
         await sender.SendMessageAsync(message);
-        var timer = Stopwatch.StartNew();
-        while (timer.Elapsed < TimeSpan.FromSeconds(60))
+        await Test.EventuallyAsync(async cancellationToken =>
         {
-            using var response = await _client.GetAsync($"/api/trace/{message.MessageId}");
+            using var response = await _client.GetAsync($"/api/trace/{message.MessageId}", cancellationToken);
             if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                await Task.Delay(100);
-                continue;
-            }
+                return false;
 
             response.EnsureSuccessStatusCode();
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
             var before = document.RootElement.GetProperty("before");
             var after = document.RootElement.GetProperty("after");
             var processing = document.RootElement.GetProperty("processing");
@@ -342,11 +328,8 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
             var alreadyConnected = beforeContexts.Contains(producer) || beforeParents.Contains(producer) || beforeLinks.Contains(producer);
             afterLinks.Count(link => link == producer).Should().Be(alreadyConnected ? beforeLinks.Count(link => link == producer) : 1);
             TestContext.Out.WriteLine($"Trace header={header}; host already connected={alreadyConnected}; producer links before={beforeLinks.Count(link => link == producer)}, after={afterLinks.Count(link => link == producer)}.");
-            return;
-        }
-
-        Test.Checkpoint("Service Bus tracing observation timed out.");
-        Assert.Fail("The real Functions invocation did not publish its trace observation within 60 seconds.");
+            return true;
+        }, observed => observed, timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromMilliseconds(100));
     }
 
     [TestCase(false)]

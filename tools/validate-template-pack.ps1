@@ -774,7 +774,7 @@ $testScenarios = @(
                 "src/App.Api/Program.cs"          = "AddNamedDestinationProvider"
                 "src/App.Subscribe/Program.cs"    = "WithKeyedSubscribedSubscriber"
                 "tests/App.Test.Common/ServiceBus.cs" = "CreateTopicOptions"
-                "aspire/App.Test.Aspire/HostTests.cs" = "must report healthy"
+                "aspire/App.Test.Aspire/HostTests.cs" = "Test.EventuallyAsync"
             }
             FileNotContains = @{
                 "aspire/App.Test.Aspire/HostTests.cs" = "BeOneOf"

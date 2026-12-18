@@ -69,6 +69,20 @@ public sealed record DurableReply
     public string? DataRefContentType { get; init; }
 
     /// <summary>
+    /// Gets the reply event's W3C trace parent, when supplied; activities called after the reply is received are linked to it (see <see cref="DurableContext.WithReplyLink(DurableReply?)"/>).
+    /// </summary>
+    [JsonPropertyName("traceParent")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TraceParent { get; init; }
+
+    /// <summary>
+    /// Gets the reply event's W3C trace state, when supplied.
+    /// </summary>
+    [JsonPropertyName("traceState")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TraceState { get; init; }
+
+    /// <summary>
     /// Indicates whether the <see cref="Outcome"/> is <see cref="EventReplyOutcome.Succeeded"/>.
     /// </summary>
     [JsonIgnore]
@@ -109,7 +123,9 @@ public sealed record DurableReply
             DataBase64 = @event.Data is not null && text is null ? Convert.ToBase64String(@event.Data.ToMemory().Span) : null,
             DataContentType = @event.Data?.MediaType,
             DataRef = @event.DataRef,
-            DataRefContentType = @event.DataRef is null ? null : @event.DataRefContentType
+            DataRefContentType = @event.DataRef is null ? null : @event.DataRefContentType,
+            TraceParent = @event.TraceParent,
+            TraceState = @event.TraceState
         };
 
         return true;
