@@ -153,21 +153,14 @@ public async Task Checkout_ConfirmsReservation()
     Test.Checkpoint("Checkout the basket; the reservation is confirmed asynchronously via the outbox, Service Bus and the Products Subscribe host.");
     var basket = Test.Http<Basket>("shopping-api").Run(HttpMethod.Post, $"/api/baskets/{basketId}/checkout").AssertOK().Value!;
 
-    var movements = GetMovements(basket.Id!);
-    for (var attempt = 1; movements.Any(m => m.Status != MovementStatus.Confirmed); attempt++)
-    {
-        if (attempt > 10) Assert.Fail("The reservation was not confirmed after 10 attempts.");
-        Test.Delay(1000, $"Waiting for the reservation to be confirmed; iteration {attempt}.");
-        movements = GetMovements(basket.Id!);
-    }
+    var movements = await Test.EventuallyAsync(_ => GetMovementsAsync(basket.Id!),
+        value => value.Any(m => m.Status == MovementStatus.Confirmed),
+        timeout: TimeSpan.FromSeconds(10), interval: TimeSpan.FromSeconds(1));
 
     // Third-party stub only: poll the MockHost's WireMock journal for a call to *this* route addressed to *this* recipient.
     var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-    for (var attempt = 1; !await SendReceivedAsync(api, email).ConfigureAwait(false); attempt++)
-    {
-        if (attempt > 30) Assert.Fail($"No mail-send request addressed to '{email}' was received after 30 attempts.");
-        Test.Delay(1000, $"Waiting for the mail-send request; iteration {attempt}.");
-    }
+    await Test.EventuallyAsync(_ => SendReceivedAsync(api, email), received => received,
+        timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1));
 }
 
 private static async Task<bool> SendReceivedAsync(WireMock.Client.IWireMockAdminApi api, string email)
@@ -177,7 +170,7 @@ private static async Task<bool> SendReceivedAsync(WireMock.Client.IWireMockAdmin
 }
 ```
 
-- Bounded loop of `Test.Delay(ms, reason)` (e.g. 10 x 1 s), failing with `Assert.Fail` — never an unbounded wait or an unexplained `Thread.Sleep`.
+- Prefer `Test.EventuallyAsync(action, condition, timeout, interval)` to handwritten retry loops. Set an explicit finite timeout and interval; the action should return an expected not-ready observation (such as `null` for a 404), while unexpected errors propagate. Its timeout reports the attempt count and last completed observation.
 - `Test.Checkpoint(...)` narrates each step in the output; use it as the sample E2E does.
 - `Test.HttpMock("mock-host", "http").GetAdminApiAsync()` + `GetRequestsAsync()` inspects the WireMock request journal to prove a stubbed third-party route was really called. Match on the request `Path` **and** a body fragment unique to the flow (e.g. the recipient) — path alone proves nothing once other flows hit the same stub. This replaces log scraping (`AssertLogContains`), which is fragile. The test method becomes `async Task`.
 - Assert the **effect in the consuming host** (via its API), not the broker: the Aspire tester has no peek helper. Broker delivery of a specific message is a `*.Test.Relay` concern.

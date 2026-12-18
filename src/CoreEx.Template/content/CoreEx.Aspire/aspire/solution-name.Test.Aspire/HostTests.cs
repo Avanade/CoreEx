@@ -55,16 +55,13 @@ public class HostTests : WithAspireTester<Projects.solution-name-underscore_Aspi
 
     private async Task AssertHealthyAsync(string resourceName, string path)
     {
-        for (var attempt = 0; attempt < 60; attempt++)
+        await Test.EventuallyAsync(async _ =>
         {
-            var response = Test.Http(resourceName).Run(HttpMethod.Get, path);
-            if (response.Response.StatusCode != HttpStatusCode.ServiceUnavailable || attempt == 59)
-            {
-                response.Response.StatusCode.Should().Be(HttpStatusCode.OK, $"{resourceName} {path} must report healthy");
-                return;
-            }
+            var response = await Test.Http(resourceName).RunAsync(HttpMethod.Get, path).ConfigureAwait(false);
+            if (response.Response.StatusCode != HttpStatusCode.ServiceUnavailable)
+                response.AssertOK();
 
-            await Task.Delay(TimeSpan.FromSeconds(1));
-        }
+            return response.Response.StatusCode;
+        }, statusCode => statusCode == HttpStatusCode.OK, timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
     }
 }

@@ -99,22 +99,17 @@ public partial class E2ETest
 
     private async Task WaitForOperationStatusAsync(string location, string expected, int maxAttempts = 60)
     {
-        string? status = null;
-        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        await Test.EventuallyAsync(async cancellationToken =>
         {
-            var content = await Test.Http(_productsApi).Run(HttpMethod.Get, location).AssertOK().Response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var response = await Test.Http(_productsApi).RunAsync(HttpMethod.Get, location).ConfigureAwait(false);
+            response.AssertOK();
+            var content = await response.Response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             using var doc = JsonDocument.Parse(content);
-            status = doc.RootElement.GetProperty("status").GetString();
-            if (status == expected)
-                return;
-
+            var status = doc.RootElement.GetProperty("status").GetString();
             if (status is "failed" or "canceled" or "expired")
                 Assert.Fail($"Operation '{location}' reached terminal status '{status}' rather than '{expected}': {content}");
 
-            if (attempt < maxAttempts)
-                Test.Delay(1000, $"Waiting for operation '{location}' to be '{expected}' (currently '{status}'); iteration {attempt} of {maxAttempts}.");
-        }
-
-        Assert.Fail($"Operation '{location}' did not reach '{expected}' after {maxAttempts} polls (last '{status}'). Expected path: Products outbox -> Products Relay -> contoso-products command queue -> Products Subscribe (DatabaseOperationSubscriberBehavior).");
+            return status;
+        }, status => status == expected, timeout: TimeSpan.FromSeconds(maxAttempts), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
     }
 }

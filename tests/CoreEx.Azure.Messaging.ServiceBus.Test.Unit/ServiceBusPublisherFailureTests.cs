@@ -77,6 +77,29 @@ public class ServiceBusPublisherFailureTests
     }
 
     [Test]
+    public async Task PublishAsync_ConvertedPartitionKey_SetsPartitionKeyBeforeSessionId()
+    {
+        var sender = new StubSender((_, _) => null);
+        var publisher = CreatePublisher(sender);
+        var expectedSessionId = CoreEx.Data.PartitionKey.GetPartitionIdAsString("order-123", 4);
+        publisher.SessionIdStrategy = ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId;
+        publisher.SessionIdPartitionSize = 4;
+        publisher.ConfigureMessage = (_, _, message) =>
+        {
+            message.PartitionKey.Should().Be(expectedSessionId);
+            message.SessionId.Should().Be(expectedSessionId);
+        };
+        var @event = CoreEx.Events.EventData.CreateEvent("Entity", "Action").WithPartitionKey("order-123");
+        @event.Source = new Uri("urn:test");
+        publisher.Add("unit-test", @event);
+
+        using var listener = new ServiceBusEventListener();
+        await publisher.PublishAsync();
+
+        listener.PartitionKeyOverwrittenCount.Should().Be(0);
+    }
+
+    [Test]
     public async Task PublishAsync_CallerCancellationIsNotTranslatedOrRetried()
     {
         using var source = new CancellationTokenSource();
@@ -338,5 +361,25 @@ public class ServiceBusPublisherFailureTests
         }
 
         public override ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Captures the Service Bus SDK warning emitted when assigning a session ID overwrites a partition key.
+    /// </summary>
+    private sealed class ServiceBusEventListener : System.Diagnostics.Tracing.EventListener
+    {
+        public int PartitionKeyOverwrittenCount { get; private set; }
+
+        protected override void OnEventSourceCreated(System.Diagnostics.Tracing.EventSource eventSource)
+        {
+            if (eventSource.Name == "Azure-Messaging-ServiceBus")
+                EnableEvents(eventSource, System.Diagnostics.Tracing.EventLevel.Warning);
+        }
+
+        protected override void OnEventWritten(System.Diagnostics.Tracing.EventWrittenEventArgs eventData)
+        {
+            if (eventData.EventSource.Name == "Azure-Messaging-ServiceBus" && eventData.EventId == 112)
+                PartitionKeyOverwrittenCount++;
+        }
     }
 }

@@ -76,15 +76,9 @@ public partial class E2ETest
         checkedOutBasket.GetProperty("status").GetString().Should().Be("C");
 
         Test.Checkpoint("Confirm inventory is asynchronously confirmed by the real Products subscriber.");
-        var movements = GetMovements(basketId);
-        for (var attempt = 1; movements.All(x => x.StatusCode != MovementStatus.Confirmed); attempt++)
-        {
-            if (attempt > 60)
-                Assert.Fail($"Inventory movement for MCP Basket '{basketId}' was not confirmed after 60 polls.");
-
-            Test.Delay(1000, $"Waiting for the MCP Basket's inventory movement to be confirmed; iteration {attempt} of 60.");
-            movements = GetMovements(basketId);
-        }
+        await Test.EventuallyAsync(_ => GetMovementsAsync(basketId),
+            movements => movements.Any(x => x.StatusCode == MovementStatus.Confirmed),
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
     }
 
     private static async Task<JsonElement> CallToolAsync(McpClient client, string name, Dictionary<string, object?> arguments)
@@ -96,8 +90,4 @@ public partial class E2ETest
         return result.StructuredContent ?? throw new InvalidOperationException($"MCP tool '{name}' returned no structured content.");
     }
 
-    private Movement[] GetMovements(string basketId) => Test.Http<Movement[]>(_productsApi)
-        .Run(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{basketId}'"))
-        .AssertOK()
-        .Value!;
 }

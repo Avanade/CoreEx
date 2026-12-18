@@ -245,10 +245,10 @@ public sealed class ServiceBusPublisher(ServiceBusClient serviceBusClient, IDest
         if (message.PartitionKey is null)
             LogNoPartitionKeyFallback(message, NoPartitionKeySessionId, strategy);
 
-        message.SessionId = sessionId;
         if (strategy == ServiceBusSessionStrategy.UsePartitionKeyConvertedToAnId)
             message.PartitionKey = sessionId;
 
+        message.SessionId = sessionId;
         return message;
     }
 

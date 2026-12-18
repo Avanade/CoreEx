@@ -123,7 +123,7 @@ Assert subject and body. If the queue is missing from `ServiceBus.GetQueues()`, 
 When an `aspire/` folder exists, invoke [`coreex-aspire`](../../coreex-aspire/SKILL.md):
 
 1. Add the queue to the Aspire topology class (`Contoso.Test.Aspire/ServiceBus.cs` equivalent), session-enabled, same name.
-2. Target **in the AppHost**: nothing else to wire for the broker; the E2E asserts the **effect in the target domain** (e.g. `GET` on the target API until the entity shows the confirmed state — bounded loop, not a fixed delay). There is no broker-peek helper on the Aspire tester; delivery is proven by the Relay test.
+2. Target **in the AppHost**: nothing else to wire for the broker; the E2E asserts the **effect in the target domain** (e.g. `GET` on the target API until the entity shows the confirmed state using `Test.EventuallyAsync` with an explicit finite timeout, not a fixed delay or handwritten retry loop). There is no broker-peek helper on the Aspire tester; delivery is proven by the Relay test.
 3. Target **outside the AppHost**: only the relay-to-broker leg can be proven; document that the consumer is out of scope, or stub it.
 
 ## Phase 5 — HTTP calls outside the domain (only if Q6 = yes)

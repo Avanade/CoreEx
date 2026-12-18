@@ -173,28 +173,13 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
 
         Test.Checkpoint("Confirm that the product was successfully reserved/confirmed.");
 
-        var movements = Test.Http<Movement[]>(_productsApi)
-            .Run(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{basket.Id}'"))
-            .AssertOK()
-            .Value!;
+        var movements = await GetMovementsAsync(basket.Id!);
 
         movements.Should().HaveCount(2);    // One of the items is not stocked, so only two movements should be created for the two items that were successfully reserved.
 
-        const int maxConfirmationAttempts = 60;
-        var attempt = 0;
-        while (movements.Single(m => m.ProductId == product.Id).StatusCode != MovementStatus.Confirmed)
-        {
-            if (attempt == maxConfirmationAttempts)
-                Assert.Fail($"Inventory movement confirmation timed out after {maxConfirmationAttempts} polls: BasketId='{basket.Id}', ProductId='{product.Id}', StatusCode='{movements.Single(m => m.ProductId == product.Id).StatusCode}'. Expected path: Shopping outbox -> Shopping Relay -> contoso-products command queue -> Products Subscribe.");
-
-            Test.Delay(1000, $"Waiting for the Product's inventory movement to be confirmed (via Shopping's outbox, Relay, and the Products command subscriber); iteration {attempt + 1} of {maxConfirmationAttempts}.");
-            movements = Test.Http<Movement[]>(_productsApi)
-                .Run(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{basket.Id}'"))
-                .AssertOK()
-                .Value!;
-
-            attempt++;
-        }
+        movements = await Test.EventuallyAsync(_ => GetMovementsAsync(basket.Id!),
+            values => values.Single(m => m.ProductId == product.Id).StatusCode == MovementStatus.Confirmed,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
 
         Test.Checkpoint("The Product's inventory movement was successfully confirmed - you little beauty!");
 
@@ -202,13 +187,8 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
 
         var email = customer.Email!;
         var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-        for (attempt = 1; !await SendReceivedAsync(api, email).ConfigureAwait(false); attempt++)
-        {
-            if (attempt > 30)
-                Assert.Fail($"No SendGrid mail-send request addressed to '{email}' was received after 30 attempts; the Basket.CheckedOut event did not result in a send.");
-
-            Test.Delay(1000, $"Waiting for the mail-send request; iteration {attempt}.");
-        }
+        await Test.EventuallyAsync(_ => SendReceivedAsync(api, email), received => received,
+            timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
     }
 
     private async Task WaitForShoppingProductAsync(string productId, CancellationToken cancellationToken = default)
@@ -219,20 +199,14 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         command.CommandText = "SELECT [IsInactive] FROM [Shopping].[Product] WHERE [ProductId] = @productId";
         command.Parameters.Add("@productId", System.Data.SqlDbType.NVarChar, 50).Value = productId;
 
-        const int maxAttempts = 60;
-        object? isInactive = null;
-        for (var attempt = 1; attempt <= maxAttempts; attempt++)
-        {
-            isInactive = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-            if (isInactive is false)
-                return;
-
-            if (attempt < maxAttempts)
-                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
-        }
-
-        Assert.Fail($"Product replication timed out after {maxAttempts} polls: ProductId='{productId}', IsInactive='{isInactive?.ToString() ?? "missing"}'. Expected path: Products outbox -> Products Relay -> contoso topic/shopping subscription -> Shopping Subscribe -> Shopping.Product.");
+        await Test.EventuallyAsync(token => command.ExecuteScalarAsync(token), isInactive => isInactive is false,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
     }
+
+    private async Task<Movement[]> GetMovementsAsync(string referenceId) => (await Test.Http<Movement[]>(_productsApi)
+        .RunAsync(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{referenceId}'")).ConfigureAwait(false))
+        .AssertOK()
+        .Value!;
 
     private static async Task<bool> SendReceivedAsync(WireMock.Client.IWireMockAdminApi api, string email)
     {

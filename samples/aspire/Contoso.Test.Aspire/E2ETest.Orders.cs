@@ -20,12 +20,16 @@ public partial class E2ETest
 
         Test.Checkpoint("The Orders saga places the order from 'basket.checkedout', authorizes the payment and requests the shipment from the Products warehouse (deferring its reply).");
 
-        var shipment = WaitFor(() => TryGet<Shipment>(_productsApi, $"/api/shipments/{basketId}"), s => s?.StatusCode == ShipmentStatus.Pending,
-            $"Shipment request timed out: ShipmentId='{basketId}'. Expected path: Shopping outbox -> Shopping Relay -> contoso topic/orders subscription -> Orders Subscribe -> Orders Orchestrator -> Orders outbox -> Orders Relay -> contoso-products command queue -> Products Subscribe.");
+        var shipment = await Test.EventuallyAsync(_ => TryGetAsync<Shipment>(_productsApi, $"/api/shipments/{basketId}"), s => s?.StatusCode == ShipmentStatus.Pending,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Shipment '{basketId}' was not found.");
 
         shipment.Items.Should().ContainSingle(i => i.ProductId == 28.ToGuid().ToString());
 
-        var order = WaitFor(() => TryGet<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Authorized, $"Order authorization timed out: OrderId='{basketId}'.");
+        var order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Authorized,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Order '{basketId}' was not found.");
+
         order.PaymentAuthorizationId.Should().Be(authorizationId);
 
         Test.Checkpoint("The warehouse dispatches the shipment; the deferred reply is published via the Products outbox to the Orders queue and resumes the saga, which captures the payment.");
@@ -34,21 +38,71 @@ public partial class E2ETest
             .Run(HttpMethod.Post, $"/api/shipments/{basketId}/dispatch", new ShipmentDispatchRequest { TrackingNumber = $"TRK-{basketId}" })
             .AssertOK();
 
-        order = WaitFor(() => TryGet<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Dispatched,
-            $"Order dispatch timed out: OrderId='{basketId}'. Expected path: Products outbox -> Products Relay -> contoso-orders command queue (reply) -> Orders Subscribe -> Durable Task Scheduler -> Orders Orchestrator.");
+        order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Dispatched,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Order '{basketId}' was not found.");
 
         order.TrackingNumber.Should().Be($"TRK-{basketId}");
 
         var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-        for (var attempt = 1; !await RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false); attempt++)
-        {
-            if (attempt > 30)
-                Assert.Fail($"The payment capture for authorization '{authorizationId}' was not received.");
-
-            Test.Delay(1000, $"Waiting for the payment capture; iteration {attempt}.");
-        }
+        await Test.EventuallyAsync(_ => RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/capture"), received => received,
+            timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
 
         Test.Checkpoint("The order was dispatched and its payment captured - she'll be right!");
+    }
+
+    [Test]
+    public async Task Orders_Checkout_WarehouseCancels_PaymentVoidedAndStockReturned()
+    {
+        var basketId = CreateBasket("Mia", "WarehouseCancel");
+        var authorizationId = $"AUTH-{basketId}";
+        const string cancellationReason = "Warehouse stock was damaged.";
+
+        Test.Checkpoint("Approve this order's payment with its own authorization so the void can be verified precisely.");
+
+        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithJsonBody(new { reference = basketId, amount = 0m }, "amount").Respond.WithJsonAsync(new { id = authorizationId, status = "approved" }).ConfigureAwait(false);
+        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/void").WithNoBody().Respond.WithAsync(HttpStatusCode.OK).ConfigureAwait(false);
+
+        CheckoutBasket(basketId);
+
+        Test.Checkpoint("Wait until the order is authorized and its warehouse shipment is pending.");
+
+        var order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Authorized,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Order '{basketId}' was not found.");
+
+        order.PaymentAuthorizationId.Should().Be(authorizationId);
+
+        var shipment = await Test.EventuallyAsync(_ => TryGetAsync<Shipment>(_productsApi, $"/api/shipments/{basketId}"), s => s?.StatusCode == ShipmentStatus.Pending,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Shipment '{basketId}' was not found.");
+
+        shipment.Items.Should().ContainSingle(i => i.ProductId == 28.ToGuid().ToString());
+
+        Test.Checkpoint("The warehouse cancels the shipment; its deferred failure reply resumes the saga, which voids payment and cancels the order.");
+
+        Test.Http<Shipment>(_productsApi)
+            .Run(HttpMethod.Post, $"/api/shipments/{basketId}/cancel", new ShipmentCancelRequest { Reason = cancellationReason })
+            .AssertOK()
+            .Value!.StatusCode.Should().Be(ShipmentStatus.Cancelled);
+
+        var expectedOrderReason = $"Shipment cancelled by the warehouse: {cancellationReason}";
+        order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Cancelled,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Order '{basketId}' was not found.");
+
+        order.CancelReason.Should().Be(expectedOrderReason);
+
+        var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
+        await Test.EventuallyAsync(_ => RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/void"), received => received,
+            timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+
+        (await RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeFalse();
+
+        await Test.EventuallyAsync(_ => IsStockReturnedAsync(basketId), returned => returned,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+
+        Test.Checkpoint("The warehouse cancellation was propagated; payment was voided and stock returned.");
     }
 
     [Test]
@@ -64,14 +118,15 @@ public partial class E2ETest
 
         Test.Checkpoint("The Orders saga cancels the order and sends the 'stock.return' command to the Products warehouse; no shipment is requested.");
 
-        var order = WaitFor(() => TryGet<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Cancelled,
-            $"Order cancellation timed out: OrderId='{basketId}'. Expected path: Shopping outbox -> Shopping Relay -> contoso topic/orders subscription -> Orders Subscribe -> Orders Orchestrator.");
+        var order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Cancelled,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Order '{basketId}' was not found.");
 
         order.CancelReason.Should().Contain("Insufficient funds");
         order.PaymentAuthorizationId.Should().BeNull();
 
-        WaitFor(() => IsStockReturned(basketId) ? true : (bool?)null, r => r == true,
-            $"Stock return timed out: ReferenceId='{basketId}'. Expected path: Orders outbox -> Orders Relay -> contoso-products command queue -> Products Subscribe.");
+        await Test.EventuallyAsync(_ => IsStockReturnedAsync(basketId), returned => returned,
+            timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
 
         Test.Http(_productsApi).Run(HttpMethod.Get, $"/api/shipments/{basketId}").AssertNotFound();
 
@@ -126,41 +181,26 @@ public partial class E2ETest
     /// <summary>
     /// Indicates whether the stock reserved for the reference has been returned (pending reservations cancelled, or confirmed issues reversed).
     /// </summary>
-    private bool IsStockReturned(string referenceId)
+    private async Task<bool> IsStockReturnedAsync(string referenceId)
     {
-        var movements = TryGet<Movement[]>(_productsApi, "/api/inventory/movements", $"referenceid eq '{referenceId}'") ?? [];
+        var movements = await TryGetAsync<Movement[]>(_productsApi, "/api/inventory/movements", $"referenceid eq '{referenceId}'").ConfigureAwait(false) ?? [];
         if (movements.Length > 0 && movements.All(m => m.StatusCode == MovementStatus.Canceled))
             return true;
 
-        return (TryGet<Movement[]>(_productsApi, "/api/inventory/movements", $"referenceid eq '{referenceId}:return'") ?? []).Length > 0;
+        return (await TryGetAsync<Movement[]>(_productsApi, "/api/inventory/movements", $"referenceid eq '{referenceId}:return'").ConfigureAwait(false) ?? []).Length > 0;
     }
 
     /// <summary>
-    /// Gets the value where found (200); otherwise, <c>null</c>.
+    /// Gets the value where found (200); returns <see langword="null"/> for a not-found response and fails on other unsuccessful responses.
     /// </summary>
-    private T? TryGet<T>(string resourceName, string requestUri, string? query = null) where T : class
+    private async Task<T?> TryGetAsync<T>(string resourceName, string requestUri, string? query = null) where T : class
     {
-        var assertor = Test.Http<T>(resourceName).Run(HttpMethod.Get, requestUri, r => { if (query is not null) r.WithQuery(query); });
-        return assertor.Response.StatusCode == HttpStatusCode.OK ? assertor.Value : null;
-    }
+        var assertor = await Test.Http<T>(resourceName).RunAsync(HttpMethod.Get, requestUri, r => { if (query is not null) r.WithQuery(query); }).ConfigureAwait(false);
+        if (assertor.Response.StatusCode == HttpStatusCode.NotFound)
+            return null;
 
-    /// <summary>
-    /// Polls (once per second, for up to 60 attempts) until the value satisfies the predicate; otherwise, fails the test with the message.
-    /// </summary>
-    private T WaitFor<T>(Func<T?> get, Func<T?, bool> predicate, string failureMessage)
-    {
-        const int maxAttempts = 60;
-        for (var attempt = 1; ; attempt++)
-        {
-            var value = get();
-            if (predicate(value))
-                return value!;
-
-            if (attempt >= maxAttempts)
-                Assert.Fail($"{failureMessage} (after {maxAttempts} polls; last value: {(value is null ? "none" : System.Text.Json.JsonSerializer.Serialize(value))}).");
-
-            Test.Delay(1000, $"Waiting; iteration {attempt} of {maxAttempts}.");
-        }
+        assertor.AssertOK();
+        return assertor.Value;
     }
 
     /// <summary>

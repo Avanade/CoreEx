@@ -85,36 +85,27 @@ public sealed class OperationsRuntimeTests : WithAspireTester<Projects.CoreEx_Op
         using var initial = JsonDocument.Parse(await accepted.Content.ReadAsStringAsync().ConfigureAwait(false));
         initial.RootElement.GetProperty("status").GetString().Should().Be("accepted");
 
-        JsonDocument? status = null;
-        try
+        await Test.EventuallyAsync(async cancellationToken =>
         {
-            for (var attempt = 0; attempt < 120; attempt++)
-            {
-                using var response = await api.GetAsync(location).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                status?.Dispose();
-                status = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
-                var current = status.RootElement.GetProperty("status").GetString();
-                if (current == "succeeded")
-                    break;
+            using var response = await api.GetAsync(location, cancellationToken).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            using var status = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+            var current = status.RootElement.GetProperty("status").GetString();
+            if (current is "failed" or "canceled" or "expired")
+                Assert.Fail($"The proof operation finished as {current}.");
 
-                if (current is "failed" or "canceled" or "expired")
-                    Assert.Fail($"The proof operation finished as {current}.");
+            return current;
+        }, current => current == "succeeded", timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromMilliseconds(500)).ConfigureAwait(false);
 
-                await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(false);
-            }
-
-            status.Should().NotBeNull();
-            status!.RootElement.GetProperty("status").GetString().Should().Be("succeeded");
+        using (var response = await api.GetAsync(location).ConfigureAwait(false))
+        using (var status = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false)))
+        {
+            status.RootElement.GetProperty("status").GetString().Should().Be("succeeded");
             status.RootElement.GetProperty("message").GetString().Should().Be("completed");
             var resultLocation = status.RootElement.GetProperty("resultLocation").GetString() ?? throw new InvalidOperationException("The operation has no result location.");
             resultLocation.Should().EndWith($"/api/results/{id:D}");
             using var result = await api.GetAsync(resultLocation).ConfigureAwait(false);
             result.StatusCode.Should().Be(HttpStatusCode.OK);
-        }
-        finally
-        {
-            status?.Dispose();
         }
 
         var attempts = await _subscriber!.GetFromJsonAsync<ProofAttemptJournal.Attempt[]>($"/proof/attempts/{id:D}").ConfigureAwait(false);
@@ -177,19 +168,9 @@ public sealed class OperationsRuntimeTests : WithAspireTester<Projects.CoreEx_Op
 
     private async Task AssertRelayedOnceAsync(string destination)
     {
-        for (var attempt = 0; attempt < 40; attempt++)
-        {
-            var completed = await ScalarAsync($"SELECT COUNT(*)::int FROM \"{Schema}\".\"outbox\" WHERE destination = @Destination AND status = 2", destination).ConfigureAwait(false);
-            if (completed == 1)
-            {
-                (await ScalarAsync($"SELECT COUNT(*)::int FROM \"{Schema}\".\"outbox\" WHERE destination = @Destination", destination).ConfigureAwait(false)).Should().Be(1);
-                return;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
-        }
-
-        throw new TimeoutException($"The outbox did not finish relaying the message to {destination}.");
+        await Test.EventuallyAsync(_ => ScalarAsync($"SELECT COUNT(*)::int FROM \"{Schema}\".\"outbox\" WHERE destination = @Destination AND status = 2", destination),
+            completed => completed == 1, timeout: TimeSpan.FromSeconds(10), interval: TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+        (await ScalarAsync($"SELECT COUNT(*)::int FROM \"{Schema}\".\"outbox\" WHERE destination = @Destination", destination).ConfigureAwait(false)).Should().Be(1);
     }
 
     private async Task ExecuteAsync(string sql)
