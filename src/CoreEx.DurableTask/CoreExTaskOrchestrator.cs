@@ -29,7 +29,7 @@ public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator
     public sealed override async Task<TOutput> RunAsync(TaskOrchestrationContext context, DurableInput<TInput> input)
     {
         // Setting the async-local within this async method scopes it to this execution's flow; ConfigureAwait(false) is intentionally not used.
-        _state.Value = new ExecutionState(input.ThrowIfNull().Context, context.ThrowIfNull().CreateReplaySafeLogger(GetType()));
+        _state.Value = new ExecutionState { DurableContext = input.ThrowIfNull().Context, Logger = context.ThrowIfNull().CreateReplaySafeLogger(GetType()) };
         return await OnRunAsync(context, input.Value);
     }
 
@@ -97,14 +97,31 @@ public abstract class CoreExTaskOrchestrator<TInput, TOutput> : TaskOrchestrator
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to cancel the wait; for example, when racing another task.</param>
     /// <returns>The <see cref="DurableReply"/>; or <see langword="null"/> where the <paramref name="timeout"/> elapsed.</returns>
     /// <remarks>Each request has its own wait name, so multiple requests can be awaited concurrently (fan-out) and replies can arrive in any order. A reply raised after the wait has timed out is ignored.
-    /// The requester must tolerate duplicate replies; only the first is consumed by the wait.</remarks>
-    protected static Task<DurableReply?> WaitForReplyAsync(TaskOrchestrationContext context, string requestId, TimeSpan timeout, CancellationToken cancellationToken = default)
-        => context.WaitForReplyAsync(requestId, timeout, cancellationToken);
+    /// The requester must tolerate duplicate replies; only the first is consumed by the wait.
+    /// <para>A received reply's trace context is added to the <see cref="DurableContext"/> (see <see cref="DurableContext.WithReplyLink(DurableReply?)"/>), so subsequently called activities are linked to the trace that produced it.</para></remarks>
+    protected async Task<DurableReply?> WaitForReplyAsync(TaskOrchestrationContext context, string requestId, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        // Orchestrator code must resume on the orchestration's synchronization context; ConfigureAwait(false) is intentionally not used.
+        var reply = await context.WaitForReplyAsync(requestId, timeout, cancellationToken);
+        var state = _state.Value ?? throw new InvalidOperationException("WaitForReplyAsync is only available during orchestration execution.");
+        state.DurableContext = state.DurableContext.WithReplyLink(reply);
+        return reply;
+    }
 
     /// <summary>
     /// Represents the per-execution state.
     /// </summary>
-    /// <param name="DurableContext">The <see cref="CoreEx.DurableTask.DurableContext"/> envelope.</param>
-    /// <param name="Logger">The replay-safe <see cref="ILogger"/>.</param>
-    private sealed record ExecutionState(DurableContext DurableContext, ILogger Logger);
+    /// <remarks>Mutable rather than replaced, as an async-local value set within an awaited helper does not flow back to its caller.</remarks>
+    private sealed class ExecutionState
+    {
+        /// <summary>
+        /// Gets or sets the <see cref="CoreEx.DurableTask.DurableContext"/> envelope.
+        /// </summary>
+        public required DurableContext DurableContext { get; set; }
+
+        /// <summary>
+        /// Gets the replay-safe <see cref="ILogger"/>.
+        /// </summary>
+        public required ILogger Logger { get; init; }
+    }
 }

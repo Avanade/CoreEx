@@ -53,6 +53,13 @@ public sealed record DurableContext
     public EventReplyContext? Reply { get; init; }
 
     /// <summary>
+    /// Gets the trace context of the most recently received command reply (see <see cref="WithReplyLink(DurableReply?)"/>); activities add it as a span link.
+    /// </summary>
+    [JsonPropertyName("link")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DurableTraceLink? Link { get; init; }
+
+    /// <summary>
     /// Creates a <see cref="DurableContext"/> from the <paramref name="executionContext"/>.
     /// </summary>
     /// <param name="executionContext">The <see cref="ExecutionContext"/>; defaults to the <see cref="ExecutionContext.Current"/> where it exists.</param>
@@ -92,6 +99,15 @@ public sealed record DurableContext
     }
 
     /// <summary>
+    /// Creates a copy of the envelope linked to the received <paramref name="reply"/>'s trace context, so that subsequently called activities add a span link to the trace that produced the reply.
+    /// </summary>
+    /// <param name="reply">The received <see cref="DurableReply"/>; the envelope is returned unchanged where <see langword="null"/> (for example, timed out) or the reply has no trace context.</param>
+    /// <returns>The linked <see cref="DurableContext"/>.</returns>
+    /// <remarks>This is deterministic (the reply is replayed from history) and is applied automatically by <see cref="CoreExTaskOrchestrator{TInput, TOutput}"/> when awaiting a reply; orchestrators that do not derive
+    /// from the base pass the result to subsequent <see cref="TaskOrchestrationContextExtensions"/> activity calls. The link never changes the activity's parent; the orchestration hierarchy is preserved.</remarks>
+    public DurableContext WithReplyLink(DurableReply? reply) => string.IsNullOrEmpty(reply?.TraceParent) ? this : this with { Link = new DurableTraceLink { TraceParent = reply.TraceParent, TraceState = reply.TraceState } };
+
+    /// <summary>
     /// Establishes the <paramref name="executionContext"/> for an activity invocation: makes it the <see cref="ExecutionContext.Current"/>, applies the envelope (see <see cref="ApplyTo(ExecutionContext)"/>), and adds the correlation to the
     /// current trace span and logging scope.
     /// </summary>
@@ -106,6 +122,8 @@ public sealed record DurableContext
         executionContext.ThrowIfNull();
         var currentScope = ExecutionContext.BeginCurrent(executionContext);
         ApplyTo(executionContext);
+        Link?.AddTo(Activity.Current);
+
         if (!Correlation.IsEnabled())
             return currentScope;
 

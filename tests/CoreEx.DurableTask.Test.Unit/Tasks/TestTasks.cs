@@ -15,9 +15,11 @@ public static class TestTasks
         registry.AddOrchestrator<ChildOrchestrator>();
         registry.AddOrchestrator<ReplyOrchestrator>();
         registry.AddOrchestrator<RetryProbeOrchestrator>();
+        registry.AddOrchestrator<LinkedReplyOrchestrator>();
         registry.AddActivity<ProbeActivity>();
         registry.AddActivity<SendRequestActivity>();
         registry.AddActivity<RetryProbeActivity>();
+        registry.AddActivity<LinkProbeActivity>();
     }
 }
 
@@ -177,3 +179,24 @@ public sealed class SendRequestActivity(ExecutionContext executionContext, Reque
 
 [Subscribe("**.reply.*")]
 public sealed class TestReplySubscriber(DurableTaskClient client) : DurableReplySubscriber(client);
+
+[DurableTask(nameof(LinkedReplyOrchestrator))]
+public sealed class LinkedReplyOrchestrator : CoreExTaskOrchestrator<string, string?[]>
+{
+    protected override async Task<string?[]> OnRunAsync(TaskOrchestrationContext context, string input)
+    {
+        var before = await CallActivityAsync<string, string?>(context, nameof(LinkProbeActivity), input);
+        var requestId = NewRequestId(context);
+        await CallActivityAsync(context, nameof(SendRequestActivity), new SentRequest(input, requestId));
+        context.SetCustomStatus("waiting");
+        await WaitForReplyAsync(context, requestId, TimeSpan.FromSeconds(30));
+        var after = await CallActivityAsync<string, string?>(context, nameof(LinkProbeActivity), input);
+        return [before, after];
+    }
+}
+
+[DurableTask(nameof(LinkProbeActivity))]
+public sealed class LinkProbeActivity(ExecutionContext executionContext) : CoreExTaskActivity<string, string?>(executionContext)
+{
+    protected override Task<string?> OnRunAsync(TaskActivityContext context, string input) => Task.FromResult(DurableContext.Link?.TraceParent);
+}

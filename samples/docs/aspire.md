@@ -226,8 +226,9 @@ Enter another query to repeat, or submit blank input or `/back` to return to the
 | Product Update Lifecycle | No | Fetches a random product, toggles a description suffix, PUTs the update. |
 | Product Quantity Lifecycle | No | Queries on-hand inventory for a random product. |
 | Shopping Basket Lifecycle | **Yes** | Creates a basket, adds 1–4 random items, optionally applies the `SAVE10` coupon, checks out. Triggers the full cross-domain flow: synchronous inventory reservation (Shopping → Products HTTP), transactional outbox publish, relay forwarding, and async reservation confirmation (Service Bus → Products Subscribe). |
+| Warehouse Shipment Fulfilment | **Yes** | Picks a random pending Products shipment (requested by the Orders saga after payment authorisation) and dispatches it, or cancels it ~10% of the time. Dispatch publishes the deferred reply via the outbox, resuming the saga to capture payment and mark the order dispatched; cancellation drives compensation (payment voided, stock returned, order cancelled). Run alongside the Shopping Basket Lifecycle so shipments keep arriving. |
 
-The Shopping Basket Lifecycle is the richest scenario — it exercises every inter-domain integration path in a single run and is the primary validation tool for the full system.
+The Shopping Basket Lifecycle is the richest scenario — it exercises every inter-domain integration path in a single run and is the primary validation tool for the full system; add Warehouse Shipment Fulfilment to complete each order's post-checkout saga.
 
 ### Shared demo catalog bootstrap
 

@@ -73,6 +73,46 @@ public class DurableContractTests
     }
 
     [Test]
+    public void Reply_Trace_Context_Flows_Through_Envelope_And_Links_Activity_Without_Reparenting()
+    {
+        const string traceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        const string traceState = "congo=t61rcWkgMzE";
+        var @event = EventData.CreateReply(DurableInMemoryTests.CreateReplyContext("order-1", "req-1"));
+        @event.TraceParent = traceParent;
+        @event.TraceState = traceState;
+
+        DurableReply.TryCreate(@event, out var reply).Should().BeTrue();
+        reply = System.Text.Json.JsonSerializer.Deserialize<DurableReply>(System.Text.Json.JsonSerializer.Serialize(reply))!;
+        reply.TraceParent.Should().Be(traceParent);
+        reply.TraceState.Should().Be(traceState);
+
+        var original = new DurableContext { CorrelationId = "corr-1" };
+        original.WithReplyLink(null).Should().BeSameAs(original);
+        var context = System.Text.Json.JsonSerializer.Deserialize<DurableContext>(System.Text.Json.JsonSerializer.Serialize(original.WithReplyLink(reply)))!;
+        context.Link!.TraceParent.Should().Be(traceParent);
+        context.Link.TraceState.Should().Be(traceState);
+
+        ExecutionContext.Reset();
+        using var services = new ServiceCollection().BuildServiceProvider();
+        using var parent = new System.Diagnostics.Activity("orchestration").SetIdFormat(System.Diagnostics.ActivityIdFormat.W3C).Start();
+        using var activity = new System.Diagnostics.Activity("activity").SetIdFormat(System.Diagnostics.ActivityIdFormat.W3C).Start();
+        using var ec = new ExecutionContext { ServiceProvider = services };
+        try
+        {
+            using (context.BeginActivityScope(ec)) { }
+        }
+        finally
+        {
+            ExecutionContext.Reset();
+        }
+
+        activity.TraceId.Should().Be(parent.TraceId);
+        activity.ParentSpanId.Should().Be(parent.SpanId);
+        activity.Links.Should().ContainSingle().Which.Context.TraceId.ToString().Should().Be("4bf92f3577b34da6a3ce929d0e0e4736");
+        activity.Links.Single().Context.IsRemote.Should().BeTrue();
+    }
+
+    [Test]
     public void Reply_TryCreate_Preserves_Binary_DataRef_And_Parameterized_ProblemDetails()
     {
         var context = DurableInMemoryTests.CreateReplyContext("order-1", "req-1");

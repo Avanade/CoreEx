@@ -104,6 +104,25 @@ public class DurableInMemoryTests
         result.Output.Should().Equal("out-of-stock", "timeout");
     }
 
+    [Test]
+    public async Task Received_Reply_Trace_Context_Flows_To_Subsequent_Activities()
+    {
+        using var tester = GenericTester.Create<TestEntryPoint>();
+        await using var run = await tester.DurableTask().ConfigureRegistry(TestTasks.Register)
+            .Orchestrator<DurableInput<string>, string?[]>(nameof(LinkedReplyOrchestrator))
+            .StartAsync(new DurableInput<string> { Context = _context, Value = "a" });
+
+        await run.WaitForCustomStatusAsync(m => m.ReadCustomStatusAs<string>() == "waiting");
+        var request = tester.Services.GetRequiredService<RequestRecorder>().Requests.Single().Request;
+        var reply = CreateReply(run.InstanceId, request.RequestId, "ok");
+        reply.TraceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+        await new TestReplySubscriber(run.Host.Client).ReceiveAsync(reply, new EventSubscriberArgs());
+
+        var result = await run.WaitForCompletionAsync();
+        result.AssertCompleted();
+        result.Output.Should().Equal(null, reply.TraceParent);
+    }
+
     internal static EventReplyContext CreateReplyContext(string instanceId, string requestId) => new() { ReplyTo = "test", RequestId = requestId, RequestTitle = "test.thing.request", RequestKey = instanceId };
 
     internal static EventData CreateReply(string instanceId, string requestId, string value) => EventData.CreateReply(CreateReplyContext(instanceId, requestId)).WithValue(value);
