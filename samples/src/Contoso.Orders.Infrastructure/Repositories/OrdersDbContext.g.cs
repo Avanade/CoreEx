@@ -40,6 +40,11 @@ public partial class OrdersDbContext
             e.Property(p => p.Id).HasColumnName("OrderId").HasColumnType("NVARCHAR(50)");
             e.Property(p => p.CustomerId).HasColumnName("CustomerId").HasColumnType("NVARCHAR(100)");
             e.Property(p => p.StatusCode).HasColumnName("StatusCode").HasColumnType("NVARCHAR(50)");
+            e.Property(p => p.ShippingAddress).HasColumnName("ShippingAddressJson").HasColumnType("NVARCHAR(2000)").HasConversion(TypeToJsonStringEfConverter<Contracts.Address?>.Default, TypeToJsonStringEfComparer<Contracts.Address?>.Default);
+            e.Property(p => p.Total).HasColumnName("Total").HasColumnType("DECIMAL(18, 4)");
+            e.Property(p => p.PaymentAuthorizationId).HasColumnName("PaymentAuthorizationId").HasColumnType("NVARCHAR(100)");
+            e.Property(p => p.TrackingNumber).HasColumnName("TrackingNumber").HasColumnType("NVARCHAR(100)");
+            e.Property(p => p.CancelReason).HasColumnName("CancelReason").HasColumnType("NVARCHAR(500)");
             e.Property(p => p.CreatedBy).HasColumnName("CreatedBy").HasColumnType("NVARCHAR(250)").ValueGeneratedOnUpdate();
             e.Property(p => p.CreatedOn).HasColumnName("CreatedOn").HasColumnType("DATETIMEOFFSET").ValueGeneratedOnUpdate();
             e.Property(p => p.UpdatedBy).HasColumnName("UpdatedBy").HasColumnType("NVARCHAR(250)").ValueGeneratedOnAdd();
@@ -57,6 +62,10 @@ public partial class OrdersDbContext
             e.Property(p => p.ProductId).HasColumnName("ProductId").HasColumnType("NVARCHAR(100)");
             e.Property(p => p.Quantity).HasColumnName("Quantity").HasColumnType("DECIMAL(18, 4)");
             e.Property(p => p.UnitPrice).HasColumnName("UnitPrice").HasColumnType("DECIMAL(18, 4)");
+            e.Property(p => p.Sku).HasColumnName("Sku").HasColumnType("NVARCHAR(50)");
+            e.Property(p => p.Text).HasColumnName("Text").HasColumnType("NVARCHAR(250)");
+            e.Property(p => p.UnitOfMeasureCode).HasColumnName("UnitOfMeasureCode").HasColumnType("NVARCHAR(50)");
+            e.Property(p => p.Total).HasColumnName("Total").HasColumnType("DECIMAL(18, 4)");
             e.Property(p => p.CreatedBy).HasColumnName("CreatedBy").HasColumnType("NVARCHAR(250)").ValueGeneratedOnUpdate();
             e.Property(p => p.CreatedOn).HasColumnName("CreatedOn").HasColumnType("DATETIMEOFFSET").ValueGeneratedOnUpdate();
             e.Property(p => p.UpdatedBy).HasColumnName("UpdatedBy").HasColumnType("NVARCHAR(250)").ValueGeneratedOnAdd();

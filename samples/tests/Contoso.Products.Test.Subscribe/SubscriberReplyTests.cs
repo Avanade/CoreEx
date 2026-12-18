@@ -53,6 +53,23 @@ public sealed class SubscriberReplyTests : WithApiTester<Contoso.Products.Subscr
         details.ErrorCode.Should().Be("pending-reservation-not-found");
     });
 
+    [Test]
+    public void ShipmentRequest_Invalid_PublishesAutomaticFailure() => Test.Scoped(async test =>
+    {
+        // The request is invalid, so the deferral does not stand: the automatic failure reply is sent (the reply context was never persisted).
+        var id = Guid.NewGuid().ToString();
+        var command = SubscriberTests.CreateShipmentRequestCommand(id, "orders", new ShipmentRequest { Id = id });
+        var reply = await test.SendAndReceiveAzureServiceBusReplyAsync(command).ConfigureAwait(false);
+
+        reply.Title.Should().Be($"{command.Title}.reply.failed");
+        reply.ReplyOutcome.Should().Be(EventReplyOutcome.Failed);
+        reply.ReplyErrorCode.Should().Be(EventReplyExtensions.FailedErrorCode);
+        reply.CausationId.Should().Be(command.Id);
+        reply.Key.Should().Be(id);
+
+        (await test.Services.GetRequiredService<IShipmentReadService>().GetAsync(id).ConfigureAwait(false)).Should().BeNull();
+    });
+
     /// <summary>
     /// Creates a uniquely identified reservation-confirm command for the seeded test data.
     /// </summary>

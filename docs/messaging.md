@@ -235,28 +235,39 @@ In **orchestration**, one process manager (in CoreEx samples, a Durable Task orc
 
 ```mermaid
 sequenceDiagram
-    participant API as Orders.Api
-    participant OS as Orders.Subscribe
-    participant Orch as Orchestration
-    participant P as Products
-    API->>API: order + process command (outbox)
-    API-->>OS: process command
-    OS->>Orch: start (instance id = order id)
-    Orch->>P: allocate command (activity, outbox, ReplyTo = orders)
-    alt reply arrives
-        P-->>OS: reply (automatic or deferred)
-        OS->>Orch: raise event (instance id from reply Key)
-    else timeout or cancel request
-        Orch->>P: allocation.cancel (idempotent, final)
-    end
+    participant Shopping as Shopping checkout
+    participant SRelay as Shopping.Relay
+    participant Topic as contoso topic
+    participant OSub as Orders.Subscribe
+    participant ORelay as Orders.Relay
+    participant Queue as contoso-orders queue
+    participant Orch as Orders orchestration
+    participant Products as Products warehouse
+    participant PRelay as Products.Relay
+    Shopping->>SRelay: basket.checkedout (outbox; stock reserved at checkout)
+    SRelay->>Topic: Publish event
+    Topic->>OSub: basket.checkedout
+    OSub->>ORelay: Order + placed event + order.process (outbox)
+    ORelay->>Queue: order.process command
+    Queue->>OSub: order.process
+    OSub->>Orch: StartIfAbsentAsync(instanceId = order id)
+    Orch->>ORelay: shipment.request (outbox, ReplyTo = orders)
+    ORelay->>Products: shipment.request
+    Products->>Products: Persist shipment + deferred reply context
+    Note over Products: No immediate reply; warehouse dispatches later
+    Products->>PRelay: Shipment state + reply (one outbox transaction)
+    PRelay->>Queue: Reply with CausationId = request Id
+    Queue->>OSub: Deferred reply
+    OSub->>Orch: Raise per-request external event
+    Orch->>Orch: Record dispatch; capture payment
 ```
 
 - **Start through the outbox.** Saving business state and then calling the orchestration client is a dual write: the start can fail after the commit. Instead, write the state and a self-addressed "process" command in one outbox transaction; the subscriber starts the orchestration with a deterministic instance ID (for example, the order ID) and treats "already exists" as success (`CoreEx.DurableTask` `StartIfAbsentAsync`).
 - **Keep orchestrations deterministic and activities thin.** Orchestrator code replays, so it performs no I/O; activities call application services or adapters, which own business rules and transactions.
 - **Send commands from activities via the outbox.** An activity that changes local state and sends a command writes both in one unit of work. Activities can be retried, so the command and its handler must tolerate duplicates.
 - **Wait on replies, not broadcast events,** when the orchestration is waiting for a specific command's outcome: a reply goes only to the requester's command destination and its `Key` (set to the instance ID on the command) identifies the instance to raise the event on. Waiting on another domain's broadcast events couples the process to that domain's event model. With `CoreEx.DurableTask`, the command `Id` is a deterministic `NewRequestId`, a `DurableReplySubscriber` raises the reply on the per-request event and `WaitForReplyAsync` awaits it, so concurrent requests each receive their own reply.
-- **Pair every wait with a timer.** Wait for the first of the reply, a cancellation request or a durable timer (`WhenAny`), with the timeout supplied as orchestration input so tests can shorten it.
-- **Make timeout and cancel final.** A timed-out or cancelled orchestration sends an idempotent cancel command. The receiving domain must treat cancel as terminal whichever arrives first, so a late success is undone, not resurrected.
+- **Pair every wait with an explicit timeout policy.** Use a durable timer and make clear whether expiry terminates the process, triggers compensation, or escalates while continuing to wait. Supply durations as orchestration input so tests can shorten them. In the Orders sample, a dispatch timeout publishes a `dispatchoverdue` event and keeps waiting for the same shipment reply; it does not cancel the shipment.
+- **When a timeout is terminal, make cancellation final.** The orchestration sends an idempotent cancel command, and the receiving domain treats cancellation as terminal whichever arrives first, so a late success is undone rather than resurrecting the process. Do not send a terminal cancel for an escalation-only timeout.
 - **Expect late and duplicate replies.** A reply raised on a finished instance is discarded, and duplicates arrive by `CausationId`; the subscriber that raises events must tolerate both (`DurableReplySubscriber` ignores replies for missing or finished instances).
 - **When the orchestration owns a reply,** carry the `EventReplyContext` from `DeferReply()` in the orchestration input (`DurableContext.Reply`), and make starting the orchestration the deferring handler's final action. The orchestration's final activity creates the reply with `CreateReply`/`CreateFailedReply`, writing it through the outbox with the final state; handled failures reply `Failed` after compensation. A terminated instance sends nothing, so the requester still needs its own timeout.
 - **Establish the execution context in activities.** Activities run outside a CoreEx request or subscriber scope; propagate correlation and tenant through the orchestration input and establish an `ExecutionContext` per activity before calling services that publish or persist; `CoreEx.DurableTask` does this with the `DurableContext` envelope and `CoreExTaskActivity`.

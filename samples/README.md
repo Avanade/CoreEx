@@ -1,6 +1,6 @@
 # Contoso Samples
 
-The `samples` folder contains reference implementations of domain microservices built with CoreEx: **Products** (PostgreSQL) and **Shopping** (SQL Server) are complete; **Customers** (Azure Cosmos DB) demonstrates typed CRUD, reference data, a transactional outbox, and a change-feed Outbox Relay against a schemaless store. Customers has no Subscribe host. A fourth, **Orders** (SQL Server), demonstrates outbox-driven Durable Task orchestration using `CoreEx.DurableTask`: submitting an order enqueues a self-addressed command that the Subscribe host uses to start an orchestration, which the Orchestrator host executes against the application services (see [orchestration.md](../docs/orchestration.md)).
+The `samples` folder contains reference implementations of domain microservices built with CoreEx: **Products** (PostgreSQL) owns warehouse stock and shipment dispatch; **Shopping** (SQL Server) checks out baskets and reserves stock; **Customers** (Azure Cosmos DB) demonstrates typed CRUD, reference data, a transactional outbox, and a change-feed Outbox Relay against a schemaless store. Customers has no Subscribe host. **Orders** (SQL Server) demonstrates a post-checkout payment-and-fulfilment saga with `CoreEx.DurableTask`: it places an order from Shopping's `basket.checkedout` event, asks Products to dispatch the already-reserved stock, waits for a durable deferred command reply, and captures payment after dispatch (see [orchestration.md](../docs/orchestration.md)).
 
 ![Sample architecture interactions](../images/SampleArchitectureInteractions.png "Architecture")
 
@@ -12,6 +12,8 @@ Each of Products and Shopping is an independently deployable unit with an API ho
 > |---|---|
 > | [Layers](docs/layers.md) | Business and host layer overview with dependency diagram |
 > | [Patterns](docs/patterns.md) | Catalog of architectural patterns implemented across the samples |
+> | [Messaging](../docs/messaging.md) | Framework-level guide to events, commands, outboxes, replies, tracked operations, and orchestration |
+> | [Orchestration](../docs/orchestration.md) | Durable Task guidance and the Orders post-checkout payment/warehouse saga |
 > | [Search: from keywords to vectors](docs/search.md) | Beginner-friendly explanation and staged design for Products search, PostgreSQL/pgvector, hybrid ranking, indexing, and MCP; distinguishes implemented behavior from planned work |
 > | [Tooling](docs/tooling.md) | Code generation (`*.CodeGen`) and database management (`*.Database`) |
 > | [Testing](docs/testing.md) | Unit, intra-domain, inter-domain, and E2E testing strategy |
@@ -102,6 +104,10 @@ graph TB
 | ② – ④ Product replication | Products → Shopping | Products Outbox → Relay → Service Bus → `Shopping.Subscribe` keeps a local product replica in sync. |
 | ⑤ – ⑦ Reservation commands | Shopping → Products | On checkout success the outbox enqueues `reservation.confirm`; on failure Shopping publishes `reservation.cancel` directly to Service Bus (the transaction has already rolled back). |
 | ⑧ Customer lookup | Shopping → Customers | Synchronous HTTP — `CustomerAdapter` calls `GET /api/customers/{id}` when a basket is created (the `customerId` is validated and the shipping address defaulted from the customer) and when the checkout confirmation email is addressed. Unlike Products there is no replication: this is the alternate, real-time adapter pattern (with successful lookups held briefly in the `IHybridCache`). |
+
+### Orders: post-checkout orchestration
+
+Shopping's checkout remains responsible for synchronously reserving inventory with Products and publishing the checkout outcome; Orders does not reserve the same stock a second time. Orders consumes `basket.checkedout`, uses the basket ID as the order ID, and durably starts a saga that authorizes payment, asks Products to dispatch the warehouse shipment, then captures payment after dispatch. Products owns shipment status and tracking; its `shipment.request` command carries `ReplyTo=orders`, and Products persists the deferred reply context with the pending shipment. Dispatch or warehouse cancellation writes the shipment state, domain event, and reply into the Products outbox transaction. A declined payment cancels the order and sends an idempotent `stock.return` command; a dispatch timeout publishes an overdue event but leaves the saga waiting for the same reply. The Orders API is read-only. See the [orchestration guide](../docs/orchestration.md) for the full flow and compensation behavior.
 
 See [Patterns](docs/patterns.md) for the full catalog of architectural patterns demonstrated across the samples.
 

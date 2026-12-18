@@ -29,6 +29,10 @@ public partial class ReferenceDataRepository : IReferenceDataRepository
         => _ef.ThrowIfNull().Model<Persistence.MovementStatus>().Query().ToMappedItemsAsync<Persistence.MovementStatus, Contracts.MovementStatusCollection, Contracts.MovementStatus>(MovementStatusMapper.From, cancellationToken);
 
     /// <inheritdoc/>
+    public Task<Contracts.ShipmentStatusCollection> GetAllShipmentStatusesAsync(CancellationToken cancellationToken = default)
+        => _ef.ThrowIfNull().Model<Persistence.ShipmentStatus>().Query().ToMappedItemsAsync<Persistence.ShipmentStatus, Contracts.ShipmentStatusCollection, Contracts.ShipmentStatus>(ShipmentStatusMapper.From, cancellationToken);
+
+    /// <inheritdoc/>
     public Task<Contracts.SubCategoryCollection> GetAllSubCategoriesAsync(CancellationToken cancellationToken = default)
         => _ef.ThrowIfNull().Model<Persistence.SubCategory>().Query().ToMappedItemsAsync<Persistence.SubCategory, Contracts.SubCategoryCollection, Contracts.SubCategory>(SubCategoryMapper.From, cancellationToken);
 

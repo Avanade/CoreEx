@@ -14,7 +14,7 @@ public abstract class SubscribedBase<TValue> : SubscribedBase
     /// <summary>
     /// Gets or sets the optional <see cref="IValidator{T}"/> to use when validating the deserialized <see cref="EventData.Data"/> value.
     /// </summary>
-    /// <remarks>This is invoked automatically prior to the <see cref="OnReceiveAsync(TValue, EventData, EventSubscriberArgs, CancellationToken)"/>.</remarks>
+    /// <remarks>This is invoked automatically prior to the <see cref="OnReceiveAsync(TValue, EventData, EventSubscriberArgs, CancellationToken)"/>. When validation fails, the per-handler or owning <see cref="EventSubscriberBase.InvalidDataHandling"/> disposition is applied.</remarks>
     public virtual IValidator<TValue>? ValueValidator { get; }
 
     /// <inheritdoc/>
@@ -23,7 +23,9 @@ public abstract class SubscribedBase<TValue> : SubscribedBase
             .WhenAsAsync(v => ValueValidator is not null, async v =>
             {
                 var vr = await ValueValidator!.ValidateAsync(v, cancellationToken).ConfigureAwait(false);
-                Result<TValue> r = vr.HasErrors ? vr.ToResult() : Result.Ok(v);
+                Result<TValue> r = vr.HasErrors
+                    ? new EventSubscriberReceiveException("An error occurred in the event subscriber while validating the deserialized value.", InvalidDataHandling ?? args.Owner!.InvalidDataHandling, vr.ToResult().Error)
+                    : Result.Ok(v);
                 return r;
             })
             .ThenAsAsync(async v => await OnReceiveAsync(v, @event, args, cancellationToken).ConfigureAwait(false));

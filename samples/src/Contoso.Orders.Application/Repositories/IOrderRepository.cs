@@ -8,7 +8,5 @@ public interface IOrderRepository
 
     Task<DataResult<Contracts.Order>> UpdateAsync(Contracts.Order order, CancellationToken ct = default);
 
-    Task<DataResult> DeleteAsync(string id, CancellationToken ct = default);
-
     Task<ItemsResult<Contracts.OrderLite>> QueryAsync(QueryArgs? query, PagingArgs? paging, CancellationToken ct = default);
 }

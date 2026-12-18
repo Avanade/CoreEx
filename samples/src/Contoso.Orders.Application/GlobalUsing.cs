@@ -1,4 +1,7 @@
+global using Contoso.Orders.Application.Adapters.Payments;
 global using Contoso.Orders.Application.Adapters.Processing;
+global using Contoso.Orders.Application.Adapters.Products;
+global using Contoso.Orders.Application.Adapters.Shopping;
 global using Contoso.Orders.Application.Interfaces;
 global using Contoso.Orders.Application.Repositories;
 global using Contoso.Orders.Application.Validators;
@@ -13,4 +16,6 @@ global using CoreEx.RefData;
 global using CoreEx.RefData.Abstractions;
 global using CoreEx.Results;
 global using CoreEx.Validation;
+global using Microsoft.Extensions.Logging;
 global using System.Text.Json;
+global using System.Text.Json.Serialization;

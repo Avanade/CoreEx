@@ -23,6 +23,18 @@ public partial class OrderItem : ModelBase<string>
 
     /// <summary>Gets or sets the value of the '<c>UnitPrice</c>' column (type '<c>DECIMAL(18, 4)</c>').</summary>
     public decimal UnitPrice { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>Sku</c>' column (type '<c>NVARCHAR(50) NULL</c>').</summary>
+    public string? Sku { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>Text</c>' column (type '<c>NVARCHAR(250) NULL</c>').</summary>
+    public string? Text { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>UnitOfMeasureCode</c>' column (type '<c>NVARCHAR(50) NULL</c>').</summary>
+    public string? UnitOfMeasureCode { get; set; }
+
+    /// <summary>Gets or sets the value of the '<c>Total</c>' column (type '<c>DECIMAL(18, 4)</c>').</summary>
+    public decimal Total { get; set; }
 }
 
 #nullable restore

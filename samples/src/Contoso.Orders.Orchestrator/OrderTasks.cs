@@ -13,6 +13,12 @@ public static class OrderTasks
     {
         registry.ThrowIfNull();
         registry.AddOrchestrator<OrderProcessOrchestrator>();
-        registry.AddActivity<ConfirmOrderActivity>();
+        registry.AddActivity<AuthorizePaymentActivity>();
+        registry.AddActivity<RequestDispatchActivity>();
+        registry.AddActivity<DispatchOverdueActivity>();
+        registry.AddActivity<CompleteDispatchActivity>();
+        registry.AddActivity<CapturePaymentActivity>();
+        registry.AddActivity<PaymentCaptureFailedActivity>();
+        registry.AddActivity<CancelOrderActivity>();
     }
 }

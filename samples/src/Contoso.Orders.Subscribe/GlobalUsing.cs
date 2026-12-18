@@ -1,10 +1,14 @@
 global using Contoso.Orders.Application;
+global using Contoso.Orders.Application.Adapters.Shopping;
 global using Contoso.Orders.Application.Interfaces;
+global using Contoso.Orders.Application.Validators;
+global using Contoso.Orders.Infrastructure.Clients.Payments;
 global using Contoso.Orders.Infrastructure.Repositories;
 global using Contoso.Orders.Subscribe.Subscribers;
 global using CoreEx;
 global using CoreEx.Azure.Messaging.ServiceBus;
 global using CoreEx.DependencyInjection;
+global using CoreEx.DurableTask;
 global using CoreEx.Events;
 global using CoreEx.Events.Subscribing;
 global using CoreEx.Json;

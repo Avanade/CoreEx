@@ -113,6 +113,42 @@ public class MovementService(IUnitOfWork unitOfWork, IProductRepository productR
         return movements;
     }
 
+    /// <inheritdoc/>
+    public Task<List<Movement>> ReturnStockAsync(string referenceId, CancellationToken ct = default) => _unitOfWork.TransactionAsync(async tct =>
+    {
+        // A still-pending reservation (its confirmation command not yet processed) is cancelled, which returns the stock; the late confirmation then finds nothing to confirm and completes.
+        var movements = await _movementRepository.CancelAsync(referenceId.ThrowIfNullOrEmpty(), tct).ConfigureAwait(false);
+        if (movements.Count > 0)
+        {
+            _unitOfWork.Events.Add(EventData.CreateEventsWith(movements, nameof(MovementStatus.Canceled), ConfigureEvent));
+            return movements;
+        }
+
+        // Idempotent: where the stock has already been returned there is nothing further to do.
+        var returnReferenceId = IMovementService.GetReturnReferenceId(referenceId);
+        if ((await _movementRepository.GetAsync(returnReferenceId, tct).ConfigureAwait(false)).Length > 0)
+            return [];
+
+        // Reverse the confirmed issues with receipt movements.
+        var issued = await _movementRepository.GetAsync(referenceId, tct).ConfigureAwait(false);
+        movements = [.. issued.Where(m => m.KindCode == MovementKind.Issue && m.StatusCode == MovementStatus.Confirmed).Select(m => new Movement
+        {
+            ReferenceId = returnReferenceId,
+            Kind = MovementKind.Receive,
+            Status = MovementStatus.Confirmed,
+            ProductId = m.ProductId,
+            Quantity = -m.Quantity,
+            UnitOfMeasure = m.UnitOfMeasure
+        })];
+
+        if (movements.Count == 0)
+            return movements;
+
+        movements = await _movementRepository.CreateAsync(movements, tct).ConfigureAwait(false);
+        _unitOfWork.Events.Add(EventData.CreateEventsWith(movements, nameof(MovementStatus.Confirmed), ConfigureEvent));
+        return movements;
+    }, ct);
+
     /// <summary>
     /// Configure the event name for the specified movement and event data. This is used to emit different events for issue, receive, and adjust movements, which can be useful for event subscribers that want to handle them differently.
     /// </summary>

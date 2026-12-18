@@ -53,6 +53,9 @@ public class Program
         builder.Services.AddDurableTaskWorker().AddTasks(OrderTasks.Register).UseDurableTaskScheduler(durableTaskScheduler);
         builder.Services.AddDurableTaskClient(b => b.UseDurableTaskScheduler(durableTaskScheduler));
 
+        // Add the external payment gateway typed HTTP client (used by the payment adapter); includes base address configuration, service discovery and standard resilience.
+        builder.AddTypedHttpClient<PaymentsHttpClient>("PaymentsApi");
+
         // Post-configure all health-checks; adds the standard tags.
         builder.Services.PostConfigureAllHealthChecks();
 

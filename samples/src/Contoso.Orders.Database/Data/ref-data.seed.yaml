@@ -1,6 +1,6 @@
 Orders:
   - $^OrderStatus:
-    - P: Pending
-    - S: Submitted
-    - C: Confirmed
+    - P: Placed
+    - A: Authorized
+    - D: Dispatched
     - X: Cancelled

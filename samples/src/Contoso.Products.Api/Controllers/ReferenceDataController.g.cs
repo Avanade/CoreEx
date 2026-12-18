@@ -38,6 +38,12 @@ public partial class ReferenceDataController(CoreEx.AspNetCore.Mvc.WebApi webApi
     public Task<IActionResult> GetMovementStatusesAsync(CancellationToken cancellationToken)
         => _webApi.GetAsync(Request, (ro, ct) => ReferenceDataOrchestrator.Current.QueryAsync<MovementStatus>(ro.QueryArgs, ro.PagingArgs, ct), cancellationToken: cancellationToken);
 
+    [HttpGet("shipment-statuses")]
+    [ProducesResponseType(typeof(ShipmentStatus[]), 200)]
+    [Query(supportsOrderBy: true), Paging(supportsCount: true)]
+    public Task<IActionResult> GetShipmentStatusesAsync(CancellationToken cancellationToken)
+        => _webApi.GetAsync(Request, (ro, ct) => ReferenceDataOrchestrator.Current.QueryAsync<ShipmentStatus>(ro.QueryArgs, ro.PagingArgs, ct), cancellationToken: cancellationToken);
+
     [HttpGet("sub-categories")]
     [ProducesResponseType(typeof(SubCategory[]), 200)]
     [Query(supportsOrderBy: true), Paging(supportsCount: true)]

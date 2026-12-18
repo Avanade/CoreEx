@@ -1,6 +1,7 @@
 global using AwesomeAssertions;
 global using Contoso.Products.Application.Adapters.Embeddings;
 global using Contoso.Products.Application.Interfaces;
+global using Contoso.Products.Application.Repositories;
 global using Contoso.Products.Contracts;
 global using Contoso.Products.Infrastructure.Repositories;
 global using CoreEx;

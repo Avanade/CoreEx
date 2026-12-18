@@ -1,3 +1,4 @@
+using Contoso.Orders.Infrastructure.Clients.Payments;
 using Contoso.Orders.Infrastructure.Repositories;
 using Microsoft.DurableTask.Client;
 using Microsoft.DurableTask.Client.AzureManaged;
@@ -38,9 +39,7 @@ public class Program
 
         builder.Services
             .AddFusionHybridCache()
-            .AddDefaultCacheKeyProvider()
-            .AddRedisCoordination()
-            .AddIdempotencyProvider();
+            .AddDefaultCacheKeyProvider();
 
         builder.AddSqlServerClient("SqlServer");
         builder.Services
@@ -52,7 +51,8 @@ public class Program
             .AddDbContext<OrdersDbContext>()
             .AddEfDb<OrdersEfDb>();
 
-        builder.Services.AddDurableTaskClient(b => b.UseDurableTaskScheduler(builder.Configuration.GetConnectionString("DurableTaskScheduler").ThrowIfNullOrEmpty("ConnectionStrings:DurableTaskScheduler")));   // Used by the order processing adapter (Subscribe host); registered here as Infrastructure services are dynamically registered.
+        builder.Services.AddDurableTaskClient(b => b.UseDurableTaskScheduler(builder.Configuration.GetConnectionString("DurableTaskScheduler").ThrowIfNullOrEmpty("ConnectionStrings:DurableTaskScheduler")));   // Used by the order process adapter (Subscribe host); registered here as Infrastructure services are dynamically registered.
+        builder.AddTypedHttpClient<PaymentsHttpClient>("PaymentsApi");   // Used by the payment adapter (Orchestrator host); registered here as Infrastructure services are dynamically registered.
 
         builder.Services.PostConfigureAllHealthChecks();
 
@@ -74,7 +74,6 @@ public class Program
         app.UseHttpsRedirection();
         app.UseExecutionContext();
         app.UseAuthorization();
-        app.UseIdempotencyKey();
         app.MapControllers();
 
         app.UseOpenApi();

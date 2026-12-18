@@ -10,10 +10,10 @@ public class RelayTests : WithApiTester<Contoso.Orders.Relay.Program>
     }
 
     [Test]
-    public void Outbox_Relay_Submitted()
+    public void Outbox_Relay_Placed()
     {
-        // Arrange the 'submitted' event (to the shared topic) and the self-addressed 'process' command (to the per-domain command queue); as enqueued by the order submit.
-        var ce1 = Test.CreateCloudEventFrom(new EventData().WithTitle("contoso.orders.order.submitted.v1").WithKey("ORD-2001").WithValue(new { id = "ORD-2001", statusCode = "S" }));
+        // Arrange the 'placed' event (to the shared topic) and the self-addressed 'process' command (to the per-domain command queue); as enqueued when the order is placed.
+        var ce1 = Test.CreateCloudEventFrom(new EventData().WithTitle("contoso.orders.order.placed.v1").WithKey("ORD-2001").WithValue(new { id = "ORD-2001", statusCode = "P" }));
         var ce2 = Test.CreateCloudEventFrom(new EventData().WithTitle("contoso.orders.order.process").WithKey("ORD-2001"));
 
         Test.ScopedType<ExecutionContext>(test =>

@@ -6,4 +6,8 @@ tables:
 
 # Transactional-data
 - name: Order
+  columns:
+  - name: ShippingAddressJson
+    property: ShippingAddress
+    type: Contracts.Address?
 - name: OrderItem

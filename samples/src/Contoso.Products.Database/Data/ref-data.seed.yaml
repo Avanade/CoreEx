@@ -67,3 +67,7 @@ products:
     - C: Confirmed
     - P: Pending
     - X: Cancelled
+  - $^shipment_status:
+    - P: Pending
+    - D: Dispatched
+    - X: Cancelled

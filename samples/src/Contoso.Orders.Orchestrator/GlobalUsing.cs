@@ -1,5 +1,8 @@
 global using Contoso.Orders.Application;
+global using Contoso.Orders.Application.Adapters.Products;
 global using Contoso.Orders.Application.Interfaces;
+global using Contoso.Orders.Contracts;
+global using Contoso.Orders.Infrastructure.Clients.Payments;
 global using Contoso.Orders.Infrastructure.Adapters.Processing;
 global using Contoso.Orders.Infrastructure.Repositories;
 global using Contoso.Orders.Orchestrator.Activities;
@@ -12,6 +15,7 @@ global using Microsoft.DurableTask.Client;
 global using Microsoft.DurableTask.Client.AzureManaged;
 global using Microsoft.DurableTask.Worker;
 global using Microsoft.DurableTask.Worker.AzureManaged;
+global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.Options;
 global using OpenTelemetry;
 global using OpenTelemetry.Trace;

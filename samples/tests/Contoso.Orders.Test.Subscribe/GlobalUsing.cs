@@ -1,10 +1,14 @@
 global using AwesomeAssertions;
+global using Contoso.Orders.Application.Adapters.Shopping;
+global using Contoso.Orders.Application.Interfaces;
+global using Contoso.Orders.Contracts;
 global using CoreEx;
 global using CoreEx.Azure.Messaging.ServiceBus;
 global using CoreEx.Database.SqlServer.Outbox;
 global using CoreEx.Events;
 global using CoreEx.Events.Subscribing;
 global using CoreEx.Events.Subscribing.Exceptions;
+global using CoreEx.Events.Subscribing.Replies;
 global using CoreEx.UnitTesting;
 global using DbMigration = Contoso.Orders.Database.Program;
 global using Microsoft.DurableTask.Client;
