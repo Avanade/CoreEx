@@ -154,7 +154,7 @@ public async Task Checkout_ConfirmsReservation()
     var basket = Test.Http<Basket>("shopping-api").Run(HttpMethod.Post, $"/api/baskets/{basketId}/checkout").AssertOK().Value!;
 
     var movements = await Test.EventuallyAsync(_ => GetMovementsAsync(basket.Id!),
-        value => value.Any(m => m.Status == MovementStatus.Confirmed),
+        value => value.Any() && value.All(m => m.Status == MovementStatus.Confirmed),
         timeout: TimeSpan.FromSeconds(10), interval: TimeSpan.FromSeconds(1));
 
     // Third-party stub only: poll the MockHost's WireMock journal for a call to *this* route addressed to *this* recipient.
