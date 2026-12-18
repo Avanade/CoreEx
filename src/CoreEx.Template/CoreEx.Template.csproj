@@ -3,7 +3,7 @@
     <TargetFrameworks>net10.0</TargetFrameworks>
     <Title>CoreEx 'dotnet new' template.</Title>
     <Description>Core 'dotnet new' template for scaffolding CoreEx-based projects.</Description>
-    <PackageTags>coreex microservices domain-based event-driven railway-oriented reference-data</PackageTags>
+    <PackageTags>coreex microservices domain-based event-driven railway-oriented reference-data orchestration durable-task</PackageTags>
     <PackageType>Template</PackageType>
   </PropertyGroup>
 
@@ -18,6 +18,8 @@
     <Content Update="content/CoreEx.Aspire/.template.config/template.json" Pack="true" />
     <!-- CoreEx.Database is an add-on over the package policy and projects emitted by CoreEx.Core. -->
     <Content Update="content/CoreEx.Database/.template.config/template.json" Pack="true" />
+    <!-- CoreEx.Orchestrator is an add-on over the package policy emitted by CoreEx.Core. -->
+    <Content Update="content/CoreEx.Orchestrator/.template.config/template.json" Pack="true" />
   </ItemGroup>
 
   <ItemGroup>

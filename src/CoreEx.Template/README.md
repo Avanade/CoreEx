@@ -1,10 +1,10 @@
 # CoreEx.Template
 
-> Provides the `dotnet new` template pack for CoreEx solutions and standalone integrations -- eleven composable templates, one `dotnet new install`.
+> Provides the `dotnet new` template pack for CoreEx solutions and standalone integrations -- twelve composable templates, one `dotnet new install`.
 
 ## Overview
 
-`CoreEx.Template` is a `PackageType=Template` NuGet package that installs eleven `dotnet new` templates as a single unit. They cover independent repository/test scaffolding, optional Database and CodeGen tools, AI assets, full shared-domain solutions, deployable hosts, an optional domain layer and Aspire orchestration.
+`CoreEx.Template` is a `PackageType=Template` NuGet package that installs twelve `dotnet new` templates as a single unit. They cover independent repository/test scaffolding, optional Database and CodeGen tools, AI assets, full shared-domain solutions, deployable hosts, an optional domain layer, Durable Task orchestration, and Aspire orchestration.
 
 | Short name | Template | Emits |
 |---|---|---|
@@ -14,6 +14,7 @@
 | `coreex-api` | CoreEx API host | `src/[name].Api/` host project + `tests/[solution].Test.Api/` integration test project |
 | `coreex-relay` | CoreEx Outbox Relay host | `src/[name].Relay/` host project + `tests/[solution].Test.Relay/` integration test project |
 | `coreex-subscribe` | CoreEx Subscriber host | `src/[name].Subscribe/` host project + `tests/[solution].Test.Subscribe/` integration test project |
+| `coreex-orchestrator` | CoreEx Durable Task Orchestrator host | `src/[name].Orchestrator/` worker + `tests/[solution].Test.Orchestrator/` in-memory workflow tests |
 | `coreex-aspire` | CoreEx Aspire AppHost | `aspire/[name].Aspire/` AppHost project orchestrating this solution's own hosts — add-on, run after the hosts it references already exist |
 | `coreex-functions` | CoreEx Azure Functions host | `src/[name]/` empty isolated-worker host + matching `tests/[host-prefix].Test.Functions/` project; no sample triggers or test cases |
 | `coreex-solution` | CoreEx solution baseline | `.slnx`, root build/package conventions, guidance and lightweight `tests/[name].Test.Common/` by default; no business layers |
@@ -797,11 +798,17 @@ Run `dotnet new coreex-database -n Avanade.Integration.Database --data-provider 
 
 SQL Server and PostgreSQL use DbEx migrations and seed data. Cosmos uses `CosmosDbConsole` to provision containers and import seeds, with no `dbex.yaml` or migration scripts. The add-on depends on the package policy and Infrastructure project emitted by `coreex`; omit it for `--data-provider None`.
 
+## Template 12 -- `coreex-orchestrator` (Durable Task worker)
+
+Run `dotnet new coreex-orchestrator -n Avanade.Erp.Sales.Orchestrator` from the solution root to create the worker host under `src/` and its `UnitTestEx.DurableTask` test project under `tests/`. Register both projects with `dotnet sln add`.
+
+The generated host registers a Durable Task worker and client, task registry, health checks and CoreEx telemetry. Its sample orchestration delegates to a separate activity; keep replayable decisions in orchestrators and I/O in activities. The local development connection string targets the Durable Task Scheduler emulator's `default` task hub. Add the Aspire AppHost with `--has-orchestrator true` to wire the DTS resource and health smoke test.
+
 ---
 
 ## Typical Workflow
 
-These templates are independent -- use only the ones your solution needs (optional `coreex-domain`, `coreex-codegen` and `coreex-database` add-ons can be scaffolded after Step 1; see their sections above). The following shows a full event-driven microservice topology:
+These templates are independent -- use only the ones your solution needs (optional `coreex-domain`, `coreex-codegen`, `coreex-database` and `coreex-orchestrator` add-ons can be scaffolded after Step 1; see their sections above). The following shows a full event-driven microservice topology:
 
 ### Step 1 -- Create the solution root
 
@@ -830,6 +837,7 @@ Run from the **solution root**. Each template emits into both `src/` and `tests/
 dotnet new coreex-api        -n Avanade.Erp.Sales.Api
 dotnet new coreex-relay      -n Avanade.Erp.Sales.Relay
 dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe
+dotnet new coreex-orchestrator -n Avanade.Erp.Sales.Orchestrator
 ```
 
 ### Step 3 -- Add hosts and their test projects to the solution
@@ -843,6 +851,9 @@ dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Relay --solut
 
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Subscribe --solution-folder hosts
 dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Subscribe --solution-folder tests
+
+dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Orchestrator --solution-folder hosts
+dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Orchestrator --solution-folder tests
 ```
 
 If reference data is enabled, run CodeGen after the API host exists so it can emit the reference-data controller:
@@ -858,7 +869,7 @@ cd ../..
 Once the hosts above exist, optionally scaffold an AppHost for local orchestration:
 
 ```sh
-dotnet new coreex-aspire -n Avanade.Erp.Sales.Aspire --has-api true --has-relay true --has-subscribe true --data-provider SqlServer --messaging-provider ServiceBus
+dotnet new coreex-aspire -n Avanade.Erp.Sales.Aspire --has-api true --has-relay true --has-subscribe true --has-orchestrator true --data-provider SqlServer --messaging-provider ServiceBus
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire.MockHost
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Test.Aspire
@@ -879,6 +890,7 @@ Avanade.Erp.Sales/
     Avanade.Erp.Sales.Api/
     Avanade.Erp.Sales.Relay/
     Avanade.Erp.Sales.Subscribe/
+    Avanade.Erp.Sales.Orchestrator/         (optional; Durable Task worker)
   tools/
     Avanade.Erp.Sales.Database/           (optional; database provider is not None)
     Avanade.Erp.Sales.CodeGen/            (optional; reference data or File generation)
@@ -958,15 +970,15 @@ dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe
 
 ## Package Design Notes
 
-**Single install, ten project templates and one AI asset template.** All eleven ship inside the same NuGet package (`PackageType=Template`). A single `dotnet new install CoreEx.Template::<version>` makes all short names available: `coreex-ai`, `coreex`, `coreex-domain`, `coreex-api`, `coreex-relay`, `coreex-subscribe`, `coreex-aspire`, `coreex-functions`, `coreex-solution`, `coreex-codegen`, and `coreex-database`.
+**Single install, eleven project templates and one AI asset template.** All twelve ship inside the same NuGet package (`PackageType=Template`). A single `dotnet new install CoreEx.Template::<version>` makes all short names available: `coreex-ai`, `coreex`, `coreex-domain`, `coreex-api`, `coreex-relay`, `coreex-subscribe`, `coreex-orchestrator`, `coreex-aspire`, `coreex-functions`, `coreex-solution`, `coreex-codegen`, and `coreex-database`.
 
-**Version stamping.** During `dotnet pack`, the inline MSBuild `ReplaceTextInFile` task stamps the actual `$(Version)` into generated copies of the eight `template.json` files carrying `COREEX_VERSION`: Ai, Core, Api, Relay, Subscribe, Functions, Solution and CodeGen. Source copies retain the placeholder. Domain, Aspire and Database have no version token and are packed directly. Functions and independent CodeGen use the stamped pin when effective CPM is disabled; shared-core does not choose package policy.
+**Version stamping.** During `dotnet pack`, the inline MSBuild `ReplaceTextInFile` task stamps the actual `$(Version)` into generated copies of the eight `template.json` files carrying `COREEX_VERSION`: Ai, Core, Api, Relay, Subscribe, Functions, Solution and CodeGen. Source copies retain the placeholder. Domain, Aspire, Database and Orchestrator have no version token and are packed directly. Functions and independent CodeGen use the stamped pin when effective CPM is disabled; shared-core does not choose package policy.
 
 **Central Package Management.** By default, generated `PackageReference` entries carry no `Version` attribute -- versions are resolved from the `Directory.Packages.props` emitted by the `coreex` solution template. These hosts require that shared solution configuration first. `coreex-aspire` uses a per-project `VersionOverride` for its extra MessagePack CVE override rather than updating the root file. `coreex-functions --shared-core false` explicitly opts its host and test projects out of CPM and supplies their package versions locally, requiring no shared solution configuration.
 
 **Conditional file exclusion.** The template engine's `sources.modifiers` with glob patterns handle all conditional file output -- no empty placeholder files are emitted. The `.slnx` solution file uses `specialCustomOperations` to enable `<!--#if-->` XML-style conditionals (the template engine does not recognise `.slnx` as XML by default).
 
-**`preferNameDirectory`.** All ten project templates set `preferNameDirectory: false` so they generate into the current directory rather than creating an extra named subdirectory. The solution template generates its content directly into the current directory. Host templates generate their content into `src/[ProjectName]/` and `tests/` subdirectories, which are created by the template itself as part of the source layout -- not by the `preferNameDirectory` mechanism. Aspire uses `aspire/`.
+**`preferNameDirectory`.** All eleven project templates set `preferNameDirectory: false` so they generate into the current directory rather than creating an extra named subdirectory. The solution template generates its content directly into the current directory. Host templates generate their content into `src/[ProjectName]/` and `tests/` subdirectories, which are created by the template itself as part of the source layout -- not by the `preferNameDirectory` mechanism. Aspire uses `aspire/`.
 
 **`solution-name` file renaming.** The Api/Relay/Subscribe host templates use a `solution-name` derived symbol (everything before the last dot-segment of the `-n` value) with `fileRename: "solution-name"`. This substitutes directory names like `solution-name.Test.Api` at generation time, producing correctly-named test project folders (e.g. `Avanade.Erp.Sales.Test.Api`). Functions resolves a separately overridable shared solution name for layer references; host and test output paths derive independently from the full host name.
 

@@ -13,6 +13,12 @@
   "sourceName": "app-name.Database",
   "preferNameDirectory": false,
   "symbols": {
+    "solution-name": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "ValueWithoutLastDotDelimited",
+      "replaces": "solution-name"
+    },
     "domain-name": {
       "type": "derived",
       "valueSource": "name",
@@ -159,6 +165,11 @@
     }
   },
   "forms": {
+    "ValueWithoutLastDotDelimited": {
+      "identifier": "replace",
+      "pattern": "^(.*)\\.[^.]+$",
+      "replacement": "$1"
+    },
     "ValueSecondToLastDotDelimited": {
       "identifier": "replace",
       "pattern": "^(?:.*\\.)?([^.]+)\\.[^.]+$",

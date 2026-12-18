@@ -363,7 +363,7 @@ $testScenarios = @(
             FileContains = @{
                 "src/App.Infrastructure/App.Infrastructure.csproj" = "CoreEx.Database.Postgres"
                 "tests/Directory.Build.props" = "IDE1006"
-                "tests/App.Test.Unit/EntryPoint.cs" = "app-name.Test.Common.TestData"
+                "tests/App.Test.Unit/EntryPoint.cs" = "JsonDataReader.ParseYaml<App.Test.Common.TestData>"
             }
         }
         Build      = $true
@@ -417,6 +417,19 @@ $testScenarios = @(
             }
             GlobFileContains = @{
                 "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-schema.pgsql"        = '"product_catalog"'
+            }
+        }
+        AfterBuild  = {
+            param($testDir)
+            $databaseDir = Join-Path $testDir "tools/Contoso.ProductCatalog.Database"
+            $dbex = Get-Content -LiteralPath (Join-Path $databaseDir "dbex.yaml") -Raw
+            if ($dbex -notmatch '(?m)^dotNetDataProjectPath: ([^\r\n]+)') {
+                throw "The generated dbex.yaml is missing dotNetDataProjectPath."
+            }
+            $configuredPath = [IO.Path]::GetFullPath($Matches[1], $databaseDir)
+            $expectedPath = Join-Path $testDir "src/Contoso.ProductCatalog.Infrastructure"
+            if ($configuredPath -ne [IO.Path]::GetFullPath($expectedPath) -or -not (Test-Path -LiteralPath $configuredPath -PathType Container)) {
+                throw "The generated DbEx target '$configuredPath' does not resolve to '$expectedPath'."
             }
         }
         Build       = $true
@@ -773,6 +786,41 @@ $testScenarios = @(
             "tests/App.Test.Subscribe/App.Test.Subscribe.csproj" # Compiles the keyed-subscriber tests and the Test.Common ServiceBus reset.
             "tests/App.Test.Relay/App.Test.Relay.csproj"
         )
+    },
+    @{
+        Name       = "coreex-orchestrator-aspire-no-data"
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "None"; "messaging-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-orchestrator"; Name = "App.Orchestrator"; Parameters = @{} }
+            @{ Template = "coreex-aspire"; Name = "App.Aspire"; Parameters = @{ "has-api" = "false"; "has-relay" = "false"; "has-subscribe" = "false"; "has-orchestrator" = "true"; "data-provider" = "None"; "messaging-provider" = "None" } }
+        )
+        TestPath   = "test-orchestrator-aspire-no-data"
+        Verify     = @{
+            FilesPresent = @(
+                "src/App.Orchestrator/App.Orchestrator.csproj"
+                "src/App.Orchestrator/ExampleTasks.cs"
+                "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj"
+                "tests/App.Test.Orchestrator/OrchestratorTests.cs"
+                "aspire/App.Aspire/App.Aspire.csproj"
+                "aspire/App.Aspire/AppHost.cs"
+                "aspire/App.Test.Aspire/HostTests.cs"
+            )
+            FileContains = @{
+                "Directory.Packages.props" = 'Include="CoreEx.DurableTask"'
+                "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj" = 'Include="UnitTestEx.DurableTask"'
+                "src/App.Orchestrator/Program.cs" = "AddDurableTaskClient"
+                "aspire/App.Aspire/AppHost.cs" = 'AddExternalConnectionString("DurableTaskScheduler")'
+                "aspire/App.Aspire/appsettings.Development.json" = "TaskHub=default"
+                "aspire/App.Test.Aspire/HostTests.cs" = "Orchestrator_Health"
+            }
+        }
+        Build       = $true
+        BuildTargets = @(
+            "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj"
+            "aspire/App.Aspire/App.Aspire.csproj"
+            "aspire/App.Test.Aspire/App.Test.Aspire.csproj"
+        )
+        TestTargets = @("tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj")
     },
     @{
         Name       = "coreex-aspire-api-only"

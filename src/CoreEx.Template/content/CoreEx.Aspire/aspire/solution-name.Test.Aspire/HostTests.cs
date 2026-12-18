@@ -34,6 +34,9 @@ public class HostTests : WithAspireTester<Projects.solution-name-underscore_Aspi
 // #if has-subscribe
             "domain-name-lower-subscribe",
 // #endif
+// #if has-orchestrator
+            "domain-name-lower-orchestrator",
+// #endif
         ]);
     }
 
@@ -51,6 +54,11 @@ public class HostTests : WithAspireTester<Projects.solution-name-underscore_Aspi
 // #if has-subscribe
     [Test]
     public Task Subscribe_Health() => AssertHealthyAsync("domain-name-lower-subscribe", "/health/ready");
+// #endif
+
+// #if has-orchestrator
+    [Test]
+    public Task Orchestrator_Health() => AssertHealthyAsync("domain-name-lower-orchestrator", "/health/ready");
 // #endif
 
     private async Task AssertHealthyAsync(string resourceName, string path)
