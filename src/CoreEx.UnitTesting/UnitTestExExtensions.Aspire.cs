@@ -108,7 +108,18 @@ public static partial class UnitTestExExtensions
     /// <remarks>Use after the resources are ready (for example from <c>OnAfterStartAsync</c>) so that first-request cold start (JIT, EF model building, provider type loading, reference data, etc.)
     /// is not charged to a test, or to a downstream caller whose resilience timeouts may otherwise log errors. Choose paths that exercise the expensive dependencies; a failed request throws
     /// an <see cref="InvalidOperationException"/> identifying the resource and path, as an unsuccessful response may not have warmed the intended path.</remarks>
-    public static async Task WarmUpHttpAsync(this DistributedApplication app, string resourceName, params string[] paths)
+    public static Task WarmUpHttpAsync(this DistributedApplication app, string resourceName, params string[] paths) => app.WarmUpHttpAsync(resourceName, paths, CancellationToken.None);
+
+    /// <summary>
+    /// Warms a project resource by sending an HTTP <c>GET</c> request directly to each specified path, in order, and requiring a success status code.
+    /// </summary>
+    /// <param name="app">The started <see cref="DistributedApplication"/>.</param>
+    /// <param name="resourceName">The name of the Aspire resource to send the requests to (using its default HTTP endpoint).</param>
+    /// <param name="paths">The relative request paths (including any query string) to warm.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/>.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <remarks>See <see cref="WarmUpHttpAsync(DistributedApplication, string, string[])"/>; cancellation is forwarded to each in-flight request.</remarks>
+    public static async Task WarmUpHttpAsync(this DistributedApplication app, string resourceName, IEnumerable<string> paths, CancellationToken cancellationToken)
     {
         app.ThrowIfNull();
         resourceName.ThrowIfNullOrEmpty();
@@ -116,7 +127,7 @@ public static partial class UnitTestExExtensions
         using var client = app.CreateHttpClient(resourceName);
         foreach (var path in paths.ThrowIfNull())
         {
-            using var response = await client.GetAsync(path.ThrowIfNullOrEmpty()).ConfigureAwait(false);
+            using var response = await client.GetAsync(path.ThrowIfNullOrEmpty(), cancellationToken).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 throw new InvalidOperationException($"Warm-up of resource '{resourceName}' path '{path}' failed with HTTP status {(int)response.StatusCode} ({response.StatusCode}).");
         }
