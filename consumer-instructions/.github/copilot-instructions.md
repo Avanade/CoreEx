@@ -61,9 +61,11 @@ CoreEx does not impose a specific folder or project structure. The following lay
 
 The Domain layer is **optional**. Introduce it only when the domain has aggregates with non-trivial invariants enforced at the model level. Simple CRUD-oriented domains can skip it entirely.
 
+`coreex` scaffolds the business layers and tests only; `*.Database` (`coreex-database`) and `*.CodeGen` (`coreex-codegen`) are separate templates. With a local data provider (SQL Server, PostgreSQL or Cosmos) and reference data, the generated `Test.Unit` reads its ref-data seed from the Database project, so `coreex-database` must be added before the solution builds. With `--data-provider None`, `Test.Unit` owns its seed and no Database project is needed. This is a scaffold convention, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter.
+
 Azure Functions is an additional host option, not another required layer. One Functions project is one deployment; several may reuse shared libraries, while standalone integration apps need no Application/Infrastructure/Contracts projects. Use `coreex-scaffold` for an empty host/test pair (`coreex-functions`, optional `--shared-core false`) and `coreex-functions` skill for real HTTP/Service Bus/Blob/Timer capabilities and tests. The [Functions instructions](/.github/instructions/coreex-functions.instructions.md) override ASP.NET startup examples for the isolated worker: native bindings own delivery, HTTP uses MVC WebApi, and no competing CoreEx receiver or automatic health endpoint is added.
 
-A Durable Task worker is optional and is composed explicitly; no CoreEx worker template is provided. Use the [messaging guide](/.github/docs/coreex/messaging.md#choreography-vs-orchestration) to choose between choreography and orchestration, then the [orchestration guide](/.github/docs/coreex/orchestration.md) for deterministic workflows, durable starts, and reply waits. An Aspire AppHost runs processes for local development; it does not manage durable business workflow state.
+A Durable Task worker is optional; add it with `coreex-orchestrator` (generic worker plus in-memory workflow tests) and use the `coreex-orchestration` or `coreex-orchestration-e2e` skills for workflow behavior. Use the [messaging guide](/.github/docs/coreex/messaging.md#choreography-vs-orchestration) to choose between choreography and orchestration, then the [orchestration guide](/.github/docs/coreex/orchestration.md) for deterministic workflows, durable starts, and reply waits. An Aspire AppHost runs processes for local development; it does not manage durable business workflow state.
 
 Standalone repositories normally start with `coreex-solution`: root solution/build/package conventions and lightweight Test.Common by default, without business layers. Test projects explicitly reference the actual common project; runtime hosts do not. Package policy is independent of shared-core and follows effective CPM, with inline fallback when disabled. `coreex-codegen` is an optional independent console; File generation requires no database or reference data. Existing repositories use a reviewed `/coreex-scaffold` baseline retrofit, not root/host regeneration.
 
@@ -74,6 +76,16 @@ Prefer Aspire client integrations to register underlying Blob Storage, Service B
 ### Repository-Specific Instructions Take Precedence
 
 CoreEx instructions and skills (`coreex*`) are template-owned defaults. Repository-owned guidance — `.github/copilot-instructions.md`, root `AGENTS.md`/`CLAUDE.md`, and any non-`coreex` instruction file or skill — takes precedence where it conflicts. Never edit `coreex*` assets to apply a local rule; `/coreex-docs-sync` overwrites them. See [Customising CoreEx AI assets](/.github/coreex-ai-workflows.md#customising-coreex-ai-assets).
+
+### Requirements That Differ From CoreEx Defaults — Flag, Ask, Never Silently Deviate
+
+CoreEx defaults, patterns and capabilities are guardrails to validate against, not walls. A requirement that conflicts with them (for example raw SDK messaging instead of `IEventPublisher`, AutoMapper, a different identifier type, bypassing the outbox, a hand-edited generated file, or a non-standard layer dependency) may be legitimate — or may be a mistake. Never resolve the conflict silently in either direction:
+
+- **Do not silently comply.** Do not quietly implement the deviating requirement as though it were the standard pattern.
+- **Do not silently override.** Do not quietly substitute the CoreEx default and drop what was asked for.
+- **Flag it and ask.** Name the conflict, the CoreEx default or capability it bypasses, and the consequence (lost guarantees, extra maintenance, drift from generated code). Offer the CoreEx-aligned alternative and, where reasonable, a minimal compliant way to meet the underlying need. Then ask the user to confirm before implementing.
+- **Record a confirmed deviation.** When the user confirms, implement it as asked and leave a short code comment or repository guidance note stating the concrete reason, so later work does not "fix" it back.
+- **When in doubt, ask.** Ambiguous or underspecified requirements, unclear intent, or a choice with material design consequences warrant one focused question before writing code, rather than a guess. Resolve what the workspace already proves (recorded Feature Configuration, existing code) first, and do not ask about what is already decided.
 
 ### Do Not Fabricate Blockers — Verify, Then Ask
 

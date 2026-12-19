@@ -41,24 +41,32 @@ The consumer bundle ships bootstrap, scaffold, docs-sync, and the L1/L2 skills i
 - You want repeatable output that matches the template pack exactly
 
 **What it creates:**
-- `dotnet new coreex` scaffolds the shared solution shape
+- `dotnet new coreex` scaffolds the shared domain-service foundation (business layers and tests)
+- `dotnet new coreex-database` adds the migration/provisioning tool (with a local data provider and reference data, the generated `Test.Unit` reads its seed from it, so add it before building)
+- `dotnet new coreex-codegen` adds the reference-data and File code-generation tool
 - `dotnet new coreex-api` adds an API host
 - `dotnet new coreex-relay` adds an outbox relay host
 - `dotnet new coreex-subscribe` adds a subscriber host
+- `dotnet new coreex-orchestrator` adds a Durable Task worker and in-memory workflow tests
+- `dotnet new coreex-functions` adds an Azure Functions isolated-worker host and test project
 - `dotnet new coreex-domain` adds an optional DDD layer
 - `dotnet new coreex-aspire` adds AppHost, MockHost and Test.Aspire projects
+- `dotnet new coreex-solution` adds a repository/Test.Common baseline without business layers
 - `dotnet new coreex-ai` installs the version-pinned AI workflow and documentation bundle
 
 **Output characteristics:**
 - Deterministic and repeatable
 - Aligned to current CoreEx conventions
 - Best for greenfield scaffolding, not for retrofitting existing code
+- Templates never modify the `.slnx`; register each emitted project with `dotnet sln add`
 
 **Example workflow:**
 ```
 dotnet new install CoreEx.Template::<version>
 dotnet new coreex-ai
 dotnet new coreex -n Avanade.Erp.Orders
+dotnet new coreex-database -n Avanade.Erp.Orders.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen -n Avanade.Erp.Orders.CodeGen --data-provider Postgres --refdata-enabled true
 dotnet new coreex-api -n Avanade.Erp.Orders.Api
 ```
 

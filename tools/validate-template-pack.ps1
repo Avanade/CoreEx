@@ -379,6 +379,14 @@ $testScenarios = @(
                 "tests/Directory.Build.props" = "IDE1006"
                 "tests/App.Test.Unit/EntryPoint.cs" = "JsonDataReader.ParseYaml<App.Database.Program>"
                 "tests/App.Test.Unit/App.Test.Unit.csproj" = 'tools\App.Database\App.Database.csproj'
+                "README.md" = @(
+                    "Required before building"
+                    "dotnet new coreex-database -n App.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true"
+                    "dotnet new coreex-codegen -n App.CodeGen --refdata-enabled true --data-provider Postgres"
+                )
+            }
+            FileNotContains = @{
+                "README.md" = "__COREEX_"
             }
         }
         Build      = $true
@@ -420,10 +428,12 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "AGENTS.md" = "**Reference data:** Enabled"
                 "tests/App.Test.Unit/EntryPoint.cs" = "JsonDataReader.ParseYaml<EntryPoint>"
                 "tests/App.Test.Unit/App.Test.Unit.csproj" = 'EmbeddedResource Include="Data\**\*"'
+                "README.md" = "--data-provider None --refdata-enabled true --outbox-enabled false"
             }
             FileNotContains = @{
                 "tests/App.Test.Unit/EntryPoint.cs" = "Database.Program"
                 "tests/App.Test.Unit/App.Test.Unit.csproj" = "App.Database"
+                "README.md" = "Required before building"
             }
         }
         Build       = $true

@@ -354,7 +354,7 @@ State that the workflow will finish by wiring projects into the solution and run
 2. Install `CoreEx.Template` if it is missing.
 3. Always run `--dry-run` before the first real template invocation unless the workspace is empty and the command shape is already obvious.
 4. Stop if the dry-run shows nested root folders, incorrect host names, or a layout that conflicts with the existing repo.
-5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches). Add `coreex-database` when the selected provider needs database tooling and `coreex-codegen` when reference-data generation is enabled; these are separate add-on projects, not part of `coreex`. With a data provider and reference data enabled, `Test.Unit` references the Database project for its canonical ref-data seed, so `coreex-database` is required before the solution builds. With `data-provider: None`, no Database project is needed; `Test.Unit` owns its seed in `Data/ref-data.seed.yaml`. Then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`, `base.Orchestrator`).
+5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches). Add `coreex-database` when the selected provider needs database tooling and `coreex-codegen` when reference-data generation is enabled; these are separate add-on projects, not part of `coreex`. With a local data provider and reference data enabled, the generated `Test.Unit` references the Database project for its ref-data seed, so add `coreex-database` before building. This is a scaffold convention, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter. With `data-provider: None`, no Database project is needed; `Test.Unit` owns its seed in `Data/ref-data.seed.yaml`. Then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`, `base.Orchestrator`).
 
    For a requested Durable Task worker, dry-run `dotnet new coreex-orchestrator -n Company.Product.Books.Orchestrator --dry-run` from the solution root, then scaffold and register `src/Company.Product.Books.Orchestrator` under `hosts` and `tests/Company.Product.Books.Test.Orchestrator` under `tests`. Reuse the pinned package policy; for an existing solution lacking Durable Task package versions, match the template release and existing central or inline package policy instead of regenerating the root. Run the generated in-memory test. A live worker additionally needs a scheduler: merge the `dts-emulator` service documented in the generated worker's `AGENTS.md` into the root `docker-compose.yml` (preserving existing services; create the file if absent), keeping its task hub aligned with `ConnectionStrings:DurableTaskScheduler`. Use the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) for scheduler setup. When wiring an existing AppHost, add only the missing worker resource, project reference and scheduler configuration through `coreex-aspire` rather than regenerating the AppHost.
 6. For retrofit work, add only the missing hosts unless the user explicitly asked for broader reshaping.
@@ -384,7 +384,7 @@ When `refdata-enabled` is `true`, the `*.CodeGen` tool discovers the `*.Api` pro
 ### Critical naming rule for host templates
 
 The `coreex` solution template takes the **3-part base name** (`Company.Product.Books`).
-Every addon template — `coreex-domain` included — takes a **4-part name** with its own suffix appended. **Always pass `-n` explicitly for addon templates** — the folder name alone cannot supply the suffix:
+Every addon template — `coreex-domain` included — takes a **4-part name** with its own suffix appended. **Always pass `-n` explicitly for addon templates** — the folder name alone cannot supply the suffix. These lines show naming only; pass the provider and feature flags that match `coreex` (`coreex-codegen` defaults to no reference data and no provider, so it needs `--refdata-enabled true --data-provider <provider>` for reference-data generation):
 
 ```sh
 dotnet new coreex-domain     -n Company.Product.Books.Domain
@@ -479,11 +479,15 @@ After generation, report:
 # From the solution root folder named Avanade.Erp.Sales
 dotnet new coreex --data-provider SqlServer --messaging-provider ServiceBus --refdata-enabled true --outbox-enabled true --rop-enabled true
 
+dotnet new coreex-database   -n Avanade.Erp.Sales.Database   --data-provider SqlServer --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen    -n Avanade.Erp.Sales.CodeGen    --data-provider SqlServer --refdata-enabled true
 dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider SqlServer --refdata-enabled true --outbox-enabled true
 dotnet new coreex-relay      -n Avanade.Erp.Sales.Relay      --data-provider SqlServer --messaging-provider ServiceBus
 dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider SqlServer --messaging-provider ServiceBus --refdata-enabled true
 dotnet new coreex-aspire     -n Avanade.Erp.Sales.Aspire     --has-api true --has-relay true --has-subscribe true --data-provider SqlServer --messaging-provider ServiceBus
 
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.Database --solution-folder tools --include-references false
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.CodeGen --solution-folder tools --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Api --solution-folder hosts --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Api --solution-folder tests --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Relay --solution-folder hosts --include-references false
@@ -494,6 +498,10 @@ dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire --include-
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire.MockHost --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Test.Aspire --include-references false
 
+# Generate reference data after the API host exists (from the CodeGen directory), then validate.
+cd tools/Avanade.Erp.Sales.CodeGen
+dotnet run
+cd ../..
 dotnet build Avanade.Erp.Sales.slnx
 dotnet test tests/Avanade.Erp.Sales.Test.Unit
 ```
@@ -512,9 +520,11 @@ dotnet test tests/Avanade.Erp.Sales.Test.Unit
 ### API + Subscriber only (no outbox relay)
 
 ```sh
-dotnet new coreex -n Avanade.Erp.Sales --data-provider SqlServer --messaging-provider ServiceBus --outbox-enabled false
-dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider SqlServer --outbox-enabled false
-dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider SqlServer --messaging-provider ServiceBus
+dotnet new coreex -n Avanade.Erp.Sales --data-provider SqlServer --messaging-provider ServiceBus --outbox-enabled false --refdata-enabled false
+dotnet new coreex-database   -n Avanade.Erp.Sales.Database   --data-provider SqlServer --refdata-enabled false --outbox-enabled false
+dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider SqlServer --outbox-enabled false --refdata-enabled false
+dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider SqlServer --messaging-provider ServiceBus --refdata-enabled false
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.Database --solution-folder tools --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Api --solution-folder hosts --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Api --solution-folder tests --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Subscribe --solution-folder hosts --include-references false

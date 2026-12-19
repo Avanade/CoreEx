@@ -35,7 +35,10 @@ app-name/
 +-- Directory.Packages.props       # Central NuGet version management (no versions in .csproj)
 ```
 
-Database and CodeGen utilities are separate add-on templates. Add `coreex-database` for a provider-specific migration/provisioning project and `coreex-codegen` when reference-data or File generation is needed.
+Database and CodeGen utilities are separate add-on templates (exact commands are in `README.md` → Developer tools). Add `coreex-database` for a provider-specific migration/provisioning project and `coreex-codegen` when reference-data or File generation is needed.
+<!-- #if (refdata-enabled && has-data-provider) -->
+`tests/app-name.Test.Unit` references `tools/app-name.Database` for its reference-data seed, so `coreex-database` must be added before the solution builds. This is a scaffold convention for a local database, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter, but keep this solution's convention unless the user asks to change it. Do not remove that reference or copy the seed to work around a missing Database project; add the project.
+<!-- #endif -->
 
 ---
 
@@ -46,7 +49,7 @@ Database and CodeGen utilities are separate add-on templates. Add `coreex-databa
 <!-- #elif implement-postgres -->
 - **Data provider:** PostgreSQL (`CoreEx.Database.Postgres`, `CoreEx.EntityFrameworkCore`)
 <!-- #elif implement-cosmos -->
-- **Data provider:** Azure Cosmos DB (`CoreEx.Cosmos`) -- no EF Core; containers declared in `domain-nameCosmosDb` and provisioned by the optional `app-name.Database` project (`CosmosDbConsole`)
+- **Data provider:** Azure Cosmos DB (`CoreEx.Cosmos`) -- no EF Core; containers declared in `domain-nameCosmosDb` and provisioned by the `app-name.Database` project (`CosmosDbConsole`, added with `coreex-database`)
 <!-- #else -->
 - **Data provider:** None -- facade solution (e.g. over Dynamics 365 via HttpClient)
 <!-- #endif -->
@@ -88,4 +91,4 @@ Database and CodeGen utilities are separate add-on templates. Add `coreex-databa
 - `.github/docs/coreex/infrastructure-layer.md` -- EF Core / Cosmos DB, outbox, external integrations
 - `.github/docs/coreex/testing.md` -- test project setup, `WithGenericTester`, `WithApiTester`
 - `.github/docs/coreex/local-dev.md` -- running locally with .NET Aspire
-- `.github/docs/coreex/tooling.md` -- optional Database and CodeGen tool projects
+- `.github/docs/coreex/tooling.md` -- Database and CodeGen tool projects

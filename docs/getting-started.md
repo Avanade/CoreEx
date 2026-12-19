@@ -126,9 +126,9 @@ dotnet new coreex
 
 That's it — accept all defaults. This configures PostgreSQL, Azure Service Bus, transactional outbox, and reference-data support in the business layers.
 
-This emits the solution file, business-layer projects under `src/`, test projects under `tests/`, `docker-compose.yml`, and config files. Database provisioning and CodeGen are separate add-on templates, so the core solution stays buildable without either tool.
+This emits the solution file, business-layer projects under `src/`, test projects under `tests/`, `docker-compose.yml`, and config files. Database provisioning and CodeGen are separate add-on templates.
 
-For the default PostgreSQL/reference-data setup, add the two optional tools and register them in the solution. `Test.Unit` reuses the Database project's canonical ref-data seed, so the solution builds once `coreex-database` is added:
+**Add the tools before building.** With a local data provider and reference data (the defaults), the generated `Test.Unit` reads its ref-data seed from the Database project, so the solution does **not** build until `coreex-database` is added. This is a scaffold convention, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter. CodeGen is needed to generate the reference-data layer. Add both and register them in the solution:
 
 ```bash
 dotnet new coreex-database -n Avanade.Hr.People.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
@@ -137,9 +137,9 @@ dotnet sln Avanade.Hr.People.slnx add tools/Avanade.Hr.People.Database/Avanade.H
 dotnet sln Avanade.Hr.People.slnx add tools/Avanade.Hr.People.CodeGen/Avanade.Hr.People.CodeGen.csproj --solution-folder tools
 ```
 
-Add the Database project only when `--data-provider` is not `None`; add CodeGen when reference-data or generated-file tooling is needed. Match each add-on's provider and feature flags to the core solution.
+Always match each add-on's provider and feature flags to the `coreex` options — `coreex-codegen` defaults to no provider and no reference data, so its flags are required. Omit the Database project only with `--data-provider None` (`Test.Unit` then owns its seed); omit CodeGen when reference data is disabled and no generated-file tooling is needed. The generated `README.md` lists the exact commands for the options you chose.
 
-> **Note:** The scaffold compiles cleanly straight away — `dotnet restore` and `dotnet build` will both succeed. It is, however, an intentional empty shell: the layer structure is in place but there are no entities, no API routes, no EF mappings, and no ref-data types yet. The AI agent in step 7 is what implements your first domain entity and makes the solution functional.
+> **Note:** Once the tools are added, the scaffold compiles cleanly — `dotnet restore` and `dotnet build` will both succeed. It is, however, an intentional empty shell: the layer structure is in place but there are no entities, no API routes, no EF mappings, and no ref-data types yet. The AI agent in step 7 is what implements your first domain entity and makes the solution functional.
 
 ### Available options
 
@@ -147,7 +147,7 @@ If your project requires a different shape, the full option set is:
 
 | Option | Values | Default | Notes |
 |---|---|---|---|
-| `--data-provider` | `SqlServer` · `Postgres` · `None` | `Postgres` | `None` for a facade over an external system |
+| `--data-provider` | `SqlServer` · `Postgres` · `Cosmos` · `None` | `Postgres` | `None` for a facade over an external system; `Cosmos` uses `CoreEx.Cosmos` without EF Core |
 | `--messaging-provider` | `ServiceBus` · `None` | `ServiceBus` | Azure Service Bus emulator is wired into `docker-compose.yml` when enabled |
 | `--outbox-enabled` | `true` · `false` | `true` | Transactional outbox — commit events atomically with database writes |
 | `--refdata-enabled` | `true` · `false` | `true` | Enables reference-data support; add `coreex-codegen` separately to generate it from `ref-data.yaml` |
@@ -255,7 +255,17 @@ dotnet sln Avanade.Hr.People.slnx add src/Avanade.Hr.People.Api --solution-folde
 dotnet sln Avanade.Hr.People.slnx add tests/Avanade.Hr.People.Test.Api --solution-folder tests --include-references false
 ```
 
-The template creates the API host under `src/` and its tests under `tests/`. The `dotnet sln` commands add the host to the `/hosts/` solution folder and the tests to `/tests/`; these virtual folders do not change the filesystem paths. On SDKs that support `--include-references`, setting it to `false` avoids re-adding already registered dependencies; omit it on older SDKs that do not support it. After scaffolding, implement the domain entity, validation, and tests by hand following the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) and [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples).
+The template creates the API host under `src/` and its tests under `tests/`. The `dotnet sln` commands add the host to the `/hosts/` solution folder and the tests to `/tests/`; these virtual folders do not change the filesystem paths. On SDKs that support `--include-references`, setting it to `false` avoids re-adding already registered dependencies; omit it on older SDKs that do not support it.
+
+CodeGen only emits the reference-data controller into an `*.Api` project that already exists, so re-run it now that the API host has been added:
+
+```bash
+cd tools/Avanade.Hr.People.CodeGen
+dotnet run
+cd ../..
+```
+
+After scaffolding, implement the domain entity, validation, and tests by hand following the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) and [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples).
 
 ---
 

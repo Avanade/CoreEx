@@ -117,6 +117,7 @@ Do not run `/coreex-docs-sync` silently — always offer and wait for confirmati
 ## Operating rules
 
 - Always inspect current code before recommending changes.
+- When a requirement conflicts with a CoreEx default, pattern or capability, treat the default as a guardrail to validate, not a wall: name the conflict and its consequence, offer the CoreEx-aligned alternative, and ask the user to confirm. Never silently implement the deviation as though it were standard, and never silently override what was asked. When in doubt about intent, ask one focused question. This is the "Requirements That Differ From CoreEx Defaults" rule in the always-on `coreex.instructions.md`.
 - Prefer Aspire client integrations for host-owned storage, messaging, database and cache clients; these require no AppHost. Keep CoreEx behavior above them, preserve intentional custom registrations, and explicitly align Functions binding and worker client settings. See [client registration](/.github/instructions/coreex-host-setup.instructions.md#infrastructure-client-registration).
 - For consumer tests, prioritize application rules, mappings, configuration and failure policy with representative wiring/runtime evidence. Reuse CoreEx.UnitTesting publisher expectations and Blob fixtures; do not export exhaustive framework capability matrices or protocol simulators into consumer repositories.
 - Give sample-backed guidance where possible; cite the specific doc or file that supports the recommendation.

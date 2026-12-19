@@ -65,25 +65,35 @@ app-name/
 
 Host projects (`app-name.Api`, `app-name.Relay`, `app-name.Subscribe`) are added separately with `dotnet new coreex-api`, `coreex-relay`, and `coreex-subscribe`. See [Adding hosts](#adding-hosts) below.
 
-## Optional developer tools
+## Developer tools
 
-The `coreex` template contains the business layers and tests only. Add the database utility project when this solution owns a database, using the same provider and feature flags selected for `coreex`, then register it in the solution:
+The `coreex` template contains the business layers and tests only. The Database and CodeGen utilities are separate templates; run these commands from the solution root (they match the options this solution was created with).
+
+<!-- #if (refdata-enabled && has-data-provider) -->
+> **Required before building:** `tests/app-name.Test.Unit` reads its reference-data seed from the Database project (a scaffold convention for local databases; CoreEx reference data does not itself require one), so the solution does not build until the Database project below has been added.
+
+<!-- #endif -->
+<!-- #if has-data-provider -->
+Add the database utility project (relational migrations for SQL Server/PostgreSQL, container provisioning for Cosmos):
 
 ```bash
-dotnet new coreex-database -n app-name.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet new coreex-database -n app-name.Database --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__ --outbox-enabled __COREEX_OUTBOX_ENABLED__
 dotnet sln app-name.slnx add tools/app-name.Database/app-name.Database.csproj --solution-folder tools
 ```
 
-Change `--data-provider` to `SqlServer` or `Cosmos` to match this solution. The Database project handles relational migrations for SQL Server/PostgreSQL and container provisioning for Cosmos. Omit it when the data provider is `None`.
-
-When reference data is enabled, add the CoreEx CodeGen project and register it in the solution:
+<!-- #endif -->
+<!-- #if (refdata-enabled && has-data-provider) -->
+Add the CoreEx CodeGen project to generate the reference-data layer:
 
 ```bash
-dotnet new coreex-codegen -n app-name.CodeGen --refdata-enabled true --data-provider Postgres
+dotnet new coreex-codegen -n app-name.CodeGen --refdata-enabled true --data-provider __COREEX_DATA_PROVIDER__
 dotnet sln app-name.slnx add tools/app-name.CodeGen/app-name.CodeGen.csproj --solution-folder tools
 ```
 
-Use the same provider as the CoreEx domain. For a file-only integration, add `coreex-codegen` without `--refdata-enabled` or `--data-provider`; it then emits no `ref-data.yaml`.
+<!-- #else -->
+For File generation only, add `dotnet new coreex-codegen -n app-name.CodeGen` (no reference-data definition is emitted) and register it under `tools`.
+
+<!-- #endif -->
 
 ---
 
@@ -177,12 +187,14 @@ Connection strings are in each host's `appsettings.Development.json` under the `
 <!-- #if implement-cosmos -->
 ## Database
 
-If the optional Database project has not been added yet, follow [Optional developer tools](#optional-developer-tools) first.
+If the Database project has not been added yet, follow [Developer tools](#developer-tools) first.
 
-The Cosmos DB database and containers are provisioned (not migrated) from code, then seeded — required once on first run and after any container change:
+The Cosmos DB database and containers are provisioned (not migrated) from code, then seeded — required once on first run and after any container change. Run from the Database project directory:
 
 ```bash
-dotnet run --project tools/app-name.Database -- All
+cd tools/app-name.Database
+dotnet run -- All
+cd ../..
 ```
 
 | Command | Effect |
@@ -197,11 +209,14 @@ Containers are declared in `tools/app-name.Database/Program.cs` (`ConfigureProvi
 <!-- #elif has-data-provider -->
 ## Database
 
+If the Database project has not been added yet, follow [Developer tools](#developer-tools) first.
+
 Migrate and seed from the Database project directory — required once on first run and after any schema change:
 
 ```bash
 cd tools/app-name.Database
 dotnet run -- All
+cd ../..
 ```
 
 <!-- #if outbox-enabled -->
@@ -210,10 +225,11 @@ dotnet run -- All
 <!-- #endif -->
 | Command | Effect |
 |---|---|
-| `-- all` | Create schema, run migrations, seed reference data |
-| `-- drop` | Drop and recreate the database |
-| `-- reset` | Reset seed data only (schema stays) |
-| `-- migrate` | Apply migrations without seeding |
+| `-- All` | Create, migrate, generate persistence code, deploy schema objects and apply seed data |
+| `-- Database` | Same as `All` without code generation — the non-destructive bring-up |
+| `-- ResetAndAll` | Delete all data, then run `All` |
+| `-- Drop` | Drop the database (destructive; local development only) |
+| `--help` | List all commands and options |
 
 See `tools/app-name.Database/Migrations/` for migration scripts and `tools/app-name.Database/Data/` for seed data.
 
@@ -223,7 +239,7 @@ See `tools/app-name.Database/Migrations/` for migration scripts and `tools/app-n
 
 ## Reference data code generation
 
-If the optional CodeGen project has not been added yet, follow [Optional developer tools](#optional-developer-tools) first.
+If the CodeGen project has not been added yet, follow [Developer tools](#developer-tools) first.
 
 After editing `tools/app-name.CodeGen/ref-data.yaml`, regenerate the C# reference data layer from the CodeGen project directory:
 
@@ -250,6 +266,10 @@ Commit the generated `*.g.cs` files alongside the `ref-data.yaml` changes. **Nev
 
 ## Build and test
 
+<!-- #if (refdata-enabled && has-data-provider) -->
+Add the Database project first (see [Developer tools](#developer-tools)); `Test.Unit` does not compile without it.
+
+<!-- #endif -->
 ```bash
 dotnet build
 dotnet test
@@ -266,15 +286,15 @@ Unit tests in `tests/app-name.Test.Unit` are fast and isolated — no infrastruc
 
 ## Adding hosts
 
-Use the CoreEx templates to add host projects into this solution:
+Use the CoreEx templates from the solution root to add host projects, then register each host and its test project in the solution (templates do not modify the `.slnx`):
 
 ```bash
-dotnet new coreex-api       -n app-name.Api              -o .   # HTTP API + test project
-dotnet new coreex-relay     -n app-name.Relay     -o .   # Outbox relay + test project
-dotnet new coreex-subscribe -n app-name.Subscribe        -o .   # Event subscriber + test project
+dotnet new coreex-api       -n app-name.Api        --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__ --outbox-enabled __COREEX_OUTBOX_ENABLED__
+dotnet sln app-name.slnx add src/app-name.Api --solution-folder hosts
+dotnet sln app-name.slnx add tests/app-name.Test.Api --solution-folder tests
 ```
 
-Each template adds the host project, its test project, and wires both into the solution file.
+Add `coreex-relay`, `coreex-subscribe` and `coreex-orchestrator` the same way (`-n app-name.Relay`, `app-name.Subscribe`, `app-name.Orchestrator`), passing the matching provider and feature flags. When reference data is enabled, re-run CodeGen after adding an API host so it receives the reference-data controller.
 
 ---
 
