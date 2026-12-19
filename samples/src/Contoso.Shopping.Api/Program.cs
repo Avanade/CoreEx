@@ -111,7 +111,7 @@ public class Program
 
         app.UseOpenApi();
         app.UseSwaggerUi();
-        app.MapHealthChecks();   // Secure by default: detailed endpoints are disabled unless explicitly enabled (HealthCheckOptions.AreDetailedEndpointsEnabled) and secured (detailedGroupConfigure, e.g. g => g.RequireAuthorization()); basic live/startup/ready checks stay anonymous for orchestrator probes.
+        app.MapHealthChecks();   // Basic live/startup/ready probes are anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HealthChecks").
 
         // Run the application.
         app.Run();

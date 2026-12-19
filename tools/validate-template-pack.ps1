@@ -924,7 +924,7 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "Directory.Packages.props" = 'Include="CoreEx.DurableTask"'
                 "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj" = 'Include="UnitTestEx.DurableTask"'
                 "src/App.Orchestrator/Program.cs" = "AddDurableTaskClient"
-                "src/App.Orchestrator/appsettings.Development.json" = '"AreDetailedEndpointsEnabled": true'
+                "src/App.Orchestrator/appsettings.Development.json" = '"AllowAnonymousInDevelopment": true'
                 "src/App.Orchestrator/AGENTS.md" = @(
                     "mcr.microsoft.com/dts/dts-emulator"
                     "dotnet run --project src/App.Orchestrator --environment DOTNET_ENVIRONMENT=Development"

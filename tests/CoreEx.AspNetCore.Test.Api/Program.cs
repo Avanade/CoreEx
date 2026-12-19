@@ -76,7 +76,7 @@ public class Program
         app.UseSwaggerUi();
 
         // AreDetailedEndpointsEnabled explicitly opted-in here (defaults to false/secure) to preserve the detailed-endpoint test coverage.
-        app.MapHealthChecks(new CoreEx.AspNetCore.HealthChecks.HealthCheckOptions { AreDetailedEndpointsEnabled = true }, detailedGroupConfigure: _ => { });
+        app.MapHealthChecks(new CoreEx.AspNetCore.HealthChecks.HealthCheckOptions { AreDetailedEndpointsEnabled = true });
 
         // Minimal APIs.
         app.MapGet("api/persons/{id}",

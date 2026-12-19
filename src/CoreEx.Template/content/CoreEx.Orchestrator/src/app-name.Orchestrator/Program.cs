@@ -28,7 +28,7 @@ public class Program
             .UseOtlpExporter();
 
         var app = builder.Build();
-        app.MapHealthChecks();
+        app.MapHealthChecks();   // Basic live/startup/ready probes are anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HealthChecks").
         app.Run();
     }
 }

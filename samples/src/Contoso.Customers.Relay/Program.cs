@@ -55,8 +55,8 @@ public class Program
         app.UseCoreExExceptionHandler();
         app.UseHttpsRedirection();
         app.UseExecutionContext();
-        app.MapHealthChecks();
-        app.MapHostedServices(/* groupConfigure: g => g.RequireAuthorization() */);
+        app.MapHealthChecks();   // Basic live/startup/ready probes are anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HealthChecks").
+        app.MapHostedServices(); // Pause/resume management endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HostedServices").
         app.Run();
     }
 }

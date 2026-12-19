@@ -147,6 +147,7 @@ Source: [host setup instructions](/.github/instructions/coreex-host-setup.instru
 
 - Host shape matches its type (API, Subscribe, Relay); middleware order as documented ("Key Registrations by Host Type").
 - Infrastructure clients use Aspire client integrations where available ("Infrastructure client registration").
+- Detailed health and `MapHostedServices()` management endpoints rely on CoreEx's secure-by-default rule. `AllowAnonymousInDevelopment: true` under `CoreEx:AspNetCore:HealthChecks` or `CoreEx:AspNetCore:HostedServices` is compliant in `appsettings.Development.json` and test overlays; flag it in `appsettings.json` or other non-Development settings (it is ignored there, so it signals a misunderstanding), and flag any code-level `AllowAnonymous()` on these endpoints (including inside `detailedGroupConfigure`/`groupConfigure`, which overrides the default rule in every environment) as "confirm intent". A host that maps them and runs outside Development needs a registered authentication scheme.
 - Test projects keep the template's `appsettings.unittest.json` (a supported UnitTestEx overlay); flag only duplicated connection strings or settings added without a test need ([tests instructions](/.github/instructions/coreex-tests.instructions.md) "Test host configuration — leave appsettings alone").
 
 ## Database and generation

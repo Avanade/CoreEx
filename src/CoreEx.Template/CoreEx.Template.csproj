@@ -353,6 +353,7 @@
       <_AiDocFile Include="$(_RepoRoot)src/CoreEx.UnitTesting/AGENTS.md" DestSubPath=".github/docs/coreex/agents/CoreEx.UnitTesting.md" />
       <_AiDocFile Include="$(_RepoRoot)src/CoreEx.Validation/AGENTS.md" DestSubPath=".github/docs/coreex/agents/CoreEx.Validation.md" />
       <_AiDocFile Include="$(_RepoRoot)docs/application-scaffolding-guide.md" DestSubPath=".github/docs/coreex/application-scaffolding-guide.md" />
+      <_AiDocFile Include="$(_RepoRoot)docs/configuration.md" DestSubPath=".github/docs/coreex/configuration.md" />
       <_AiDocFile Include="$(_RepoRoot)docs/messaging.md" DestSubPath=".github/docs/coreex/messaging.md" />
       <_AiDocFile Include="$(_RepoRoot)docs/orchestration.md" DestSubPath=".github/docs/coreex/orchestration.md" />
       <_AiDocFile Include="$(_RepoRoot)samples/docs/application-layer.md" DestSubPath=".github/docs/coreex/application-layer.md" />

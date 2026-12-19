@@ -867,7 +867,7 @@ var e = new Employee { FirstName = "Jo", LastName = "Bloggs", Gender = ... };
 
 ### Coverage
 
-Treat the validator's configured application rules as the required coverage set, not a sample menu. Start with one valid baseline; when required rules exist, assert missing required fields; then cover the failing outcome of every application-owned rule and each distinct conditional/business branch. Add passing alternatives for optional and conditional rules where relevant. Include cross-field relationships (`DependsOn`, conditional `When*` rules, compares), custom `OnValidateAsync` logic, and reference-data valid vs not-valid when configured. Prefer clear, scenario-named methods over `[TestCase]`; a few tests may assert multiple errors only when the exact expected set is clear.
+Treat the validator's configured application rules as the required coverage set, not a sample menu. Start with one valid baseline; when required rules exist, assert missing required fields; then cover the failing outcome of every application-owned rule and each distinct conditional/business branch. Add passing alternatives for optional and conditional rules where relevant. Include cross-field relationships (`DependsOn`, conditional `When*` rules, compares), custom `OnValidateAsync` logic, and reference-data valid vs not-valid when configured. Use parameterized cases when they make related rule inputs or outcomes clearer; a few tests may assert multiple errors only when the exact expected set is clear.
 
 **Skip framework-guaranteed constraints.** Do **not** write boundary tests for **length** rules (`MaximumLength`, `MinimumLength`, `Length`, `String`) — assume the declared length logic works (as with reference-data active/inactive). Such tests only re-prove built-in CoreEx behaviour and add fiddly string-padding for no real coverage; spend the effort on the conditional/business logic instead.
 
@@ -958,7 +958,7 @@ Test.Http()
 
 ## NUnit Attributes
 
-Use `[Test]` on individual test methods. UnitTestEx 7's framework-neutral base classes do not declare `[TestFixture]`; NUnit discovers suitable classes from their test methods, or use `[TestFixture]` explicitly when needed. Do not use `[TestCase]` for integration tests — use separate named methods for clarity.
+Use `[Test]` on individual test methods. UnitTestEx 7's framework-neutral base classes do not declare `[TestFixture]`; NUnit discovers suitable classes from their test methods, or use `[TestFixture]` explicitly when needed. Use `[TestCase]` for related scenarios that share setup and assertion logic and differ only by inputs or expected values; this applies to integration tests too. Give cases a descriptive `TestName` when the argument values do not clearly identify the scenario. Use separate named methods when setup, behavior, or assertions materially differ.
 
 ## Naming Tests
 
@@ -975,7 +975,6 @@ Basket_Checkout_Insufficient_Quantity
 
 ## Do Not
 
-- Do not use `[TestCase]` for integration tests — create separate named test methods for each scenario.
 - Do not use `UseExpectedSqlServerOutboxPublisher` / `ExpectSqlServerOutboxEvents` in PostgreSQL or Cosmos domain tests — use the provider-correct helpers.
 - Do not use `UseExpectedPostgresOutboxPublisher` / `ExpectPostgresOutboxEvents` in SQL Server or Cosmos domain tests — use the provider-correct helpers.
 - Do not use `UseExpectedCosmosDbOutboxPublisher` / `ExpectCosmosDbOutboxEvents` in relational tests — use the SQL Server/Postgres helpers instead.

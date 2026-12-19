@@ -75,6 +75,7 @@ The manifest records only `coreex-version`. Package adoption is determined from 
 | `aspire.md` | Aspire orchestration for local distributed development and E2E testing |
 | `local-dev.md` | Local infrastructure, connection strings, and startup sequences |
 | `application-scaffolding-guide.md` | Choosing and composing solution/host templates |
+| `configuration.md` | Every CoreEx configuration setting, its default, and the secure-by-default endpoint rules |
 | `messaging.md` | Events vs commands, outbox, settlement, duplicates, command replies (automatic and deferred), tracked operations, orchestration guidance |
 | `orchestration.md` | Durable Task SDK hosting with the Durable Task Scheduler and orchestration patterns |
 

@@ -189,6 +189,7 @@ The [Contoso reference samples](./samples/README.md) show Products, Shopping, Cu
 | [Tooling Guide](./samples/docs/tooling.md) | Code generation and database lifecycle tooling |
 | [Testing Guide](./samples/docs/testing.md) | Unit, intra-domain, inter-domain, and E2E testing strategy |
 | [Aspire & E2E Guide](./samples/docs/aspire.md) | Local orchestration and cross-domain end-to-end validation |
+| [Configuration Reference](./docs/configuration.md) | Every CoreEx configuration setting with its default, including the secure-by-default endpoint rules |
 
 ## AI
 

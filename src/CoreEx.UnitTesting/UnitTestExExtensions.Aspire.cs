@@ -75,7 +75,8 @@ public static partial class UnitTestExExtensions
     /// </summary>
     /// <param name="builder">The <see cref="Aha.IResourceBuilder{T}"/> of <see cref="Aha.ProjectResource"/>.</param>
     /// <returns>The <see cref="Aha.IResourceBuilder{T}"/> for fluent-style method-chaining.</returns>
-    /// <remarks>The stock Api host template doesn't register <c>AddHostedServiceManager()</c>/<c>MapHostedServices()</c> -- Relay and Subscribe do. This split is a workload-isolation convention, not a technical requirement; for a small, low-traffic solution, consolidating hosted-service processing into the Api host is a reasonable simplification. Call this method wherever those endpoints are actually mapped.</remarks>
+    /// <remarks>The stock Api host template doesn't register <c>AddHostedServiceManager()</c>/<c>MapHostedServices()</c> -- Relay and Subscribe do. This split is a workload-isolation convention, not a technical requirement; for a small, low-traffic solution, consolidating hosted-service processing into the Api host is a reasonable simplification. Call this method wherever those endpoints are actually mapped.
+    /// <para>The dashboard commands are unauthenticated; the endpoints therefore only respond where the host runs in the <c>Development</c> environment with <c>CoreEx:AspNetCore:HostedServices:AllowAnonymousInDevelopment</c> set to <see langword="true"/> (as scaffolded).</para></remarks>
     public static Aha.IResourceBuilder<Aha.ProjectResource> AddHostedServiceSupport(this Aha.IResourceBuilder<Aha.ProjectResource> builder)
         => builder.AddEndpoints("/hosted-services/all/status")
             .AddCommand(HttpMethod.Post, "/hosted-services/all/pause", "Pause all services", "Pause")

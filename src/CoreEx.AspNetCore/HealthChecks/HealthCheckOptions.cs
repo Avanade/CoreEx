@@ -7,6 +7,11 @@ namespace CoreEx.AspNetCore.HealthChecks;
 public class HealthCheckOptions
 {
     /// <summary>
+    /// Gets the configuration section name used to bind (override) the options.
+    /// </summary>
+    public const string ConfigurationSectionName = "CoreEx:AspNetCore:HealthChecks";
+
+    /// <summary>
     /// Indicates whether the <i>live</i> health check endpoint is enabled.
     /// </summary>
     public bool IsLiveEndpointEnabled { get; set; } = true;
@@ -25,8 +30,14 @@ public class HealthCheckOptions
     /// Indicates whether the <i>detailed</i> health check endpoints are enabled.
     /// </summary>
     /// <remarks>Defaults to <see langword="false"/> (secure by default) as the detailed endpoints emit the full <see cref="HealthReport"/>, which can include component names, connection details, and exception
-    /// information; see <see cref="Microsoft.AspNetCore.Builder.CoreExAspNetCoreExtensions.MapHealthChecks(IEndpointRouteBuilder, HealthCheckOptions, Action{IEndpointConventionBuilder})"/> for how to enable and secure them.</remarks>
+    /// information; see <see cref="Microsoft.AspNetCore.Builder.CoreExAspNetCoreExtensions.MapHealthChecks(IEndpointRouteBuilder, HealthCheckOptions, Action{IEndpointConventionBuilder})"/> for how they are secured.</remarks>
     public bool AreDetailedEndpointsEnabled { get; set; } = false;
+
+    /// <summary>
+    /// Indicates whether the <i>detailed</i> health check endpoints allow anonymous access when the host environment is <c>Development</c>.
+    /// </summary>
+    /// <remarks>Defaults to <see langword="false"/>; the detailed endpoints then require authorization. The setting is ignored (with a warning) outside of the <c>Development</c> environment.</remarks>
+    public bool AllowAnonymousInDevelopment { get; set; }
 
     /// <summary>
     /// Gets or sets the <i>live</i> health check path.

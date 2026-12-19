@@ -197,6 +197,7 @@ See [INSTRUCTION_AUTHORING.md](INSTRUCTION_AUTHORING.md#generated-code) for full
 - `README.md` — repo-level positioning and top-level commands.
 - `samples\README.md` — runnable Contoso architecture and local setup.
 - `docs\capabilities.md` — deeper CoreEx capability and pattern explanations.
+- `docs\configuration.md` — every CoreEx configuration setting and default; keep it current when adding or changing a `CoreEx:*` setting.
 - `samples\docs\layers.md` — full layer diagram, dependency rules, and design-time tooling overview.
 - `samples\docs\patterns.md` — pattern catalog with links to layer-specific detail for every architectural, application, messaging, and testing pattern used in the samples.
 - `samples\docs\<layer>.md` — detailed walkthrough for each layer: `contracts-layer.md`, `application-layer.md`, `domain-layer.md`, `infrastructure-layer.md`, `hosts-layer.md`, `testing.md`, `tooling.md`.
