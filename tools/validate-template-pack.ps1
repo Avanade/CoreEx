@@ -423,8 +423,23 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
     [Test]
     public void EntryPoint_Loads_TestOwned_Seed() => Test.Scoped(test =>
         test.Services.GetRequiredService<EntryPoint.ReferenceDataProviderDecorator>().Should().NotBeNull());
+
+    [Test]
+    public void Dynamic_Services_Registers_ReferenceDataProvider()
+    {
+        var services = new ServiceCollection();
+        services.AddDynamicServicesUsing<App.Application.AssemblyMarker, App.Infrastructure.AssemblyMarker>();
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IReferenceDataProvider>().Should().NotBeNull();
+    }
 }
 '@)
+            $unitProject = Join-Path $testDir "tests/App.Test.Unit/App.Test.Unit.csproj"
+            $infrastructureProject = Join-Path $testDir "src/App.Infrastructure/App.Infrastructure.csproj"
+            & dotnet add $unitProject reference $infrastructureProject | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Failed to add the Infrastructure reference to Test.Unit." }
         }
         Verify     = @{
             FilesPresent = @(
@@ -438,6 +453,10 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "AGENTS.md" = "**Reference data:** Enabled"
                 "tests/App.Test.Unit/EntryPoint.cs" = "JsonDataReader.ParseYaml<EntryPoint>"
                 "tests/App.Test.Unit/App.Test.Unit.csproj" = 'EmbeddedResource Include="Data\**\*"'
+                "src/App.Infrastructure/Repositories/ReferenceDataRepository.cs" = @(
+                    "[ScopedService<IReferenceDataRepository>]"
+                    "public partial class ReferenceDataRepository : IReferenceDataRepository;"
+                )
                 "README.md" = "--data-provider None --refdata-enabled true --outbox-enabled false"
             }
             FileNotContains = @{
