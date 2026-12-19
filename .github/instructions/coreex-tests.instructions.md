@@ -655,7 +655,7 @@ The test host runs via `WebApplicationFactory`, which loads the host's **Develop
 
 ## Resource-Based JSON Assertions
 
-Expected response bodies live in `Resources/` as `.res.json` files. Reference them by dot-separated path. Exclude volatile fields as extra parameters:
+For full-body response checks, prefer expected bodies in `Resources/` as `.res.json` files, referenced by dot-separated path. This is a useful convention, not a requirement: typed fluent assertions are equally valid when they verify the material response fields and required behavior. Do not add a resource file merely to satisfy convention if the typed assertions already provide clear, complete coverage. Exclude volatile fields as extra parameters:
 
 ```csharp
 .AssertJsonFromResource("ReadTests.Product_Get_Found.res.json", "etag", "changelog");

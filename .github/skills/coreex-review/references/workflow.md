@@ -105,6 +105,6 @@ Severity:
 |---|---|---|
 | Blocker | Broken, unsafe to merge, or a required artefact/coverage floor is missing | Build/test failure; layer-dependency violation; hand-edited generated file; missing validator, migration or required API-matrix cases; mutation and event written outside one transaction |
 | Major | Conformance breach with behavioral or maintenance consequence | Persisted root contract without `IChangeLog`; `NotNull` where `Mandatory` was required; exception style in a `rop-enabled` solution; missing `.ConfigureAwait(false)`; new project not registered in the solution |
-| Minor | Style or hygiene breach with no behavioral effect | Missing XML docs; block-scoped namespace; leftover `//>`/`#>` template guidance; a `using` outside `GlobalUsing.cs` |
+| Minor | Style or hygiene breach with no behavioral effect, including a preferred assertion convention not used when equivalent coverage is present | Missing XML docs; block-scoped namespace; leftover `//>`/`#>` template guidance; a `using` outside `GlobalUsing.cs`; complete typed API assertions used instead of the preferred JSON resource files |
 
 Finish by offering to route the findings to the owning skills (see [routing](checklists.md#finding-to-skill-routing)). Do not start fixing unless the user asks; if they do, invoke the owning skill per finding rather than editing freehand.
