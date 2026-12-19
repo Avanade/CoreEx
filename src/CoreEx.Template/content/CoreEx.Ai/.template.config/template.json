@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "AI", "Copilot" ],
+  "classifications": [ "CoreEx", "AI", "Copilot", "Claude" ],
   "identity": "CoreEx.Ai",
-  "name": "CoreEx AI assets",
-  "description": "A standalone template that installs the CoreEx AI workflow asset bundle (.github/ instructions, skills, prompts, agents, and docs cache, plus .claude/ commands) into any repository. Always run from the repo root.",
+  "name": "CoreEx AI Assets",
+  "description": "Start here for AI-assisted setup. Installs the version-pinned CoreEx AI bundle for GitHub Copilot and Claude Code: instructions, skills, prompts, the CoreEx Expert agent and docs cache. Run at the repository root, then use /coreex-bootstrap (blank repository) or /coreex-scaffold.",
   "shortName": "coreex-ai",
   "tags": {
     "language": "C#",

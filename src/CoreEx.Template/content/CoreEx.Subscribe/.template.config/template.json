@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Microservice", "Subscribe" ],
+  "classifications": [ "CoreEx", "Host", "Subscribe" ],
   "identity": "CoreEx.Subscribe",
-  "name": "CoreEx Subscribe host",
-  "description": "An ASP.NET Core Subscribe host, and test, projects for a CoreEx domain-based microservice.",
+  "name": "CoreEx Subscribe Host",
+  "description": "Adds an event/command subscriber host and its integration test project to an existing CoreEx solution.",
   "shortName": "coreex-subscribe",
   "tags": {
     "language": "C#",

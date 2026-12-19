@@ -39,7 +39,7 @@ Initialises a blank CoreEx repository by generating root guidance files and imme
 
 For layered domains, `coreex` creates the business-layer and test foundation. Add only the needed hosts and tools through `coreex-scaffold`: `coreex-database` for owned persistence, `coreex-codegen` for generation, and `coreex-orchestrator` for a Durable Task worker.
 
-Standalone Functions uses `coreex-solution` for repository conventions and Test.Common by default, then `coreex-functions --shared-core false` with the actual common reference. The `coreex` foundation is not a prerequisite. CodeGen is an optional independent add-on, not an automatic database/ref-data dependency.
+Standalone Functions uses `coreex-solution` for repository conventions and Test.Common by default, then `coreex-functions --shared-core false` with the actual common reference. The `coreex` business layers are not a prerequisite. CodeGen is an optional independent add-on, not an automatic database/ref-data dependency.
 
 ## File Templates
 

@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Database" ],
+  "classifications": [ "CoreEx", "Tool", "Database" ],
   "identity": "CoreEx.Database",
-  "name": "CoreEx database utilities",
-  "description": "A provider-specific database migration or provisioning console for a CoreEx domain.",
+  "name": "CoreEx Database Tool",
+  "description": "Adds a design-time console for SQL Server/PostgreSQL migrations and seed data, or Cosmos DB provisioning. Match the business layers' provider and feature flags.",
   "shortName": "coreex-database",
   "tags": {
     "language": "C#",

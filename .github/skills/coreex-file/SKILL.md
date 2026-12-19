@@ -38,7 +38,7 @@ Start with a checked-in top-level `*-file.yaml`; generate wire types, mappings, 
 
 For Service Bus output, use the configured CoreEx `IEventPublisher`/`ServiceBusPublisher` or outbox, preserving custom implementations and supported overrides. Direct publishing bypasses the outbox, not CoreEx; inject the publisher in each fresh unit-handler scope and await publication instead of collecting the whole file or using raw SDK sends. See [publishing accepted units](references/patterns.md#publishing-accepted-units).
 
-Reuse the existing console, or use `coreex-scaffold` to add the explicitly requested `coreex-codegen` tool. The `coreex` foundation does not emit this console. For File-only generation, leave `--refdata-enabled` off; there is no database, reference-data or business-layer prerequisite. YAML selects the runtime output project, not a tool-to-host ProjectReference.
+Reuse the existing console, or use `coreex-scaffold` to add the explicitly requested `coreex-codegen` tool. The `coreex` business layers do not include this console. For File-only generation, leave `--refdata-enabled` off; there is no database, reference-data or business-layer prerequisite. YAML selects the runtime output project, not a tool-to-host ProjectReference.
 
 For the step-by-step workflow, see [references/workflow.md](references/workflow.md); for host/storage boundaries, see [references/patterns.md](references/patterns.md).
 

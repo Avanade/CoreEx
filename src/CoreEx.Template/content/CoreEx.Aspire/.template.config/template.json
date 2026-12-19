@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Microservice", "Aspire" ],
+  "classifications": [ "CoreEx", "Aspire" ],
   "identity": "CoreEx.Aspire",
   "name": "CoreEx Aspire AppHost",
-  "description": "A .NET Aspire AppHost project that orchestrates this solution's own Api/Relay/Subscribe/Orchestrator hosts for local development. Run after the host projects it references already exist — wire into the solution via dotnet sln add.",
+  "description": "Adds an Aspire AppHost, MockHost and Test.Aspire project that run this solution's hosts together locally. Run after the hosts exist, then register with dotnet sln add.",
   "shortName": "coreex-aspire",
   "tags": {
     "language": "C#",

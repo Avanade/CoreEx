@@ -1473,7 +1473,7 @@ public class ProductFunctionsTests
             finally { Pop-Location }
         }
         Build = $true
-        BuildTarget = "tests/App.Test.Unit/App.Test.Unit.csproj"
+        # Build the solution, not just Test.Unit: Test.Unit does not reference Infrastructure, where the generated repository lives.
         Verify = @{
             FilesPresent = @("tools/App.CodeGen/ref-data.yaml")
             FileContains = @{ "tools/App.CodeGen/ref-data.yaml" = "apiProjectPath: ../../src/App.Api" }

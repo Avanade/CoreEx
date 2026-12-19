@@ -41,7 +41,7 @@ The consumer bundle ships bootstrap, scaffold, docs-sync, and the L1/L2 skills i
 - You want repeatable output that matches the template pack exactly
 
 **What it creates:**
-- `dotnet new coreex` scaffolds the shared domain-service foundation (business layers and tests)
+- `dotnet new coreex` scaffolds the shared business layers (Contracts, Application, Infrastructure) and tests
 - `dotnet new coreex-database` adds the migration/provisioning tool (with a local data provider and reference data, the generated `Test.Unit` reads its seed from it, so add it before building)
 - `dotnet new coreex-codegen` adds the reference-data and File code-generation tool
 - `dotnet new coreex-api` adds an API host

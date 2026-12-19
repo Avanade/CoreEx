@@ -3,8 +3,8 @@
   "author": "https://github.com/avanade/coreex",
   "classifications": [ "CoreEx", "Solution" ],
   "identity": "CoreEx.SolutionBaseline",
-  "name": "CoreEx solution baseline",
-  "description": "Solution, central package/build policy, repository conventions and optional shared test support, without business layers or runtime hosts.",
+  "name": "CoreEx Solution",
+  "description": "Creates a solution with central package/build policy, repository conventions and optional shared test support, without business layers or hosts. Use instead of coreex (which already includes all of this) when the business layers are not needed, such as a standalone Azure Functions integration.",
   "shortName": "coreex-solution",
   "tags": {
     "language": "C#",

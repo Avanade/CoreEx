@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Code Generation" ],
+  "classifications": [ "CoreEx", "Tool", "CodeGen" ],
   "identity": "CoreEx.CodeGen",
-  "name": "CoreEx code-generation console",
-  "description": "Independent design-time console for explicit File and RefData generation, without a database or runtime-project dependency.",
+  "name": "CoreEx CodeGen Tool",
+  "description": "Adds a design-time console for reference-data and CSV/JSON/JSONL File code generation. Pass --refdata-enabled and --data-provider for reference data.",
   "shortName": "coreex-codegen",
   "tags": {
     "language": "C#",

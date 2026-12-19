@@ -8,18 +8,18 @@
 
 | Short name | Template | Emits |
 |---|---|---|
-| `coreex-ai` | CoreEx AI assets | `.github/` instructions, prompts, skills, and agents + `.claude/` commands — run at repo root; supports `--app-folder` for monorepos |
-| `coreex` | CoreEx domain service foundation | Contracts, Application, and Infrastructure projects plus Test.Common and Test.Unit; add host and optional tooling templates to compose a deployable service |
-| `coreex-domain` | CoreEx Domain layer | `src/[name].Domain/` DDD project — add-on, run after `coreex` when domain complexity warrants it |
-| `coreex-api` | CoreEx API host | `src/[name].Api/` host project + `tests/[solution].Test.Api/` integration test project |
-| `coreex-relay` | CoreEx Outbox Relay host | `src/[name].Relay/` host project + `tests/[solution].Test.Relay/` integration test project |
-| `coreex-subscribe` | CoreEx Subscriber host | `src/[name].Subscribe/` host project + `tests/[solution].Test.Subscribe/` integration test project |
-| `coreex-orchestrator` | CoreEx Durable Task Orchestrator host | `src/[name].Orchestrator/` worker + `tests/[solution].Test.Orchestrator/` in-memory workflow tests |
+| `coreex-ai` | CoreEx AI Assets | `.github/` instructions, prompts, skills, and agents + `.claude/` commands — run at repo root; supports `--app-folder` for monorepos |
+| `coreex` | CoreEx Business Layers ** | Contracts, Application, and Infrastructure projects plus Test.Common and Test.Unit; add host and optional tooling templates to compose a deployable service |
+| `coreex-domain` | CoreEx Domain Layer (DDD) | `src/[name].Domain/` DDD project — add-on, run after `coreex` when domain complexity warrants it |
+| `coreex-api` | CoreEx API Host | `src/[name].Api/` host project + `tests/[solution].Test.Api/` integration test project |
+| `coreex-relay` | CoreEx Relay Host | `src/[name].Relay/` host project + `tests/[solution].Test.Relay/` integration test project |
+| `coreex-subscribe` | CoreEx Subscribe Host | `src/[name].Subscribe/` host project + `tests/[solution].Test.Subscribe/` integration test project |
+| `coreex-orchestrator` | CoreEx Orchestrator Host | `src/[name].Orchestrator/` worker + `tests/[solution].Test.Orchestrator/` in-memory workflow tests |
 | `coreex-aspire` | CoreEx Aspire AppHost | `aspire/[name].Aspire/` AppHost project orchestrating this solution's own hosts — add-on, run after the hosts it references already exist |
-| `coreex-functions` | CoreEx Azure Functions host | `src/[name]/` empty isolated-worker host + matching `tests/[host-prefix].Test.Functions/` project; no sample triggers or test cases |
-| `coreex-solution` | CoreEx solution baseline | `.slnx`, root build/package conventions, guidance and lightweight `tests/[name].Test.Common/` by default; no business layers |
-| `coreex-codegen` | CoreEx code-generation console | Independent `tools/[name]/` console; full name ends `.CodeGen`; optional `ref-data.yaml` when enabled for a provider |
-| `coreex-database` | CoreEx database utilities | `tools/[name]/` migration/provisioning console for SQL Server, PostgreSQL, or Cosmos; full name ends `.Database` |
+| `coreex-functions` | CoreEx Azure Functions Host | `src/[name]/` empty isolated-worker host + matching `tests/[host-prefix].Test.Functions/` project; no sample triggers or test cases |
+| `coreex-solution` | CoreEx Solution | `.slnx`, root build/package conventions, guidance and lightweight `tests/[name].Test.Common/` by default; no business layers |
+| `coreex-codegen` | CoreEx CodeGen Tool | Independent `tools/[name]/` console; full name ends `.CodeGen`; optional `ref-data.yaml` when enabled for a provider |
+| `coreex-database` | CoreEx Database Tool | `tools/[name]/` migration/provisioning console for SQL Server, PostgreSQL, or Cosmos; full name ends `.Database` |
 
 Parameters are consistent across templates -- the same `--data-provider`, `--messaging-provider`, and feature flags appear in every template that needs them, ensuring the generated code is coherent regardless of which templates you use.
 

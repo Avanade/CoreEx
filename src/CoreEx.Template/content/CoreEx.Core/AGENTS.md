@@ -1,8 +1,8 @@
-# app-name -- CoreEx Application Services
+# app-name -- CoreEx Business Layers
 
-This represents the **CoreEx domain-based application services** for the `domain-name` domain.
+This solution contains the **CoreEx business layers** (Contracts, Application, Infrastructure) and tests for the `domain-name` domain; hosts and tools are added with the other `coreex-*` templates.
 
-**AI assistance:** To install CoreEx AI workflow assets (instructions, prompts, agents) for this solution, run `dotnet new coreex-ai` at the **repo root**:
+**AI assistance:** if `.github/instructions/` is absent, install the CoreEx AI workflow assets (instructions, skills, prompts, agents) at the **repo root**, from the CoreEx.Template release matching this solution's CoreEx version:
 
 ```bash
 # Single-repo (most common):

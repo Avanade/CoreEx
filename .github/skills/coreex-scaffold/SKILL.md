@@ -270,15 +270,15 @@ dotnet new coreex-aspire    -n Company.Product.Books.Aspire --has-api ... --has-
 
 | Template | Short name | Purpose |
 |---|---|---|
-| CoreEx AI workflow assets | `coreex-ai` | Installs the `.github/` instructions, skills, prompts, agents, and docs cache, plus `.claude/` commands — run at repo root before or after scaffolding |
-| CoreEx solution baseline | `coreex-solution` | Root solution/build/package conventions and Test.Common by default, without business layers |
-| CoreEx database utilities | `coreex-database` | Adds a design-time console for SQL Server/PostgreSQL migrations or Cosmos provisioning; match the foundation's provider and feature flags |
-| CoreEx code-generation console | `coreex-codegen` | Independent design-time tool; explicit File generation requires no database/ref-data |
-| CoreEx domain service foundation | `coreex` | Scaffolds Contracts, Application, Infrastructure, Test.Common, and Test.Unit; add host templates to compose a deployable service |
-| CoreEx Domain layer | `coreex-domain` | Adds a Domain project for DDD — run after `coreex`, wire via `dotnet sln add` |
-| CoreEx API host | `coreex-api` | Adds an ASP.NET Core API host |
-| CoreEx Outbox Relay host | `coreex-relay` | Adds an outbox relay host |
-| CoreEx Orchestrator host | `coreex-orchestrator` | Adds a Durable Task worker and in-memory test project |
-| CoreEx Subscriber host | `coreex-subscribe` | Adds an event subscriber host |
-| CoreEx Functions host | `coreex-functions` | Adds an empty isolated-worker host and test project; optional `--shared-core false` |
+| CoreEx AI Assets | `coreex-ai` | Installs the `.github/` instructions, skills, prompts, agents, and docs cache, plus `.claude/` commands — run at repo root before or after scaffolding |
+| CoreEx Solution | `coreex-solution` | Root solution/build/package conventions and Test.Common by default, without business layers |
+| CoreEx Database Tool | `coreex-database` | Adds a design-time console for SQL Server/PostgreSQL migrations or Cosmos provisioning; match the business layers' provider and feature flags |
+| CoreEx CodeGen Tool | `coreex-codegen` | Independent design-time tool; explicit File generation requires no database/ref-data |
+| CoreEx Business Layers ** | `coreex` | Scaffolds Contracts, Application, Infrastructure, Test.Common, and Test.Unit; add host templates to compose a deployable service |
+| CoreEx Domain Layer (DDD) | `coreex-domain` | Adds a Domain project for DDD — run after `coreex`, wire via `dotnet sln add` |
+| CoreEx API Host | `coreex-api` | Adds an ASP.NET Core API host |
+| CoreEx Relay Host | `coreex-relay` | Adds an outbox relay host |
+| CoreEx Orchestrator Host | `coreex-orchestrator` | Adds a Durable Task worker and in-memory test project |
+| CoreEx Subscribe Host | `coreex-subscribe` | Adds an event subscriber host |
+| CoreEx Azure Functions Host | `coreex-functions` | Adds an empty isolated-worker host and test project; optional `--shared-core false` |
 | CoreEx Aspire AppHost | `coreex-aspire` | Adds an Aspire AppHost orchestrating this solution's own hosts — run after those hosts exist |

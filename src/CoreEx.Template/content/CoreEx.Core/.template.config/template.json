@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Application", "Solution" ],
+  "classifications": [ "CoreEx", "Solution", "Application", "Contracts", "Infrastructure" ],
   "identity": "CoreEx.DomainService",
-  "name": "CoreEx domain service foundation",
-  "description": "Creates a CoreEx solution with Contracts, Application, and Infrastructure projects plus Test.Common and Test.Unit. Add host and optional tooling templates to compose a deployable service.",
+  "name": "CoreEx Business Layers **",
+  "description": "Start here for manual setup. Creates a CoreEx solution with the business layers: Contracts, Application and Infrastructure projects plus Test.Common and Test.Unit. Add the Database/CodeGen tools and host templates listed in the generated README.",
   "shortName": "coreex",
   "tags": {
     "language": "C#",
