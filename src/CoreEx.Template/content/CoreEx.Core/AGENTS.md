@@ -29,14 +29,16 @@ app-name/
 |   +-- app-name.Application/      # Business logic: services, validators, repository interfaces
 |   +-- app-name.Domain/           # (coreex-domain addon, optional) Aggregates, value objects, domain events
 |   +-- app-name.Infrastructure/   # EF Core / Cosmos DB repositories, outbox, external integrations
-+-- tools/
-|   +-- app-name.Database/         # (data-provider != None) Database migrations (DbEx) or, for Cosmos, container provisioning + seed data
-|   +-- app-name.CodeGen/          # (refdata-enabled && data-provider != None) Ref-data code gen
 +-- tests/
 |   +-- app-name.Test.Common/      # Shared test infrastructure: TestData marker, embedded seed data, ServiceBus (code-based topic/queue configuration)
 |   +-- app-name.Test.Unit/        # Fast isolated unit tests (validators, services, no I/O)
 +-- Directory.Packages.props       # Central NuGet version management (no versions in .csproj)
 ```
+
+Database and CodeGen utilities are separate add-on templates (exact commands are in `README.md` → Developer tools). Add `coreex-database` for a provider-specific migration/provisioning project and `coreex-codegen` when reference-data or File generation is needed.
+<!-- #if (refdata-enabled && has-data-provider) -->
+`tests/app-name.Test.Unit` references `tools/app-name.Database` for its reference-data seed, so `coreex-database` must be added before the solution builds. This is a scaffold convention for a local database, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter, but keep this solution's convention unless the user asks to change it. Do not remove that reference or copy the seed to work around a missing Database project; add the project.
+<!-- #endif -->
 
 ---
 
@@ -47,12 +49,14 @@ app-name/
 <!-- #elif implement-postgres -->
 - **Data provider:** PostgreSQL (`CoreEx.Database.Postgres`, `CoreEx.EntityFrameworkCore`)
 <!-- #elif implement-cosmos -->
-- **Data provider:** Azure Cosmos DB (`CoreEx.Cosmos`) -- no EF Core; containers declared in `domain-nameCosmosDb` and provisioned by `tools/app-name.Database` (`CosmosDbConsole`)
+- **Data provider:** Azure Cosmos DB (`CoreEx.Cosmos`) -- no EF Core; containers declared in `domain-nameCosmosDb` and provisioned by the `app-name.Database` project (`CosmosDbConsole`, added with `coreex-database`)
 <!-- #else -->
 - **Data provider:** None -- facade solution (e.g. over Dynamics 365 via HttpClient)
 <!-- #endif -->
 <!-- #if (refdata-enabled && has-data-provider) -->
-- **Reference data:** Enabled -- `src/app-name.Application/ReferenceDataProvider.g.cs` and `tools/app-name.CodeGen/`
+- **Reference data:** Enabled -- `src/app-name.Application/ReferenceDataProvider.g.cs`; add `coreex-codegen` to generate the reference-data layer
+<!-- #elif refdata-enabled -->
+- **Reference data:** Enabled -- supply a provider for the owning source; unit tests use `tests/app-name.Test.Unit/Data/ref-data.seed.yaml`
 <!-- #else -->
 - **Reference data:** Disabled
 <!-- #endif -->

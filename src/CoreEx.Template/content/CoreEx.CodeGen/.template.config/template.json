@@ -18,6 +18,77 @@
       "generator": "constant",
       "parameters": { "value": "COREEX_VERSION" },
       "replaces": "coreex-version"
+    },
+    "solution-name": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "ValueWithoutLastDotDelimited",
+      "replaces": "solution-name"
+    },
+    "refdata-enabled": {
+      "type": "parameter",
+      "datatype": "bool",
+      "displayName": "Reference data enabled",
+      "description": "Include a ref-data.yaml definition for an existing CoreEx domain.",
+      "defaultValue": "false"
+    },
+    "data-provider": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        { "choice": "SqlServer", "displayName": "SQL Server" },
+        { "choice": "Postgres", "displayName": "PostgreSQL" },
+        { "choice": "Cosmos", "displayName": "Azure Cosmos DB" },
+        { "choice": "None", "displayName": "None" }
+      ],
+      "defaultValue": "None",
+      "displayName": "Data provider",
+      "description": "Select the repository type used by generated reference-data code."
+    },
+    "implement-cosmos": {
+      "type": "computed",
+      "value": "data-provider == 'Cosmos'"
+    },
+    "implement-none-data": {
+      "type": "computed",
+      "value": "data-provider == 'None'"
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!refdata-enabled)",
+          "exclude": [ "tools/app-name.CodeGen/ref-data.yaml" ]
+        },
+        {
+          "condition": "(implement-none-data)",
+          "exclude": [ "tools/app-name.CodeGen/ref-data.yaml" ]
+        }
+      ]
+    }
+  ],
+  "specialCustomOperations": {
+    "*.yaml": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "actionableIf": [ "# #if" ],
+            "actionableElse": [ "# #else" ],
+            "endif": [ "# #endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
+    }
+  },
+  "forms": {
+    "ValueWithoutLastDotDelimited": {
+      "identifier": "replace",
+      "pattern": "^(.*)\\.[^.]+$",
+      "replacement": "$1"
     }
   }
 }

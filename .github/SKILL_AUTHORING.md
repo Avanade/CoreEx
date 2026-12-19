@@ -41,6 +41,8 @@ The main SKILL.md must include:
 6. **Pointer to detailed workflows** — "For step-by-step guidance, see `references/workflow.md`"
 7. **Key References** — links to relevant instructions, samples, or external docs
 
+Every skill inherits the always-on "Requirements That Differ From CoreEx Defaults" rule in [`consumer-instructions/.github/copilot-instructions.md`](../consumer-instructions/.github/copilot-instructions.md) (shipped as `coreex.instructions.md`): when a request conflicts with the skill's default pattern, the workflow flags the conflict and asks before proceeding; it neither silently complies nor silently substitutes the default. Interview steps ask only about unresolved, material decisions — resolve what the workspace already proves first. Do not restate the full rule in each skill; add skill-specific examples of likely deviations where they help.
+
 **Maximum: 300 lines** including frontmatter. If you exceed this, move content to `references/`.
 
 ## references/ Subdirectory

@@ -3,7 +3,7 @@
     <TargetFrameworks>net10.0</TargetFrameworks>
     <Title>CoreEx 'dotnet new' template.</Title>
     <Description>Core 'dotnet new' template for scaffolding CoreEx-based projects.</Description>
-    <PackageTags>coreex microservices domain-based event-driven railway-oriented reference-data</PackageTags>
+    <PackageTags>coreex microservices domain-based event-driven railway-oriented reference-data orchestration durable-task</PackageTags>
     <PackageType>Template</PackageType>
   </PropertyGroup>
 
@@ -16,6 +16,10 @@
     <Content Update="content/CoreEx.Domain/.template.config/template.json" Pack="true" />
     <!-- CoreEx.Aspire has no CoreEx NuGet package dependency and no COREEX_VERSION token — pack its template.json directly. -->
     <Content Update="content/CoreEx.Aspire/.template.config/template.json" Pack="true" />
+    <!-- CoreEx.Database is an add-on over the package policy and projects emitted by CoreEx.Core. -->
+    <Content Update="content/CoreEx.Database/.template.config/template.json" Pack="true" />
+    <!-- CoreEx.Orchestrator is an add-on over the package policy emitted by CoreEx.Core. -->
+    <Content Update="content/CoreEx.Orchestrator/.template.config/template.json" Pack="true" />
   </ItemGroup>
 
   <ItemGroup>
@@ -280,6 +284,12 @@
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-command-subscribe-e2e.prompt.md;$(_RepoRoot).github/skills/coreex-command-subscribe-e2e/SKILL.md;$(_RepoRoot).github/skills/coreex-command-subscribe-e2e/references/workflow.md;$(_RepoRoot).claude/commands/coreex-command-subscribe-e2e.md"
           DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-command-subscribe-e2e.prompt.md;$(_AiAiGenRoot).github/skills/coreex-command-subscribe-e2e/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-command-subscribe-e2e/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-command-subscribe-e2e.md"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-orchestration.prompt.md;$(_RepoRoot).github/skills/coreex-orchestration/SKILL.md;$(_RepoRoot).github/skills/coreex-orchestration/references/workflow.md;$(_RepoRoot).claude/commands/coreex-orchestration.md"
+          DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-orchestration.prompt.md;$(_AiAiGenRoot).github/skills/coreex-orchestration/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-orchestration/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-orchestration.md"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-orchestration-e2e.prompt.md;$(_RepoRoot).github/skills/coreex-orchestration-e2e/SKILL.md;$(_RepoRoot).github/skills/coreex-orchestration-e2e/references/workflow.md;$(_RepoRoot).claude/commands/coreex-orchestration-e2e.md"
+          DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-orchestration-e2e.prompt.md;$(_AiAiGenRoot).github/skills/coreex-orchestration-e2e/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-orchestration-e2e/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-orchestration-e2e.md"
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-subscriber-e2e.prompt.md;$(_RepoRoot).github/skills/coreex-subscriber-e2e/SKILL.md;$(_RepoRoot).github/skills/coreex-subscriber-e2e/references/workflow.md;$(_RepoRoot).claude/commands/coreex-subscriber-e2e.md"
           DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-subscriber-e2e.prompt.md;$(_AiAiGenRoot).github/skills/coreex-subscriber-e2e/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-subscriber-e2e/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-subscriber-e2e.md"

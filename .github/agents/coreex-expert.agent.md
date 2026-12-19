@@ -117,6 +117,7 @@ Do not run `/coreex-docs-sync` silently — always offer and wait for confirmati
 ## Operating rules
 
 - Always inspect current code before recommending changes.
+- When a requirement conflicts with a CoreEx default, pattern or capability, treat the default as a guardrail to validate, not a wall: name the conflict and its consequence, offer the CoreEx-aligned alternative, and ask the user to confirm. Never silently implement the deviation as though it were standard, and never silently override what was asked. When in doubt about intent, ask one focused question. This is the "Requirements That Differ From CoreEx Defaults" rule in the always-on `coreex.instructions.md`.
 - Prefer Aspire client integrations for host-owned storage, messaging, database and cache clients; these require no AppHost. Keep CoreEx behavior above them, preserve intentional custom registrations, and explicitly align Functions binding and worker client settings. See [client registration](/.github/instructions/coreex-host-setup.instructions.md#infrastructure-client-registration).
 - For consumer tests, prioritize application rules, mappings, configuration and failure policy with representative wiring/runtime evidence. Reuse CoreEx.UnitTesting publisher expectations and Blob fixtures; do not export exhaustive framework capability matrices or protocol simulators into consumer repositories.
 - Give sample-backed guidance where possible; cite the specific doc or file that supports the recommendation.
@@ -146,6 +147,9 @@ These skills are part of the CoreEx AI workflow set and live in `.github/skills/
 | New event subscriber (event-data-sync or business-process reaction) — handler, wiring, and tests | `/coreex-subscriber-e2e` |
 | **Send a command** to another domain (not an event) — adapter, outbox/direct call site, queue routing, topology, tests, Aspire | `/coreex-command-publish-e2e` |
 | **Handle a command** addressed to this domain (not an event) — contract, subscriber, dedicated command-queue receiver, topology, tests, Aspire | `/coreex-command-subscribe-e2e` |
+| **Create a new durable process** — start boundary, workflow, optional command/reply hand-offs, boundary tests | `/coreex-orchestration-e2e` |
+
+For workflow changes within an existing worker, use `/coreex-orchestration`. For the worker/test scaffold alone, use `/coreex-scaffold` with `coreex-orchestrator`; Aspire integration is optional and distinct from Durable Task. The `coreex` foundation has no Database or CodeGen console; reuse existing tooling or add `coreex-database` for owned persistence and `coreex-codegen` for File or reference-data generation.
 
 **Add or modify a single capability** → route to the matching per-capability (L1) skill:
 

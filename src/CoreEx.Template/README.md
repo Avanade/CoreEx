@@ -1,23 +1,25 @@
 # CoreEx.Template
 
-> Provides the `dotnet new` template pack for CoreEx solutions and standalone integrations -- ten composable templates, one `dotnet new install`.
+> Provides the `dotnet new` template pack for CoreEx solutions and standalone integrations -- twelve composable templates, one `dotnet new install`.
 
 ## Overview
 
-`CoreEx.Template` is a `PackageType=Template` NuGet package that installs ten `dotnet new` templates as a single unit. They cover independent repository/test scaffolding, design-time CodeGen, AI assets, full shared-domain solutions, deployable hosts, an optional domain layer and Aspire orchestration.
+`CoreEx.Template` is a `PackageType=Template` NuGet package that installs twelve `dotnet new` templates as a single unit. They cover independent repository/test scaffolding, Database and CodeGen tools (with a local data provider and reference data, the generated `Test.Unit` needs Database before building), AI assets, full shared-domain solutions, deployable hosts, an optional domain layer, Durable Task orchestration, and Aspire orchestration.
 
 | Short name | Template | Emits |
 |---|---|---|
 | `coreex-ai` | CoreEx AI assets | `.github/` instructions, prompts, skills, and agents + `.claude/` commands — run at repo root; supports `--app-folder` for monorepos |
-| `coreex` | CoreEx domain-based microservice application | Solution scaffold: `src/` libraries + `tools/` projects + `tests/` (Test.Common + Test.Unit) |
+| `coreex` | CoreEx domain service foundation | Contracts, Application, and Infrastructure projects plus Test.Common and Test.Unit; add host and optional tooling templates to compose a deployable service |
 | `coreex-domain` | CoreEx Domain layer | `src/[name].Domain/` DDD project — add-on, run after `coreex` when domain complexity warrants it |
 | `coreex-api` | CoreEx API host | `src/[name].Api/` host project + `tests/[solution].Test.Api/` integration test project |
 | `coreex-relay` | CoreEx Outbox Relay host | `src/[name].Relay/` host project + `tests/[solution].Test.Relay/` integration test project |
 | `coreex-subscribe` | CoreEx Subscriber host | `src/[name].Subscribe/` host project + `tests/[solution].Test.Subscribe/` integration test project |
+| `coreex-orchestrator` | CoreEx Durable Task Orchestrator host | `src/[name].Orchestrator/` worker + `tests/[solution].Test.Orchestrator/` in-memory workflow tests |
 | `coreex-aspire` | CoreEx Aspire AppHost | `aspire/[name].Aspire/` AppHost project orchestrating this solution's own hosts — add-on, run after the hosts it references already exist |
 | `coreex-functions` | CoreEx Azure Functions host | `src/[name]/` empty isolated-worker host + matching `tests/[host-prefix].Test.Functions/` project; no sample triggers or test cases |
 | `coreex-solution` | CoreEx solution baseline | `.slnx`, root build/package conventions, guidance and lightweight `tests/[name].Test.Common/` by default; no business layers |
-| `coreex-codegen` | CoreEx code-generation console | Independent `tools/[name]/` console; full name ends `.CodeGen`, no database/ref-data prerequisite |
+| `coreex-codegen` | CoreEx code-generation console | Independent `tools/[name]/` console; full name ends `.CodeGen`; optional `ref-data.yaml` when enabled for a provider |
+| `coreex-database` | CoreEx database utilities | `tools/[name]/` migration/provisioning console for SQL Server, PostgreSQL, or Cosmos; full name ends `.Database` |
 
 Parameters are consistent across templates -- the same `--data-provider`, `--messaging-provider`, and feature flags appear in every template that needs them, ensuring the generated code is coherent regardless of which templates you use.
 
@@ -198,7 +200,7 @@ dotnet new coreex-ai --app-folder services/shopping
 
 ## Template 2 -- `coreex` (Solution scaffold)
 
-Scaffolds the shared solution core: the `.slnx` solution file, solution-wide configuration files (`.editorconfig`, `Directory.Build.props`, `Directory.Packages.props`), the `Contracts`, `Application`, `Infrastructure` class-library projects, and the `Database` and `CodeGen` tooling projects. The optional `Domain` project is a separate add-on — see "Template 3 -- `coreex-domain`" below.
+Scaffolds the shared business-layer core: the `.slnx` solution file, solution-wide configuration files (`.editorconfig`, `Directory.Build.props`, `Directory.Packages.props`), the `Contracts`, `Application`, `Infrastructure` class-library projects, and test projects. Database and CodeGen tooling are separate add-ons; see "Template 10 -- `coreex-codegen`" and "Template 11 -- `coreex-database`" below. With a local data provider and reference data enabled, the generated `Test.Unit` reads the canonical ref-data seed from `tools/<name>.Database`, so add `coreex-database` before building. This is a scaffold convention, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter. With `--data-provider None`, `Test.Unit` instead owns its seed at `tests/<name>.Test.Unit/Data/ref-data.seed.yaml`. The optional `Domain` project is a separate add-on — see "Template 3 -- `coreex-domain`".
 
 Run this **once per domain** from the solution root directory.
 
@@ -207,9 +209,9 @@ Run this **once per domain** from the solution root directory.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `-n` / `--name` | string | _(required)_ | Solution base name, e.g. `Avanade.Erp.Sales`. Drives all file names and namespaces. Format: `[Company].[Product].[Domain]`. |
-| `--refdata-enabled` | bool | `true` | Includes the reference-data pattern: `IReferenceDataRepository` (Application), `ReferenceDataProvider` (Application), `ReferenceDataRepository` (Infrastructure), and the `CodeGen` tool project. |
+| `--refdata-enabled` | bool | `true` | Includes reference-data support in Application and Infrastructure; add `coreex-codegen` separately to generate it from `ref-data.yaml`. |
 | `--rop-enabled` | bool | `false` | Enables Railway-Oriented Programming -- `Result`/`Result<T>` return types throughout the solution. |
-| `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `Postgres` | The data persistence technology. `SqlServer`/`Postgres` use EF Core (`DbContext`/`EfDb`) with a DbEx `Database` tool project; `Cosmos` (Azure Cosmos DB) uses `CoreEx.Cosmos` directly (a `[Domain]CosmosDb` class, no EF Core, no SQL migrations) and provisions containers code-first through `CoreEx.Cosmos`'s `CosmosDbConsole`, hosted by the `Database` tool project (`ConfigureProvisionArgs` plus seed data) -- a fresh solution ships a single `ref-data` container (when `--refdata-enabled`), with entity containers added later. `None` is for facade scenarios (e.g. over Dynamics 365) where there is no local database -- the `Database` tool project, data-access packages and persistence classes are all omitted. |
+| `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `Postgres` | The data persistence technology. `SqlServer`/`Postgres` use EF Core (`DbContext`/`EfDb`); `Cosmos` (Azure Cosmos DB) uses `CoreEx.Cosmos` directly (a `[Domain]CosmosDb` class, no EF Core, no SQL migrations). Add `coreex-database` for relational migrations or Cosmos container provisioning. `None` is for facade scenarios (e.g. over Dynamics 365) where there is no local database; data-access packages and persistence classes are omitted. |
 | `--outbox-enabled` | bool | `true` | Includes transactional-outbox wiring in the Infrastructure project. Has no effect when `--data-provider None`. |
 | `--messaging-provider` | `ServiceBus` \| `None` | `ServiceBus` | The messaging technology. `None` omits all messaging configuration. |
 
@@ -240,14 +242,6 @@ src/
       [Domain]EfDb.cs                    (data-provider == SqlServer | Postgres)
       [Domain]CosmosDb.cs                (data-provider == Cosmos -- the CosmosDb with the `ref-data` container and outbox event wiring)
       ReferenceDataRepository.cs         (refdata-enabled && data-provider != None)
-tools/
-  [name].Database/                       (data-provider != None; Cosmos: no dbex.yaml/Migrations -- containers are provisioned code-first)
-    [name].Database.csproj
-    Program.cs
-  [name].CodeGen/                        (refdata-enabled && data-provider != None)
-    [name].CodeGen.csproj
-    Program.cs
-    ref-data.yaml
 tests/
   [name].Test.Common/
     [name].Test.Common.csproj
@@ -259,14 +253,18 @@ tests/
     [name].Test.Unit.csproj
 ```
 
+Add `coreex-database` when the domain has a local database, and `coreex-codegen` when reference-data or File generation is needed. With a local data provider and reference data (the defaults), add `coreex-database` before building, because the generated `Test.Unit` reads its ref-data seed from it. Register each emitted project with `dotnet sln add`; use matching provider and feature flags across the add-ons and `coreex` (`coreex-codegen` defaults to no provider and no reference data, so pass both for reference-data generation). The generated `README.md` lists the exact add-on commands for the selected options.
+
 ### Examples
 
-Default (PostgreSQL, refdata, Service Bus outbox):
+Default (PostgreSQL, refdata, Service Bus outbox) — add the tools before building:
 ```sh
 dotnet new coreex -n Avanade.Erp.Sales
+dotnet new coreex-database -n Avanade.Erp.Sales.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen -n Avanade.Erp.Sales.CodeGen --data-provider Postgres --refdata-enabled true
 ```
 
-PostgreSQL with no refdata:
+PostgreSQL with no refdata (builds without tools; add `coreex-database` for migrations):
 ```sh
 dotnet new coreex -n Avanade.Erp.Sales --data-provider Postgres --refdata-enabled false
 ```
@@ -279,7 +277,9 @@ dotnet new coreex -n Avanade.Erp.Sales --data-provider None --messaging-provider
 Domain-driven design with ROP, Postgres, no outbox:
 ```sh
 dotnet new coreex -n Avanade.Erp.Sales --rop-enabled true --data-provider Postgres --outbox-enabled false
+dotnet new coreex-database -n Avanade.Erp.Sales.Database --data-provider Postgres --refdata-enabled true --outbox-enabled false
 dotnet new coreex-domain -n Avanade.Erp.Sales.Domain
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.Database --solution-folder tools
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Domain
 dotnet add src/Avanade.Erp.Sales.Application/Avanade.Erp.Sales.Application.csproj reference src/Avanade.Erp.Sales.Domain/Avanade.Erp.Sales.Domain.csproj
 ```
@@ -290,7 +290,7 @@ dotnet add src/Avanade.Erp.Sales.Application/Avanade.Erp.Sales.Application.cspro
 
 Scaffolds an optional `*.Domain` class-library project for solutions where domain complexity warrants domain-driven design: aggregate roots, child entities, value objects, and `PersistenceState`-driven mutation methods via `CoreEx.DomainDriven`. Most solutions do not need this -- add it only when the Application layer's CRUD-style orchestration is no longer enough.
 
-Run this **after** `coreex`, from the solution root. Like `coreex-api`/`coreex-relay`/`coreex-subscribe`, this template requires the solution base name **with its own suffix appended** (e.g. `Avanade.Erp.Sales.Domain`, not the bare `Avanade.Erp.Sales`) -- passing the bare base name emits into the wrong folder and breaks the `Contracts` project reference. Unlike those hosts, `coreex-domain` does not add itself to the `.slnx` -- wire it in yourself with `dotnet sln add`. You must also add a project reference from `Application` to the new `Domain` project (`dotnet add ... reference ...`) -- `Application` is the only layer with a direct dependency on `Domain` (`Infrastructure` only reaches it transitively through `Application`), and nothing else wires that reference for you.
+Run this **after** `coreex`, from the solution root. Like `coreex-api`/`coreex-relay`/`coreex-subscribe`, this template requires the solution base name **with its own suffix appended** (e.g. `Avanade.Erp.Sales.Domain`, not the bare `Avanade.Erp.Sales`) -- passing the bare base name emits into the wrong folder and breaks the `Contracts` project reference. Like every CoreEx template, `coreex-domain` does not add itself to the `.slnx` -- wire it in yourself with `dotnet sln add`. You must also add a project reference from `Application` to the new `Domain` project (`dotnet add ... reference ...`) -- `Application` is the only layer with a direct dependency on `Domain` (`Infrastructure` only reaches it transitively through `Application`), and nothing else wires that reference for you.
 
 ### Parameters
 
@@ -311,7 +311,9 @@ src/
 
 ```sh
 dotnet new coreex -n Avanade.Erp.Sales --rop-enabled true --data-provider Postgres --outbox-enabled false
+dotnet new coreex-database -n Avanade.Erp.Sales.Database --data-provider Postgres --refdata-enabled true --outbox-enabled false
 dotnet new coreex-domain -n Avanade.Erp.Sales.Domain
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.Database --solution-folder tools
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Domain
 dotnet add src/Avanade.Erp.Sales.Application/Avanade.Erp.Sales.Application.csproj reference src/Avanade.Erp.Sales.Domain/Avanade.Erp.Sales.Domain.csproj
 ```
@@ -325,7 +327,7 @@ Scaffolds an ASP.NET Core Web API host project. Wires up CoreEx execution contex
 Run this from the **solution root** (the directory created by `coreex`). The template emits into both `src/` and `tests/` so it must be run at the root level.
 
 > **Note:** If `--refdata-enabled true` and `*.CodeGen` has already been run once (e.g. this host is being added
-> to an existing solution), re-run `dotnet run --project tools/[solution].CodeGen` afterward. CodeGen only emits
+> to an existing solution), re-run `dotnet run` from `tools/[solution].CodeGen` afterward. CodeGen only emits
 > the reference-data controller into an `*.Api` project directory that exists at generation time -- it silently
 > skips it (a log warning, not an error) for a host added later.
 
@@ -780,7 +782,7 @@ For a populated repository, use the [scaffold retrofit workflow](../../.github/s
 
 Run `dotnet new coreex-codegen -n Avanade.Integration.CodeGen` from the solution root to create `tools/Avanade.Integration.CodeGen/` with its console project, entry point, GlobalUsing and usage guidance. Register it under `tools` using the solution CLI. The console is non-packable, references CoreEx.CodeGen only, follows effective CPM/inline policy, and returns the generator's exit code.
 
-Reuse existing CodeGen tooling where present. No database, reference data, business layers, runtime ProjectReference or dummy schema is generated. File definitions select an existing runtime project using `runtimeProjectPath`; that project needs CoreEx.IO/CoreEx.Validation. Keep generated artefacts out of manual edits and preserve handwritten handlers.
+Reuse existing CodeGen tooling where present. By default, no database, reference-data definition, business layers, runtime ProjectReference or dummy schema is generated. For an existing CoreEx domain, pass `--refdata-enabled true` and its `--data-provider` to include a `ref-data.yaml`; this tool remains independent of the runtime projects. File definitions select an existing runtime project using `runtimeProjectPath`; that project needs CoreEx.IO/CoreEx.Validation. Keep generated artefacts out of manual edits and preserve handwritten handlers.
 
 Run from the CodeGen project directory:
 
@@ -796,9 +798,23 @@ An empty host may report "No job functions found" until its first trigger is add
 
 ---
 
+## Template 11 -- `coreex-database` (Database utilities)
+
+Run `dotnet new coreex-database -n Avanade.Integration.Database --data-provider Postgres` from the solution root to create a Database console under `tools/`. The full project name must end in `.Database`; match its provider, reference-data and outbox flags to the existing CoreEx domain, then register it with `dotnet sln add`.
+
+SQL Server and PostgreSQL use DbEx migrations and seed data. Cosmos uses `CosmosDbConsole` to provision containers and import seeds, with no `dbex.yaml` or migration scripts. The add-on depends on the package policy and Infrastructure project emitted by `coreex`; omit it for `--data-provider None`.
+
+## Template 12 -- `coreex-orchestrator` (Durable Task worker)
+
+Run `dotnet new coreex-orchestrator -n Avanade.Erp.Sales.Orchestrator` from the solution root to create the worker host under `src/` and its `UnitTestEx.DurableTask` test project under `tests/`. Register both projects with `dotnet sln add`.
+
+The generated host registers a Durable Task worker and client, task registry, health checks and CoreEx telemetry. Its sample orchestration delegates to a separate activity; keep replayable decisions in orchestrators and I/O in activities. The local development connection string targets the Durable Task Scheduler emulator's `default` task hub. Follow the generated worker's `AGENTS.md` for emulator setup and the standalone Development command. Add the Aspire AppHost with `--has-orchestrator true` to wire the DTS resource, HTTP endpoint and health smoke test.
+
+---
+
 ## Typical Workflow
 
-These templates are independent -- use only the ones your solution needs (an optional `coreex-domain` add-on can be scaffolded after Step 1 when DDD complexity warrants it; see the `coreex-domain` template above). The following shows a full event-driven microservice topology:
+These templates are independent -- use only the ones your solution needs (optional `coreex-domain`, `coreex-codegen`, `coreex-database` and `coreex-orchestrator` add-ons can be scaffolded after Step 1; see their sections above). The following shows a full event-driven microservice topology:
 
 ### Step 1 -- Create the solution root
 
@@ -808,7 +824,16 @@ cd Avanade.Erp.Sales
 dotnet new coreex -n Avanade.Erp.Sales
 ```
 
-Produces the `.slnx`, solution configuration files, `src/` class libraries, `tools/` projects, and `tests/` (Test.Common + Test.Unit). The current directory becomes the solution root.
+Produces the `.slnx`, solution configuration files, `src/` class libraries, and `tests/` (Test.Common + Test.Unit). The current directory becomes the solution root.
+
+When using the default PostgreSQL and reference-data configuration, add the tools separately:
+
+```sh
+dotnet new coreex-database -n Avanade.Erp.Sales.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen -n Avanade.Erp.Sales.CodeGen --refdata-enabled true --data-provider Postgres
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.Database --solution-folder tools
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.CodeGen --solution-folder tools
+```
 
 ### Step 2 -- Scaffold host projects
 
@@ -818,6 +843,7 @@ Run from the **solution root**. Each template emits into both `src/` and `tests/
 dotnet new coreex-api        -n Avanade.Erp.Sales.Api
 dotnet new coreex-relay      -n Avanade.Erp.Sales.Relay
 dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe
+dotnet new coreex-orchestrator -n Avanade.Erp.Sales.Orchestrator
 ```
 
 ### Step 3 -- Add hosts and their test projects to the solution
@@ -831,6 +857,17 @@ dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Relay --solut
 
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Subscribe --solution-folder hosts
 dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Subscribe --solution-folder tests
+
+dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Orchestrator --solution-folder hosts
+dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Orchestrator --solution-folder tests
+```
+
+If reference data is enabled, run CodeGen after the API host exists so it can emit the reference-data controller:
+
+```sh
+cd tools/Avanade.Erp.Sales.CodeGen
+dotnet run
+cd ../..
 ```
 
 ### Step 4 -- Add an Aspire AppHost (optional)
@@ -838,7 +875,7 @@ dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Subscribe --s
 Once the hosts above exist, optionally scaffold an AppHost for local orchestration:
 
 ```sh
-dotnet new coreex-aspire -n Avanade.Erp.Sales.Aspire --has-api true --has-relay true --has-subscribe true --data-provider SqlServer --messaging-provider ServiceBus
+dotnet new coreex-aspire -n Avanade.Erp.Sales.Aspire --has-api true --has-relay true --has-subscribe true --has-orchestrator true --data-provider Postgres --messaging-provider ServiceBus
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire.MockHost
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Test.Aspire
@@ -859,15 +896,17 @@ Avanade.Erp.Sales/
     Avanade.Erp.Sales.Api/
     Avanade.Erp.Sales.Relay/
     Avanade.Erp.Sales.Subscribe/
+    Avanade.Erp.Sales.Orchestrator/         (optional; Durable Task worker)
   tools/
-    Avanade.Erp.Sales.Database/
-    Avanade.Erp.Sales.CodeGen/
+    Avanade.Erp.Sales.Database/           (generated Test.Unit needs it with a local provider and reference data)
+    Avanade.Erp.Sales.CodeGen/            (reference data or File generation)
   tests/
     Avanade.Erp.Sales.Test.Common/
     Avanade.Erp.Sales.Test.Unit/
     Avanade.Erp.Sales.Test.Api/
     Avanade.Erp.Sales.Test.Relay/
     Avanade.Erp.Sales.Test.Subscribe/
+    Avanade.Erp.Sales.Test.Orchestrator/    (with the Orchestrator host)
   aspire/
     Avanade.Erp.Sales.Aspire/
     Avanade.Erp.Sales.Aspire.MockHost/
@@ -880,37 +919,46 @@ In the solution explorer, the host projects appear under `/hosts/`; the source l
 
 ## Scenario Examples
 
-### Full event-driven (SQL Server, Service Bus, refdata)
+These show template selection only. Register every emitted project with `dotnet sln add` (as in the Typical Workflow) and, when reference data is enabled, run CodeGen from its directory after the API host exists.
 
-All defaults -- no flags required:
+### Full event-driven (PostgreSQL, Service Bus, refdata)
+
+Template defaults; only the tools need explicit flags:
 
 ```sh
 dotnet new coreex            -n Avanade.Erp.Sales
+dotnet new coreex-database   -n Avanade.Erp.Sales.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen    -n Avanade.Erp.Sales.CodeGen --data-provider Postgres --refdata-enabled true
 dotnet new coreex-api        -n Avanade.Erp.Sales.Api
 dotnet new coreex-relay      -n Avanade.Erp.Sales.Relay
 dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe
+dotnet new coreex-aspire     -n Avanade.Erp.Sales.Aspire --has-api true --has-relay true --has-subscribe true --data-provider Postgres --messaging-provider ServiceBus
+```
+
+### SQL Server variant
+
+```sh
+dotnet new coreex            -n Avanade.Erp.Sales --data-provider SqlServer
+dotnet new coreex-database   -n Avanade.Erp.Sales.Database --data-provider SqlServer --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen    -n Avanade.Erp.Sales.CodeGen --data-provider SqlServer --refdata-enabled true
+dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider SqlServer
+dotnet new coreex-relay      -n Avanade.Erp.Sales.Relay      --data-provider SqlServer
+dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider SqlServer
 dotnet new coreex-aspire     -n Avanade.Erp.Sales.Aspire --has-api true --has-relay true --has-subscribe true --data-provider SqlServer --messaging-provider ServiceBus
 ```
 
 ### Cosmos DB variant
 
-Cosmos needs no SQL migrations; the `Database` tool provisions the `ref-data` container code-first (and the test projects do the same against the emulator).
+Cosmos needs no SQL migrations; the `Database` tool provisions the containers code-first (and the test projects do the same against the emulator).
 
 ```sh
 dotnet new coreex           -n Avanade.Erp.Sales --data-provider Cosmos
+dotnet new coreex-database  -n Avanade.Erp.Sales.Database --data-provider Cosmos --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen   -n Avanade.Erp.Sales.CodeGen --data-provider Cosmos --refdata-enabled true
 dotnet new coreex-api       -n Avanade.Erp.Sales.Api        --data-provider Cosmos
 dotnet new coreex-relay     -n Avanade.Erp.Sales.Relay      --data-provider Cosmos
 dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe  --data-provider Cosmos
 dotnet new coreex-aspire    -n Avanade.Erp.Sales.Aspire --has-api true --has-relay true --has-subscribe true --data-provider Cosmos --messaging-provider ServiceBus
-```
-
-### PostgreSQL variant
-
-```sh
-dotnet new coreex            -n Avanade.Erp.Sales --data-provider Postgres
-dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider Postgres
-dotnet new coreex-relay      -n Avanade.Erp.Sales.Relay      --data-provider Postgres
-dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider Postgres
 ```
 
 ### Facade over an external system (e.g. Dynamics 365)
@@ -922,31 +970,32 @@ dotnet new coreex     -n Avanade.Erp.Sales --data-provider None --messaging-prov
 dotnet new coreex-api -n Avanade.Erp.Sales.Api --data-provider None
 ```
 
-No relay or subscriber needed -- omit those templates entirely.
+No relay, subscriber or Database tool needed -- omit those templates entirely. Add `coreex-codegen --data-provider None --refdata-enabled true` only if the facade owns reference data.
 
-### API + Subscriber only (no outbox relay)
+### API + Subscriber only (no outbox relay, no reference data)
 
 When using an at-least-once messaging pattern without transactional outbox:
 
 ```sh
-dotnet new coreex            -n Avanade.Erp.Sales --outbox-enabled false
-dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --outbox-enabled false
-dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe
+dotnet new coreex            -n Avanade.Erp.Sales --outbox-enabled false --refdata-enabled false
+dotnet new coreex-database   -n Avanade.Erp.Sales.Database --data-provider Postgres --refdata-enabled false --outbox-enabled false
+dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --outbox-enabled false --refdata-enabled false
+dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --outbox-enabled false --refdata-enabled false
 ```
 
 ---
 
 ## Package Design Notes
 
-**Single install, seven project-scaffolding templates.** All seven ship inside the same NuGet package as `coreex-ai` (`PackageType=Template`). A single `dotnet new install CoreEx.Template::<version>` makes all short names available: `coreex`, `coreex-domain`, `coreex-api`, `coreex-relay`, `coreex-subscribe`, `coreex-aspire`, and `coreex-functions`.
+**Single install, eleven project templates and one AI asset template.** All twelve ship inside the same NuGet package (`PackageType=Template`). A single `dotnet new install CoreEx.Template::<version>` makes all short names available: `coreex-ai`, `coreex`, `coreex-domain`, `coreex-api`, `coreex-relay`, `coreex-subscribe`, `coreex-orchestrator`, `coreex-aspire`, `coreex-functions`, `coreex-solution`, `coreex-codegen`, and `coreex-database`.
 
-**Version stamping.** During `dotnet pack`, the inline MSBuild `ReplaceTextInFile` task stamps the actual `$(Version)` into generated copies of the eight `template.json` files carrying `COREEX_VERSION`: Ai, Core, Api, Relay, Subscribe, Functions, Solution and CodeGen. Source copies retain the placeholder. Domain and Aspire have no version token and are packed directly. Functions and independent CodeGen use the stamped pin when effective CPM is disabled; shared-core does not choose package policy.
+**Version stamping.** During `dotnet pack`, the inline MSBuild `ReplaceTextInFile` task stamps the actual `$(Version)` into generated copies of the eight `template.json` files carrying `COREEX_VERSION`: Ai, Core, Api, Relay, Subscribe, Functions, Solution and CodeGen. Source copies retain the placeholder. Domain, Aspire, Database and Orchestrator have no version token and are packed directly. Functions and independent CodeGen use the stamped pin when effective CPM is disabled; shared-core does not choose package policy.
 
 **Central Package Management.** By default, generated `PackageReference` entries carry no `Version` attribute -- versions are resolved from the `Directory.Packages.props` emitted by the `coreex` solution template. These hosts require that shared solution configuration first. `coreex-aspire` uses a per-project `VersionOverride` for its extra MessagePack CVE override rather than updating the root file. `coreex-functions --shared-core false` explicitly opts its host and test projects out of CPM and supplies their package versions locally, requiring no shared solution configuration.
 
 **Conditional file exclusion.** The template engine's `sources.modifiers` with glob patterns handle all conditional file output -- no empty placeholder files are emitted. The `.slnx` solution file uses `specialCustomOperations` to enable `<!--#if-->` XML-style conditionals (the template engine does not recognise `.slnx` as XML by default).
 
-**`preferNameDirectory`.** All seven project-scaffolding templates set `preferNameDirectory: false` so they generate into the current directory rather than creating an extra named subdirectory. The solution template generates its content directly into the current directory. Host templates generate their content into `src/[ProjectName]/` and `tests/` subdirectories, which are created by the template itself as part of the source layout -- not by the `preferNameDirectory` mechanism. Aspire uses `aspire/`.
+**`preferNameDirectory`.** All eleven project templates set `preferNameDirectory: false` so they generate into the current directory rather than creating an extra named subdirectory. The solution template generates its content directly into the current directory. Host templates generate their content into `src/[ProjectName]/` and `tests/` subdirectories, which are created by the template itself as part of the source layout -- not by the `preferNameDirectory` mechanism. Aspire uses `aspire/`.
 
 **`solution-name` file renaming.** The Api/Relay/Subscribe host templates use a `solution-name` derived symbol (everything before the last dot-segment of the `-n` value) with `fileRename: "solution-name"`. This substitutes directory names like `solution-name.Test.Api` at generation time, producing correctly-named test project folders (e.g. `Avanade.Erp.Sales.Test.Api`). Functions resolves a separately overridable shared solution name for layer references; host and test output paths derive independently from the full host name.
 
@@ -961,5 +1010,5 @@ When adding a template, a host, or a new parameter, add a matching scenario. Mos
 ## Additional Resources
 
 - [CoreEx](https://github.com/Avanade/CoreEx) -- The framework these templates scaffold for.
-- [CoreEx.CodeGen](../CoreEx.CodeGen/README.md) -- The reference-data code-generation tool project scaffolded by the `coreex` template when `--refdata-enabled true`.
+- [CoreEx.CodeGen](../CoreEx.CodeGen/README.md) -- The design-time package consumed by the optional `coreex-codegen` and `coreex-database` tools.
 - [dotnet templating wiki](https://github.com/dotnet/templating/wiki) -- Full reference for `template.json` configuration.

@@ -46,6 +46,11 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithAnyBody().Respond.WithJsonAsync(new { id = DefaultAuthorizationId, status = "approved" });
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{DefaultAuthorizationId}/capture").WithAnyBody().Respond.WithAsync(HttpStatusCode.OK);
         await app.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{DefaultAuthorizationId}/void").WithNoBody().Respond.WithAsync(HttpStatusCode.OK);
+
+        // Warm the API request paths directly so that first-request cold start (JIT, EF model, provider type loading, reference data) is not charged to a test's
+        // downstream client (for example contoso-mcp's 10-second resilience attempt timeout), whose error-level timeout log would otherwise fail the test.
+        await app.WarmUpHttpAsync(_productsApi, $"/api/products/{28.ToGuid()}", "/api/products?$search=bicycle&$take=1").ConfigureAwait(false);
+        await app.WarmUpHttpAsync(_shoppingApi, $"/api/customers/{16.ToGuid()}/baskets?$take=1").ConfigureAwait(false);
     }
 
     [Test]

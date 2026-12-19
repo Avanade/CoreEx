@@ -203,7 +203,7 @@ The repository includes an AI workflow set in [`.github/`](./.github/) that give
 | Command | What it does | Claude Code | GitHub Copilot Chat |
 |---------|-------------|-------------|---------------------|
 | [Expert guidance](./.github/agents/README.md) | Architecture, pattern, and design advice | `@coreex-expert` | Agent mode → **CoreEx Expert** |
-| [CoreEx.Template](./src/CoreEx.Template/README.md) | Deterministic full-domain or repository-only scaffolding, hosts and independent CodeGen | `dotnet new install CoreEx.Template::<version>` then the selected `coreex*` templates | Run the same `dotnet new` commands in the terminal |
+| [CoreEx.Template](./src/CoreEx.Template/README.md) | Composable business-layer or repository-only scaffolds, deployable hosts, and Database and CodeGen tools | `dotnet new install CoreEx.Template::<version>` then the selected `coreex*` templates | Run the same `dotnet new` commands in the terminal |
 | [`coreex-ai`](./src/CoreEx.Template/README.md#template-1----coreex-ai-ai-workflow-assets) | Installs this AI workflow set — agents, skills, prompts, instructions — into any repository | `dotnet new coreex-ai` | Run the same `dotnet new` command in the terminal |
 
 **Skills — the AI-augmented building blocks** — per-capability (L1) skills guide changes to a single building block, and end-to-end (L2) skills guide a complete vertical slice. Invoke them as `/coreex-<name>` in Claude Code or via the matching `prompts/coreex-<name>.prompt.md` in Copilot.

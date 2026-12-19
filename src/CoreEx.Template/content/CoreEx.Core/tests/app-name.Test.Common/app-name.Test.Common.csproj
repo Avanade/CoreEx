@@ -10,9 +10,6 @@
   <!--#endif-->
   <!--#if has-data-provider-->
   <ItemGroup>
-    <ProjectReference Include="..\..\tools\app-name.Database\app-name.Database.csproj" />
-  </ItemGroup>
-  <ItemGroup>
     <EmbeddedResource Include="Data\**\*" />
   </ItemGroup>
   <!--#endif-->
