@@ -651,7 +651,7 @@ Use **`Test.Http<T>()`** when you need the deserialized response `.Value` (e.g. 
 
 ### Test host configuration — leave appsettings alone
 
-Do **not** create or edit `appsettings*.json` (including `appsettings.unittest.json`) for API tests. The test host runs via `WebApplicationFactory`, which loads the host's **Development** settings automatically — connection strings, cache, messaging, etc. are already wired. There is nothing for the agent to configure here.
+The test host runs via `WebApplicationFactory`, which loads the host's **Development** settings automatically — connection strings, cache, messaging, etc. are already wired. The template also ships an `appsettings.unittest.json` per test project (a supported UnitTestEx overlay, copied to output) so test-specific settings such as logging levels can evolve independently of the host. Keep it; do not delete it or treat it as a defect. Do **not** add or edit settings for a feature by default — change `appsettings.unittest.json` only when a test genuinely needs configuration that differs from Development, and never duplicate connection strings there.
 
 ## Resource-Based JSON Assertions
 

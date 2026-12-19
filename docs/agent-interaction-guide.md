@@ -115,6 +115,7 @@ The repo already exposes several entry points. Use them intentionally.
 | Start local dependencies or sample runtime. | `init`, `setup`, or Aspire tooling | Best for environment and sample execution workflows. |
 | Send/receive a command, add an event subscriber, or add an Aspire E2E test. | `coreex-command-publish-e2e`, `coreex-command-subscribe-e2e`, `coreex-subscriber-e2e`, `coreex-aspire` | Guided end-to-end workflows covering code, Service Bus topology, tests and Aspire wiring. |
 | Implement a Durable Task workflow or create a new durable process end to end. | `coreex-orchestration`, `coreex-orchestration-e2e` | Use `coreex-scaffold` for the worker alone; use the end-to-end skill when a new process also needs its start boundary and integration tests. |
+| Check that finished work is complete and follows CoreEx conventions. | `coreex-review` | Read-only and evidence-based: lists missing artefacts and test cases, convention breaches and unverified builds/tests. Run it in a fresh session so it does not grade its own work. |
 
 ## A Good Question Usually Includes Four Things
 

@@ -10,8 +10,14 @@ using solution-name.Infrastructure.Repositories;
 
 namespace app-name.Api;
 
+/// <summary>
+/// Configures the API host.
+/// </summary>
 public class Program
 {
+    /// <summary>
+    /// Runs the API host.
+    /// </summary>
     private static void Main(string[] args)
     {
         // Create the web builder.

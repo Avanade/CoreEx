@@ -295,6 +295,11 @@
           DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-subscriber-e2e.prompt.md;$(_AiAiGenRoot).github/skills/coreex-subscriber-e2e/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-subscriber-e2e/references/workflow.md;$(_AiAiGenRoot).claude/commands/coreex-subscriber-e2e.md"
           SkipUnchangedFiles="true" />
 
+    <!-- CoreEx.Ai: read-only conformance review (run after L1/L2 work, or as a reviewer). -->
+    <Copy SourceFiles="$(_RepoRoot).github/prompts/coreex-review.prompt.md;$(_RepoRoot).github/skills/coreex-review/SKILL.md;$(_RepoRoot).github/skills/coreex-review/references/workflow.md;$(_RepoRoot).github/skills/coreex-review/references/checklists.md;$(_RepoRoot).claude/commands/coreex-review.md"
+          DestinationFiles="$(_AiAiGenRoot).github/prompts/coreex-review.prompt.md;$(_AiAiGenRoot).github/skills/coreex-review/SKILL.md;$(_AiAiGenRoot).github/skills/coreex-review/references/workflow.md;$(_AiAiGenRoot).github/skills/coreex-review/references/checklists.md;$(_AiAiGenRoot).claude/commands/coreex-review.md"
+          SkipUnchangedFiles="true" />
+
     <!-- CoreEx.Ai: also ship the docs cache (architecture docs + per-package guides) so `dotnet new coreex-ai`
          populates .github/docs/coreex/ at install (refreshable later via /coreex-docs-sync). -->
     <ItemGroup>

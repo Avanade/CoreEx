@@ -155,7 +155,7 @@ Maintain the matching `{Validator}Tests` in `*.Test.Unit/Validators/` alongside 
 
 ### Using Statements
 
-Every project has a single `GlobalUsing.cs` at its root where all namespace imports are declared. When emitting code, do **not** add `using` statements to individual files. If a referenced namespace is missing, add the `global using` to that project's `GlobalUsing.cs` instead. If unsure whether an import already exists, check the project's `GlobalUsing.cs` and amend it — unless the user has explicitly instructed otherwise. Whenever you edit `GlobalUsing.cs`, re-sort the entire file alphabetically (all namespaces sorted equally) rather than appending to the end.
+Every project has a single `GlobalUsing.cs` at its root where all namespace imports are declared. When emitting code, do **not** add `using` statements to individual files. If a referenced namespace is missing, add the `global using` to that project's `GlobalUsing.cs` instead. If unsure whether an import already exists, check the project's `GlobalUsing.cs` and amend it — unless the user has explicitly instructed otherwise. Whenever you edit `GlobalUsing.cs`, re-sort the namespace imports alphabetically (all namespaces sorted equally) rather than appending to the end; aliases stay as a final group. The one exception is a host's `Program.cs`, which may keep file-level `using` directives for startup-only namespaces so they do not leak project-wide and cause resolution conflicts.
 
 ### Always Prefer CoreEx Primitives
 

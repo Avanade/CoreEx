@@ -47,6 +47,8 @@ If source elements are nullable, a lambda still returns nullable elements: prese
 
 Every project has a single `GlobalUsing.cs` at the project root that declares all namespace imports. Do not add `using` statements to individual source files.
 
+**Exception — host `Program.cs`:** a host's composition root may keep file-level `using` directives for namespaces needed only by its startup composition (e.g. OpenTelemetry, Redis/FusionCache backplane, `Microsoft.Extensions.Options`). Promoting those to `global using` would expose them project-wide and can introduce type/extension-method resolution conflicts elsewhere. Keep that list limited to startup-only imports, and keep anything used by other files in `GlobalUsing.cs`. This is not a finding when reviewing.
+
 ```csharp
 // GlobalUsing.cs — all usings for the project declared here (sorted alphabetically)
 global using Contoso.Products.Application.Interfaces;
@@ -58,7 +60,7 @@ global using System.Threading;
 global using System.Threading.Tasks;
 ```
 
-**Always re-sort after editing**: Whenever you add or change an entry in `GlobalUsing.cs`, re-sort the **entire** file alphabetically (ordinal) so the order stays deterministic — all namespaces sorted equally, with no special grouping for `System.*`, one `global using` per line. Never simply append a new entry at the end.
+**Always re-sort after editing**: Whenever you add or change an entry in `GlobalUsing.cs`, re-sort the namespace imports alphabetically (ordinal) so the order stays deterministic — all namespaces sorted equally, with no special grouping for `System.*`, one `global using` per line. Never simply append a new entry at the end. Alias directives (`global using X = ...;`) form a final group after the namespace imports, sorted among themselves; template conditional (`// #if`) blocks keep their existing grouping.
 
 **Why this matters for code generation**: The `*.CodeGen` project emits no `using` statements in generated files. Every namespace referenced by generated code must already be declared in `GlobalUsing.cs`, or the generated output will not compile. When adding a new namespace dependency, add it to `GlobalUsing.cs` — not to the generated file.
 

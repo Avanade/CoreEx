@@ -100,7 +100,8 @@ none of which live under `skills/`:
 1. **Claude command wrapper** — `.claude/commands/coreex-<name>.md`: frontmatter `description` copied verbatim from
    the skill's `description`, plus `allowed-tools: [Read, Glob, Grep, Edit, Write, Bash]`, then a one-line body
    ("Read `.github/skills/coreex-<name>/SKILL.md` and follow the instructions in that file."). This is required
-   because Claude Code only exposes `/` commands from `.claude/commands/`, not `.github/skills/`.
+   because Claude Code only exposes `/` commands from `.claude/commands/`, not `.github/skills/`. A read-only skill
+   (e.g. `coreex-review`) omits `Edit` and `Write` from `allowed-tools`.
 2. **Copilot prompt** — `.github/prompts/coreex-<name>.prompt.md` (see existing prompts for the thin-delegate shape).
 3. **`CoreEx.Template.csproj` Copy block** — add the skill's files (and its `.claude/commands/coreex-<name>.md`
    wrapper) to the `CopyTemplateAiContext` target's `SourceFiles`/`DestinationFiles` lists so `dotnet new coreex-ai`

@@ -13,8 +13,14 @@ global using System.Text.Json;
 
 namespace app-name.Relay;
 
+/// <summary>
+/// Configures the outbox relay host.
+/// </summary>
 public class Program
 {
+    /// <summary>
+    /// Runs the outbox relay host.
+    /// </summary>
     private static void Main(string[] args)
     {
         // Create the web builder.

@@ -141,6 +141,7 @@ When an `aspire/` folder exists, invoke [`coreex-aspire`](../../coreex-aspire/SK
 2. Run the Subscribe test project. Run Aspire only if Docker/Podman infra is available; otherwise say so.
 3. Confirm tests cover every applicable command behavior above, including the success effect and any expected outcome, payload validation, duplicate delivery, or deferred-reply path selected for this command. Test-class presence alone is not validation.
 4. Report: subject, queue name, keys, files created, and anything not verified.
+5. Recommend running [`coreex-review`](../../coreex-review/SKILL.md) on the slice, ideally in a fresh session so the review does not grade its own work.
 
 ## Common Pitfalls
 

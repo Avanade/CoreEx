@@ -150,6 +150,7 @@ Full detail and examples: [`/.github/instructions/coreex-aspire.instructions.md`
 3. Run the Aspire test only if Docker/Podman infrastructure is available; otherwise say it was not run.
 4. Confirm the API, Relay, and (when applicable) Aspire tests assert their respective boundaries and all agreed success/failure/compensation/reply outcomes. Do not substitute test-class presence for outcome assertions.
 5. Report: files created, queue name, subject, outbox vs direct, what was **not** verified.
+6. Recommend running [`coreex-review`](../../coreex-review/SKILL.md) on the slice, ideally in a fresh session so the review does not grade its own work.
 
 ## Common Pitfalls
 

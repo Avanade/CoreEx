@@ -17,3 +17,5 @@ Inspect existing hosts, packages and the solution's recorded feature choices. Re
 - The initiating boundary covers idempotent starts and retryable start failure where those behaviors are part of the implementation.
 - When cross-host execution is in the agreed scope, an Aspire test starts from the real entry point and asserts the completed persisted/public business outcome through the real owned hosts. A ready host or scheduled instance is not a substitute.
 - These are behavior requirements, not a request to duplicate Durable Task SDK or broker-framework test matrices.
+
+When the slice is complete, recommend running [`coreex-review`](../../coreex-review/SKILL.md) on it, ideally in a fresh session so the review does not grade its own work.

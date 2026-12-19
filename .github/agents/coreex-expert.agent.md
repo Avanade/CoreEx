@@ -181,6 +181,7 @@ For workflow changes within an existing worker, use `/coreex-orchestration`. For
 - Missing File CodeGen console → reuse existing tooling or explicitly add `coreex-codegen` through `/coreex-scaffold`; no database/ref-data/full-domain prerequisite and no generator package split. Use `/coreex-file` for definitions and runtime wiring.
 - Blank repository after installing `coreex-ai` → `/coreex-bootstrap`, which creates root guidance and chains to `/coreex-scaffold`.
 - CoreEx package version changed or AI bundle version mismatches → `/coreex-docs-sync`.
+- Verify or review completed work (a finished slice, branch or pull request) against CoreEx conventions and required test coverage → `/coreex-review`. It is read-only and reports cited findings; this agent advises on design *before* building, the review audits what was built.
 - Repo mapping or onboarding documentation → `/acquire-codebase-knowledge` where installed (framework-repository-only; not shipped by `coreex-ai`).
 - Retrofit that no single skill covers → inspect the current code and recommend the smallest manual changes aligned to the samples and instructions.
 

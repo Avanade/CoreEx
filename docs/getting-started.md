@@ -335,7 +335,17 @@ dotnet test                                      # all tests — requires contai
 
 At this point you have a complete, fully tested CoreEx microservice — CRUD and query API, Outbox Relay, and Subscribe host, all green. Everything from here is optional: further extensions that build on the Employee entity you already have.
 
-> **Note:** The [walk-through video](#walk-through) above covers the core walkthrough only. It predates the AI-assisted scaffold in step 4, the query endpoint in step 6 and the optional extensions below.
+> **Note:** The [walk-through video](#walk-through) above covers the core walkthrough only. It predates the AI-assisted scaffold in step 4, the query endpoint in step 6, the review below and the optional extensions.
+
+### Review the result (recommended)
+
+Green tests only prove what the tests check. Before relying on the generated code, open a **new** chat session (so the reviewer does not grade its own work) and paste:
+
+```text
+Use the coreex-review skill to review all changes in this solution against the CoreEx conventions.
+```
+
+The [`coreex-review`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-review/SKILL.md) skill is read-only. It reports missing artefacts and required test cases, convention breaches and anything it could not verify, each with a file reference and the rule it is based on. Ask it to route the findings to the owning skills if you want them fixed.
 
 ---
 

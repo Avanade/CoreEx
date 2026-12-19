@@ -294,7 +294,15 @@ dotnet sln app-name.slnx add src/app-name.Api --solution-folder hosts
 dotnet sln app-name.slnx add tests/app-name.Test.Api --solution-folder tests
 ```
 
-Add `coreex-relay`, `coreex-subscribe` and `coreex-orchestrator` the same way (`-n app-name.Relay`, `app-name.Subscribe`, `app-name.Orchestrator`), passing the matching provider and feature flags. When reference data is enabled, re-run CodeGen after adding an API host so it receives the reference-data controller.
+Add the other hosts the same way, passing only the options each template supports:
+
+```bash
+dotnet new coreex-relay        -n app-name.Relay        --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__
+dotnet new coreex-subscribe    -n app-name.Subscribe    --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__ --outbox-enabled __COREEX_OUTBOX_ENABLED__
+dotnet new coreex-orchestrator -n app-name.Orchestrator
+```
+
+Register each host and its test project in the solution as shown above. A Relay host is only needed when the outbox is enabled. When reference data is enabled, re-run CodeGen after adding an API host so it receives the reference-data controller.
 
 ---
 
@@ -305,7 +313,7 @@ Add `coreex-relay`, `coreex-subscribe` and `coreex-orchestrator` the same way (`
 | **Line endings** | LF everywhere (enforced by `.gitattributes` + `.editorconfig`) |
 | **Indentation** | 4 spaces (C#) · 2 spaces (JSON, YAML, XML, `*.csproj`) |
 | **Nullable** | Enabled — nullable warnings are treated as errors; never suppress with `!` without justification |
-| **`using` statements** | One `GlobalUsing.cs` per project — never in individual source files |
+| **`using` statements** | One `GlobalUsing.cs` per project — never in individual source files (a host `Program.cs` may keep startup-only imports) |
 | **Namespaces** | File-scoped only: `namespace Foo.Bar;` |
 | **Private fields** | Prefixed `_camelCase` |
 | **Generated files** | Never edit `*.g.cs`, `*.g.sql`, `*.g.pgsql` — re-run the owning generator |

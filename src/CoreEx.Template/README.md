@@ -970,7 +970,7 @@ dotnet new coreex     -n Avanade.Erp.Sales --data-provider None --messaging-prov
 dotnet new coreex-api -n Avanade.Erp.Sales.Api --data-provider None
 ```
 
-No relay, subscriber or Database tool needed -- omit those templates entirely. Add `coreex-codegen --data-provider None --refdata-enabled true` only if the facade owns reference data.
+No relay, subscriber or Database tool needed -- omit those templates entirely. CodeGen does not generate a reference-data layer when `--data-provider` is `None` (`ref-data.yaml` is excluded), so a facade that exposes reference data supplies its own `IReferenceDataProvider` (for example in memory or through an HTTP adapter), with validator tests using the test-owned `tests/<name>.Test.Unit/Data/ref-data.seed.yaml`. Add `coreex-codegen` only for File generation.
 
 ### API + Subscriber only (no outbox relay, no reference data)
 

@@ -151,6 +151,7 @@ Pass: entity name, operations list, seed data requirements. The seed data conver
 4. If infrastructure prevents a suite from running, report the exact unavailable dependency and mark that behavior unverified; test-class presence is not evidence that the feature works.
 5. Compare the tests against every applicable case in the `coreex-test-api` operation matrix and the `coreex-validator` coverage requirements. Treat these as required coverage, not examples; generic “representative” guidance does not excuse omissions.
 6. Confirm the expected test classes exist and report a file-per-layer summary of everything added during this workflow.
+7. Recommend running [`coreex-review`](../../coreex-review/SKILL.md) on the slice, ideally in a fresh session so the review does not grade its own work. Do not present this workflow's own checks as an independent review.
 
 ---
 

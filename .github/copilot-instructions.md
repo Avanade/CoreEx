@@ -175,7 +175,7 @@ Consumer tests should cover application-owned rules, mappings, configuration and
 - Do not hard-wrap prose in READMEs, AGENTS files, skills, instructions, or other Markdown documents for visual formatting. Keep each paragraph on one physical line; use editor soft wrapping, LF line endings, and line breaks only for Markdown structure or code blocks.
 - Always use `.ConfigureAwait(false)` in service/repository code.
 - `<Nullable>enable</Nullable>` and `<ImplicitUsings>enable</ImplicitUsings>` are set in `Directory.Build.props` — treat nullable warnings as errors, never suppress them with `!` without justification.
-- Every project has a single `GlobalUsing.cs` at the project root. All `using` statements go there — never in individual source files. The code generator (`*.CodeGen`) emits no `using` statements and depends on this.
+- Every project has a single `GlobalUsing.cs` at the project root. All `using` statements go there — never in individual source files, except startup-only imports in a host `Program.cs` that would otherwise cause project-wide resolution conflicts. The code generator (`*.CodeGen`) emits no `using` statements and depends on this.
 - File-scoped namespace declarations only: `namespace Foo.Bar;` — never block-scoped.
 - Single-line `if` bodies do not need braces: `if (x) return;`
 - Use expression-bodied syntax (`=>`) when the entire method or property body is a single expression.
@@ -219,6 +219,7 @@ see [coreex-ai-workflows.md](./coreex-ai-workflows.md).
 | `/coreex-<capability>` | Skills (L1) + matching prompts | Add or modify one building block: `coreex-contract`, `coreex-refdata`, `coreex-db-migration`, `coreex-repository`, `coreex-adapter`, `coreex-app-service`, `coreex-validator`, `coreex-policy`, `coreex-aggregate`, `coreex-api`, `coreex-graphql`, `coreex-subscriber`, `coreex-aspire`, and `coreex-test-api` / `coreex-test-subscribe` / `coreex-test-relay`. |
 | `/coreex-orchestration` | Skill (L1) + matching prompt | Implement or change a Durable Task workflow and its in-memory tests; add the worker through `coreex-orchestrator`. |
 | `/coreex-*-e2e` | Skills (L2) + matching prompts | Complete new slices: `coreex-api-e2e`, `coreex-subscriber-e2e`, `coreex-command-publish-e2e`, `coreex-command-subscribe-e2e`, and `coreex-orchestration-e2e`. |
+| `/coreex-review` | Skill + prompt | Read-only conformance review of completed work (missing artefacts, required test coverage, convention breaches, build/test evidence); best run in a fresh session or as a PR reviewer. Findings route to the owning skills. |
 | `/coreex-functions` | Skill + prompt | Native HTTP/Service Bus/Blob/Timer capabilities and UnitTestEx tests in existing Functions apps. Scaffold the empty host/test pair with `dotnet new coreex-functions`; use `--shared-core false` for standalone integration. |
 | `/coreex-file` | Skill + prompt | CSV, JSON document and nested JSONL definitions, generated processors, scoped handlers, streamed reports and immutable source adapters. |
 | `/acquire-codebase-knowledge`, `/aspire` | Repository-only skills | Repo onboarding documentation; local Aspire orchestration. Not shipped by `coreex-ai`. |

@@ -23,6 +23,7 @@ CoreEx now uses the `CoreEx.Template` `dotnet new` template pack for determinist
 | `/coreex-bootstrap` | Skill | Initialize blank-repository guidance and chain to scaffold | First-time repository setup after `coreex-ai` |
 | `/coreex-scaffold` | Skill | Choose and execute the appropriate template commands | Guided greenfield scaffolding |
 | `/coreex-docs-sync` | Skill | Refresh the whole version-pinned AI bundle | After a CoreEx package version change |
+| `/coreex-review` | Skill | Read-only conformance review of completed work | After L1/L2 work, before human review, or as a PR reviewer |
 
 The consumer bundle ships bootstrap, scaffold, docs-sync, and the L1/L2 skills in the [complete asset inventory](../.github/coreex-ai-workflows.md#command-catalog). Generic `/acquire-codebase-knowledge` and `/aspire` are available in this framework repository but are not installed by `coreex-ai`.
 

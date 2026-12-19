@@ -61,7 +61,7 @@ Three artefact types cooperate, each with a distinct job:
 
 - **Instruction** (`instructions/*.instructions.md`) — invariant rules that are *auto-injected* whenever an edited file matches the instruction's `applyTo` glob. You never invoke them; they passively shape every edit to a matching file.
 - **Skill** (`skills/coreex-*/`) — a reasoning *workflow* you invoke explicitly to create or modify something. Each skill owns a `SKILL.md`; longer workflows also use `references/`. GitHub Copilot invokes a skill directly by reading `SKILL.md`; Claude Code requires the matching `.claude/commands/coreex-<x>.md` thin wrapper (see below) for `/coreex-<x>` to work.
-- **Prompt** (`prompts/coreex-*.prompt.md`) — the GitHub Copilot entry point that *delegates to the matching skill's workflow*. All L1/L2 workflows plus bootstrap and scaffold have matching prompts; `coreex-docs-sync` is invoked directly as a skill.
+- **Prompt** (`prompts/coreex-*.prompt.md`) — the GitHub Copilot entry point that *delegates to the matching skill's workflow*. All L1/L2 workflows plus bootstrap, scaffold and review have matching prompts; `coreex-docs-sync` is invoked directly as a skill.
 - **Claude command** (`.claude/commands/coreex-*.md`) — the Claude Code entry point, mirroring the prompt's role: a thin wrapper ("Read `.github/skills/coreex-<x>/SKILL.md` and follow it") that makes `/coreex-<x>` work in Claude Code. Every `coreex-*` skill ships one, 1:1 by name — this is what gives Claude Code and Copilot equivalent slash-command coverage over the same skill catalog.
 
 **Feature Configuration.** A CoreEx solution's project-wide choices — `data-provider`, `refdata-enabled`, `rop-enabled`, `outbox-enabled`, `messaging-provider` — are persisted in the solution-root `AGENTS.md` **Feature Configuration** block. Skills read that block before asking anything, so recorded decisions are not re-prompted from one skill to the next. Whether a Domain layer is present is inferred from the existence of the `src/*.Domain/` project rather than a flag, since the Domain layer is now an independent addon template (`coreex-domain`).
@@ -77,7 +77,7 @@ A version mismatch between the installed AI-asset bundle (`.github/docs/coreex/m
 
 ### Command catalog
 
-The consumer bundle contains **27 CoreEx skills** (19 L1, five L2, bootstrap, scaffold, and docs-sync), **26 prompt wrappers**, **28 Claude commands** (one per skill plus expert guidance), **14 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
+The consumer bundle contains **28 CoreEx skills** (19 L1, five L2, review, bootstrap, scaffold, and docs-sync), **27 prompt wrappers**, **29 Claude commands** (one per skill plus expert guidance), **14 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
 
 | Command | Type | What it does |
 |---------|------|-------------|
@@ -86,6 +86,7 @@ The consumer bundle contains **27 CoreEx skills** (19 L1, five L2, bootstrap, sc
 | [`/coreex-scaffold`](./skills/coreex-scaffold/README.md) · [prompt](./prompts/coreex-scaffold.prompt.md) | Skill + prompt | Guides greenfield and reviewed existing-project scaffolding: full domains, Database/CodeGen tools, standalone `coreex-solution`/Test.Common, and Functions reference wiring. |
 | [`/coreex-bootstrap`](./skills/coreex-bootstrap/SKILL.md) · [prompt](./prompts/coreex-bootstrap.prompt.md) | Skill + prompt | Initializes root guidance in a blank repository after `coreex-ai`, then chains to `coreex-scaffold`. |
 | [`/coreex-docs-sync`](./skills/coreex-docs-sync/README.md) | Skill | Refreshes the whole AI asset bundle (instructions, skills, prompts, agent, `.claude/commands/`, and the `.github/docs/coreex/` docs cache) as one version-pinned `dotnet new coreex-ai --force` reinstall, matching the project's referenced `CoreEx` NuGet version. No live GitHub `main` fetch. |
+| [`/coreex-review`](./skills/coreex-review/SKILL.md) · [prompt](./prompts/coreex-review.prompt.md) | Skill + prompt | Read-only conformance review of completed work: expected artefacts, required test coverage, convention alignment and build/test evidence, reported as cited, severity-ranked findings routed to the owning skills. Best run in a fresh session after L1/L2 work or as a pull-request reviewer. |
 | [`/aspire`](./skills/aspire/README.md) | Skill | Orchestrates Aspire distributed apps locally: start, stop, logs, debug. Generic (wraps the Aspire CLI, no CoreEx dependency) and framework-repo-only — not copied into consumer repos by `dotnet new coreex-ai`. |
 
 #### Per-capability skills (L1)

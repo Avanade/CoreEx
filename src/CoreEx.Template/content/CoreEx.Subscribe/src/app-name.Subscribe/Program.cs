@@ -1,7 +1,13 @@
 namespace app-name.Subscribe;
 
+/// <summary>
+/// Configures the subscriber host.
+/// </summary>
 public class Program
 {
+    /// <summary>
+    /// Runs the subscriber host.
+    /// </summary>
     private static void Main(string[] args)
     {
         // Create the web builder.
