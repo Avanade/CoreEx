@@ -656,6 +656,12 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "src/App/App.csproj"
                 "tests/App.Test.Api/App.Test.Api.csproj"
             )
+            FileContains = @{
+                "src/App/appsettings.json" = '"Outbox"'
+            }
+            FileNotContains = @{
+                "src/App/appsettings.json" = @("// #if", "// #endif")
+            }
         }
         Build      = $false  # add-on template; no standalone solution
     },
@@ -694,6 +700,12 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "src/App/App.csproj"
                 "tests/App.Test.Relay/App.Test.Relay.csproj"
             )
+            FileContains = @{
+                "src/App/appsettings.json" = '"ServiceBus"'
+            }
+            FileNotContains = @{
+                "src/App/appsettings.json" = @("// #if", "// #endif")
+            }
         }
         Build      = $false  # add-on template; no standalone solution
     },
@@ -715,12 +727,14 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 # Regression guard: same Npgsql/implement-postgres guard bug found in coreex-api - copy-pasted
                 # into Subscribe's appsettings too.
                 "src/App/appsettings.Development.json" = '"Npgsql": "Warning"'
+                "src/App/appsettings.json" = @('"Outbox"', '"ServiceBus"')
                 "src/App/GlobalUsing.cs" = ".Infrastructure.Repositories;"
                 "src/App/AGENTS.md" = "SubscribedBase<TValue>"
             }
             FileNotContains = @{
                 "src/App/Program.cs" = "using CoreEx."
                 "src/App/AGENTS.md" = "SubscriberBase"
+                "src/App/appsettings.json" = @("// #if", "// #endif")
             }
         }
         Build      = $false  # add-on template; no standalone solution
@@ -771,6 +785,7 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
             FileNotContains = @{
                 "src/App.Api/App.Api.csproj" = '<PackageReference Include="Aspire.StackExchange.Redis" />'
                 "src/App.Api/Program.cs" = "AddRedisClient(`"redis`")"
+                "src/App.Api/appsettings.json" = @('"Outbox"', '"ServiceBus"', "// #if", "// #endif")
             }
         }
         Build      = $true
@@ -795,6 +810,7 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
             FileNotContains = @{
                 "src/App.Subscribe/App.Subscribe.csproj" = '<PackageReference Include="Aspire.StackExchange.Redis" />'
                 "src/App.Subscribe/Program.cs" = "AddRedisClient(`"redis`")"
+                "src/App.Subscribe/appsettings.json" = @('"Outbox"', '"ServiceBus"', "// #if", "// #endif")
             }
         }
         Build      = $true
@@ -1682,15 +1698,19 @@ function Invoke-Assertion {
     if ($Verify.FileNotContains) {
         foreach ($rel in $Verify.FileNotContains.Keys) {
             $full = Join-Path $TestDir $rel
-            $needle = $Verify.FileNotContains[$rel]
             if (-not (Test-Path $full)) {
                 Write-Fail "MISSING (negative content check): $rel"
                 $Failures.Value += "File missing for negative content check: $rel"
-            } elseif (-not (Get-Content $full -Raw).Contains($needle)) {
-                Write-Pass "Absent content '$needle': $rel"
             } else {
-                Write-Fail "CONTENT SHOULD NOT BE PRESENT '$needle' in $rel"
-                $Failures.Value += "Expected '$needle' absent from $rel"
+                $content = Get-Content $full -Raw
+                foreach ($needle in $Verify.FileNotContains[$rel]) {
+                    if (-not $content.Contains($needle)) {
+                        Write-Pass "Absent content '$needle': $rel"
+                    } else {
+                        Write-Fail "CONTENT SHOULD NOT BE PRESENT '$needle' in $rel"
+                        $Failures.Value += "Expected '$needle' absent from $rel"
+                    }
+                }
             }
         }
     }

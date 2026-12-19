@@ -134,7 +134,7 @@ products:
 Rules:
 - **Always use `$^` prefix** on the table entry (merge + auto-generate id).
 - **Never include the `{Name}Id` column** in a row — `$^` generates it.
-- **Never include `SortOrder`** — DbEx assigns it positionally. Order rows by `Code` so display order is sensible.
+- **Never include `SortOrder`** — DbEx assigns it positionally. Order the rows in the required display order (by `Code` when no order is specified); never set `SortOrder` to force an order.
 - **Never include `IsActive`** — defaults to active.
 - Use the `Code: Text` shorthand (sets `Code` and `Text`). Use an inline object only for extra columns — **casing follows the provider**:
   - PostgreSQL: `{ code: HR, text: Hour, scale: 2 }`

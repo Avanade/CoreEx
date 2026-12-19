@@ -204,7 +204,7 @@ dotnet test tests/Avanade.Product.Books.Test.Unit
 # Run broader test projects only when their local infrastructure dependencies are available.
 ```
 
-Host projects always live physically under `src/` and are grouped under the virtual `/hosts/` solution folder. Host test projects live under `tests/` and the `/tests/` solution folder. Always pass `--solution-folder` when adding hosts; a solution folder does not change a project's filesystem path. The examples use `--include-references false`; omit it on SDKs that do not expose that option (see [solution registration](references/workflow.md#solution-registration-and-deferred-work)).
+Host projects always live physically under `src/` and are grouped under the virtual `/hosts/` solution folder. Host test projects live under `tests/` and the `/tests/` solution folder. Always pass `--solution-folder` when adding hosts; a solution folder does not change a project's filesystem path. The examples use `--include-references false`; omit it on SDKs that do not expose that option (see [solution registration](references/workflow.md#solution-registration)).
 
 ### Existing Repository Retrofit (Skip Bootstrap)
 
@@ -242,8 +242,8 @@ dotnet new coreex-aspire    -n Company.Product.Books.Aspire --has-api ... --has-
 - Generate from the solution root with full suffixed names; verify the host and test project paths.
 - Resolve Test.Common independently of host/business-library names; wire consuming test projects explicitly and honor a common opt-out. Never add a test-support reference to runtime projects.
 - Update root `AGENTS.md` and register the explicit projects using `dotnet sln add ... --include-references false` when the SDK supports it and dependencies are already registered. Keep hosts under the virtual `hosts` folder and tests under `tests`.
-- If solution registration is unsafe while Visual Studio has it open, defer only that step and validate new projects by path. Provide pending commands once, then stop with registration explicitly deferred; recheck only when asked or given new information.
-- Build the solution (or each unregistered project) before testing. Run API/Relay/Subscribe integration projects **sequentially**, awaiting each completion; they share resettable database/cache/broker state. Avoid concurrent test builds of shared project references; see the test instructions for safe `--no-build` parallelism.
+- Register new projects as soon as they are generated; do not defer because the solution is open in an IDE (Visual Studio reloads the `.slnx` automatically).
+- Build the solution before testing. Run API/Relay/Subscribe integration projects **sequentially**, awaiting each completion; they share resettable database/cache/broker state. Avoid concurrent test builds of shared project references; see the test instructions for safe `--no-build` parallelism.
 - Report results and exact blocked/deferred steps without claiming them complete. See [validation details](references/workflow.md#phase-6-validate-the-scaffold) for infrastructure setup and defect handling.
 
 ## Shape Selection Guide

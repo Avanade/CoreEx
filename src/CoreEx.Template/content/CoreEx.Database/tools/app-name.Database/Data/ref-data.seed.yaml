@@ -1,7 +1,30 @@
 # #if implement-sqlserver
+#> Template guidance: delete every '#>' line once real data is added; the rules live in the CoreEx skills/instructions.
+#> Reference data rows use the 'Code: Text' short form; IsActive defaults to true and SortOrder follows row order, so omit both (and the id).
+#> Use an inline object only for additional columns, e.g. '- { Code: HR, Text: Hour, Scale: 2 }'.
+#>
+#> domain-name:
+#>   - $^Gender:
+#>     - F: Female
+#>     - M: Male
 domain-name: []
 # #elif implement-postgres
+#> Template guidance: delete every '#>' line once real data is added; the rules live in the CoreEx skills/instructions.
+#> Reference data rows use the 'code: text' short form; is_active defaults to true and sort_order follows row order, so omit both (and the id).
+#> Use an inline object only for additional columns, e.g. '- { code: HR, text: Hour, scale: 2 }'.
+#>
+#> pg-schema:
+#>   - $^gender:
+#>     - F: Female
+#>     - M: Male
 pg-schema: []
 # #elif implement-cosmos
+#> Template guidance: delete every '#>' line once real data is added; the rules live in the CoreEx skills/instructions.
+#> Reference data is grouped by type using the 'code: text' short form; omit isActive, sortOrder and id.
+#>
+#> ref-data:
+#>   - $^Gender:
+#>     - F: Female
+#>     - M: Male
 ref-data: []
 # #endif

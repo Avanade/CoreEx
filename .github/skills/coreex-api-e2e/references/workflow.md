@@ -149,7 +149,8 @@ Pass: entity name, operations list, seed data requirements. The seed data conver
 2. Run the generated unit-test project (for example, `dotnet test tests/{solution}.Test.Unit`).
 3. Run the API integration-test project (for example, `dotnet test tests/{solution}.Test.Api`) with its required database, cache, and broker dependencies available.
 4. If infrastructure prevents a suite from running, report the exact unavailable dependency and mark that behavior unverified; test-class presence is not evidence that the feature works.
-5. Confirm the expected test classes exist and report a file-per-layer summary of everything added during this workflow.
+5. Compare the tests against every applicable case in the `coreex-test-api` operation matrix and the `coreex-validator` coverage requirements. Treat these as required coverage, not examples; generic “representative” guidance does not excuse omissions.
+6. Confirm the expected test classes exist and report a file-per-layer summary of everything added during this workflow.
 
 ---
 

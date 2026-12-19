@@ -55,7 +55,7 @@ For an existing Durable Task worker, reference its project and pass the external
 2. **Interview** — what changed; where each callee lives; which async effect the E2E should prove.
 3. **AppHost** — add/adjust visible external resources via `CoreEx.UnitTesting`'s `AddExternalConnectionString`, `AddProject` + `WithReference` (+ `ProjectReference`); service-discovery `BaseAddress`; MockHost wiring.
 4. **Topology** — add queues/topics/subscriptions to the `ServiceBus` class used by Test.Aspire (union class if multi-domain); mark session-enabled entities with `RequiresSession = true` and check the producer's exact destination-specific session profile.
-5. **Test.Aspire** — prepare state, wait for hosts, configure stubs, and test asynchronous effects with UnitTestEx `Test.EventuallyAsync` using explicit finite timeouts.
+5. **Test.Aspire** — prepare state, wait for hosts, configure stubs, and test asynchronous effects with UnitTestEx `Test.EventuallyAsync` using explicit finite timeouts. Assert the final business effect for every cross-host flow in scope; host readiness or test-class presence alone is not evidence.
 6. **Validate** — build the AppHost + Test.Aspire and execute the relevant Aspire tests when infrastructure is available; report infrastructure-blocked tests explicitly.
 
 For step-by-step guidance see [`references/workflow.md`](references/workflow.md).

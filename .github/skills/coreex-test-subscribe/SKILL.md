@@ -51,6 +51,7 @@ test triggers behavior: a simulated message receipt instead of an HTTP call.
 - **`ErrorHandler` outcomes are assertable** — a handled exception surfaces as `EventSubscriberHandledException` with `.ErrorHandling` and `.InnerException` to check
 - **HTTP mocks**: `MockHttpClientRequest.Respond` is a property (`request.Respond.With(...)`), not a method. Configure responses per test and call `.Verify()` after the subscriber action. `.Reset()` restores a request mock to its initial state; `.Verify()` does not reset it.
 - **Always include an "unsubscribed subject" test** — confirms unknown subjects are consumed silently (`ErrorHandling.CompleteAsSilent`), not dead-lettered
+- **Coverage requirements are a floor, not a menu** — for the subscriber scenario, test successful processing and every application-owned outcome branch in scope; “representative” does not mean omitting a specified state change, outbox event, validation failure, or `ErrorHandler` result
 - **Seed file naming carries over unchanged** — `read-data.seed.yaml` / `mutate-data.seed.yaml` / a schema-only `no-data.seed.yaml` for health/plumbing-only tests
 
 For full workflow and code patterns see [`references/workflow.md`](references/workflow.md). For the

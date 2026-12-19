@@ -68,6 +68,10 @@ Guides you through the complete end-to-end workflow for adding or modifying a re
 
 Putting entity definitions in the seed file, or seed rows in the entity file, is the single most common mistake.
 
+## Seed Rows — Short Form by Default
+
+Every seed row is the `Code: Text` short form (`- M: Male`) unless the type explicitly has additional columns. Never add `IsActive`/`is_active` (defaults active), `SortOrder`/`sort_order` (assigned from row order; reorder the rows instead) or the identifier (`$^` generates it). Use an inline object only for those additional columns, and even then omit the defaults: `- { code: HR, text: Hour, scale: 2 }`. Setting any default explicitly requires an explicit request. When adding the first rows, delete the template's `#>` guidance lines in the seed file.
+
 ## Polyglot Note
 
 | Provider | Persistence shape | Seed shape |

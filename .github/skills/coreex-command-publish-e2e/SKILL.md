@@ -48,8 +48,8 @@ Where the sender needs an asynchronous outcome, set `EventData.ReplyTo` to the s
 2. **Verify routing** — `AddNamedDestinationProvider()` is registered in every host that publishes; migrate away from `AddFixedDestinationProvider` (it would send commands to the shared topic).
 3. **Interview** — resolve recorded decisions first, then ask only unresolved behavioral/design questions one at a time using the available interaction mechanism. Present one compact plan and wait for approval unless the user's request already authorizes implementation; approval remains valid unless scope changes.
 4. **Execute L1 sequence** (table below).
-5. **Topology + tests + Aspire** — queue in Test.Common `ServiceBus`, API/Relay tests, `coreex-aspire`.
-6. **Validate** — build, unit/integration tests, report.
+5. **Topology + tests + Aspire** — queue in Test.Common `ServiceBus`, API/Relay tests, `coreex-aspire`; cover every applicable success, failure, compensation, and reply outcome in the agreed slice.
+6. **Validate** — build, run the relevant unit/integration tests, and confirm the test assertions cover the agreed behaviors; report anything blocked or unverified.
 
 For full step-by-step guidance see [`references/workflow.md`](references/workflow.md).
 

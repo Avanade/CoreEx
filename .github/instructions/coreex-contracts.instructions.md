@@ -54,7 +54,7 @@ Always ask the user if this is not explicit in their request.
 |---|---|---|
 | `IIdentifier<string?>` | ✅ Always (unless explicitly requested otherwise). The user may also specify a different type | ❌ Omit |
 | `IETag` | ✅ Always (unless explicitly requested otherwise) | ❌ Omit |
-| `IChangeLog` | ✅ When audit trail is needed (ask) | ❌ Omit |
+| `IChangeLog` | ✅ Always (unless explicitly requested otherwise); matches the standard audit columns. A root with no local persistence (e.g. an HTTP facade) has nothing to populate it, so confirm there | ❌ Omit |
 | `[ReadOnly(true)]` on `Id`, `ETag`, `ChangeLog` | ✅ Required | N/A |
 | `[Contract]` + `partial` | ✅ Always | ✅ By default on all hand-authored contracts (provides deep copy, cloning, and reflection-free validation); omit only when explicitly requested |
 
@@ -64,7 +64,7 @@ Always ask the user if this is not explicit in their request.
 
 > **Agent instruction:** When asked to create a contract and the category is not explicit,  
 > ask: *"Is `{Name}` a root contract (it has its own identity) or a subordinate contract (accessed only through a parent)?"*  
-> Do not assume root. Do not generate `IIdentifier`, `IETag`, or `IChangeLog` until confirmed.
+> Do not assume root. Do not generate `IIdentifier`, `IETag`, or `IChangeLog` until confirmed. Once root is confirmed, include all three by default; do not ask again about `IETag` or `IChangeLog`.
 
 > **Identifier type — do not substitute.** The identifier type is `IIdentifier<string?>` by **default**. Use `string?` unless the user **explicitly** states a different type (e.g. "use a `Guid` id", "the key is an `int`"). **Never** silently change it — in particular, do **not** default to `Guid` because it is common elsewhere. The chosen type is authoritative and must flow through unchanged to every downstream artefact: the `ref-data.yaml` `idType`, the persistence model, and the database primary-key column type (a `string?` id → `NVARCHAR(50)`/`VARCHAR(50)`, **not** `UNIQUEIDENTIFIER`/`UUID`). If a plan or prior step states one type, the implementation must match it exactly — flag any discrepancy rather than resolving it by changing the type.
 

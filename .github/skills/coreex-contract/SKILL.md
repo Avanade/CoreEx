@@ -38,7 +38,7 @@ Guides you through creating or modifying a hand-authored contract (DTO/entity) i
 1. Root or subordinate? (if not explicit)
 2. Identifier type? (default `string?` — confirm before using any other type)
 3. `IETag` needed? (default yes for root contracts — omit only on explicit request)
-4. `IChangeLog` needed? (ask for root contracts — add when created/updated audit trail is required)
+4. `IChangeLog` — always on root contracts by default (matches the standard audit columns); omit only on explicit request. Confirm only for a root with no local persistence, which has nothing to populate it.
 5. Sub-folder within `*.Contracts`? (default: flat root — only create one if requested)
 6. `[Schema]` override? (only if user explicitly requests a custom event schema name/version)
 

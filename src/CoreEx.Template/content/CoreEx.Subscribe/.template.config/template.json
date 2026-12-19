@@ -208,6 +208,21 @@
           }
         }
       ]
+    },
+    "*.json": {
+      "operations": [
+        {
+          "type": "conditional",
+          "configuration": {
+            "actionableIf": [ "// #if", "//#if" ],
+            "actionableElse": [ "// #else", "//#else" ],
+            "actionableElseif": [ "// #elseif", "// #elif", "//#elseif", "//#elif" ],
+            "endif": [ "// #endif", "//#endif" ],
+            "trim": true,
+            "wholeLine": true
+          }
+        }
+      ]
     }
   },
   "forms": {

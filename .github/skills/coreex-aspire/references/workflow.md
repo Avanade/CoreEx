@@ -189,6 +189,7 @@ Add a deliberate fallback response that rejects any request not matched by the e
 1. `dotnet build` the AppHost and `*.Test.Aspire` projects — 0 errors/warnings.
 2. With infrastructure up (`docker compose up -d`) run the relevant `*.Test.Aspire` suite. If infrastructure is unavailable, say so explicitly and report the build result only; do not claim the E2E behavior passed.
 3. Confirm each `WithMockHostEnvironment` key has a matching configuration section and stub, and that no in-AppHost domain is stubbed.
+4. Confirm each in-scope cross-host flow starts from its real entry point and asserts its completed business effect; readiness alone does not satisfy the E2E requirement. Do not duplicate intra-domain assertions already owned by the API/Subscribe/Relay tests.
 
 ## Guardrails
 

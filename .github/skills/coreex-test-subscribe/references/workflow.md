@@ -83,6 +83,8 @@ r.IsSuccess.Should().BeTrue();
 
 ## Phase 3 — Test Patterns Per Scenario
 
+The scenario patterns below define the required evidence, not optional examples. Cover the success path and each application-owned failure or handled outcome that the subscriber implements; verify persisted state and resulting outbox events when applicable. Do not duplicate unrelated API validator coverage, but do test payload validation at this boundary when it is part of the subscriber contract.
+
 ### Command — success + outbox assertion
 
 ```csharp
@@ -213,6 +215,7 @@ public void Unsubscribed_CompletesSilently() => Test.Scoped(test =>
 
 - [ ] Relevant tests executed; report any blocked execution per [Execution Evidence](/.github/instructions/coreex-tests.instructions.md#execution-evidence)
 - [ ] Test shape matches the subscriber scenario (command / event-data-sync / event-business-process)
+- [ ] Successful processing and every in-scope application-owned outcome branch are asserted, including state changes and resulting outbox events when applicable
 - [ ] `OneTimeSetUp` clears FusionCache — Subscribe hosts have it, don't skip it
 - [ ] Provider-correct outbox helpers used (no Postgres/SQL Server/Cosmos mixing)
 - [ ] `ErrorHandler` outcomes asserted where the subscriber defines one (handled exception → `.ErrorHandling` + `.InnerException`)

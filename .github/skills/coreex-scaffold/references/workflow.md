@@ -359,10 +359,10 @@ State that the workflow will finish by wiring projects into the solution and run
    For a requested Durable Task worker, dry-run `dotnet new coreex-orchestrator -n Company.Product.Books.Orchestrator --dry-run` from the solution root, then scaffold and register `src/Company.Product.Books.Orchestrator` under `hosts` and `tests/Company.Product.Books.Test.Orchestrator` under `tests`. Reuse the pinned package policy; for an existing solution lacking Durable Task package versions, match the template release and existing central or inline package policy instead of regenerating the root. Run the generated in-memory test. A live worker additionally needs a scheduler: merge the `dts-emulator` service documented in the generated worker's `AGENTS.md` into the root `docker-compose.yml` (preserving existing services; create the file if absent), keeping its task hub aligned with `ConnectionStrings:DurableTaskScheduler`. Use the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) for scheduler setup. When wiring an existing AppHost, add only the missing worker resource, project reference and scheduler configuration through `coreex-aspire` rather than regenerating the AppHost.
 6. For retrofit work, add only the missing hosts unless the user explicitly asked for broader reshaping.
 7. If an Aspire AppHost was requested, run `coreex-aspire` last, after every chosen host template has already been generated -- its `--has-*` flags and generated `Projects.*` references depend on those hosts already existing. Preserve its visible external resources using `CoreEx.UnitTesting`'s `AddExternalConnectionString`; do not replace them with parameter-only `AddConnectionString(name)` calls or duplicate the helper locally. Configure `ConnectionStrings` in the AppHost; Cosmos's resource URL is derived from `AccountEndpoint`, while Compose retains infrastructure lifecycle ownership.
-8. Apply the skill's [Host-Addition Checklist](../SKILL.md#host-addition-checklist) for recording, solution registration, and any IDE-safe deferral; never hand-edit `.slnx`.
+8. Apply the skill's [Host-Addition Checklist](../SKILL.md#host-addition-checklist) for recording and immediate solution registration; never hand-edit `.slnx`.
 9. Verify that each expected generated host and test project exists on disk before moving to validation.
 
-### Solution registration and deferred work
+### Solution registration
 
 Check `dotnet sln add --help`: on SDKs exposing `--include-references` (default `true`), use `--include-references false` when dependencies are already registered so the command adds only the requested projects. On older SDKs omit the unsupported option. Explicitly register any genuinely missing dependency rather than relying on recursive registration to choose its solution folder.
 
@@ -371,7 +371,7 @@ dotnet sln {Solution}.slnx add src/{Solution}.Subscribe/{Solution}.Subscribe.csp
 dotnet sln {Solution}.slnx add tests/{Solution}.Test.Subscribe/{Solution}.Test.Subscribe.csproj --solution-folder tests --include-references false
 ```
 
-If Visual Studio's solution reload could interrupt pending work, finish all independent implementation and project-by-path validation, list the pending registration commands once, and end with registration deferred. This is a valid handoff, not permission to claim solution wiring complete. Do not repeatedly ask the user to close the IDE or recheck its state; when asked to resume, recheck once and either register the projects or retain the deferred outcome.
+Register projects as soon as each template has generated them, so the solution stays accurate as work proceeds. Do not defer registration because the solution is open in an IDE; Visual Studio reloads the changed `.slnx` automatically.
 
 ### Adding a host to a solution that already has an AppHost
 
@@ -401,7 +401,7 @@ Passing the 3-part base name to an addon template causes it to emit into `src/Co
 
 After generation and solution wiring, validate in this order:
 
-1. Run `dotnet build` on the `.slnx`, or on each new project by path if solution wiring was deferred.
+1. Run `dotnet build` on the `.slnx`.
 2. Run the unit test project when present.
 3. Run broader API, relay, and subscriber test projects only when their local dependencies are available, sequentially as required by the [Host-Addition Checklist](../SKILL.md#host-addition-checklist). These projects reset shared database/cache/broker state; do not run solution-wide `dotnet test` or overlap them unless their resources are isolated.
 4. Report any skipped validations explicitly.

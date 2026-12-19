@@ -108,6 +108,7 @@ Invoke [`coreex-test-api`](../../coreex-test-api/SKILL.md). For the triggering o
 - Direct/compensating publishes: `.ExpectAzureServiceBusEvents(...)`.
 - Any outbound HTTP from the same flow is mocked: `MockHttpClientFactory.Create()`, `mcf.CreateClient("{ClientName}").Request(...)`, `Test.ReplaceHttpClientFactory(mcf)`. Intra-domain dependencies are real; the target domain is **always** mocked here.
 - When compensation is configured, assert what the failure policy emits and that no message from the rolled-back transaction survives.
+- Cover each applicable trigger outcome: successful command publication to the exact queue/subject, and no publication after a failed or rolled-back local operation. If compensation or a deferred reply is part of the agreed behavior, assert its command/reply outcome too; do not treat one happy-path event assertion as complete coverage.
 
 ### Step 5 — Relay test (`coreex-test-relay`)
 
@@ -147,7 +148,8 @@ Full detail and examples: [`/.github/instructions/coreex-aspire.instructions.md`
 1. `dotnet build` the solution (warnings are errors).
 2. Run the API tests for the triggering endpoint and the Relay test project.
 3. Run the Aspire test only if Docker/Podman infrastructure is available; otherwise say it was not run.
-4. Report: files created, queue name, subject, outbox vs direct, what was **not** verified.
+4. Confirm the API, Relay, and (when applicable) Aspire tests assert their respective boundaries and all agreed success/failure/compensation/reply outcomes. Do not substitute test-class presence for outcome assertions.
+5. Report: files created, queue name, subject, outbox vs direct, what was **not** verified.
 
 ## Common Pitfalls
 

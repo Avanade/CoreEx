@@ -4,7 +4,7 @@ This guide walks through creating a new CoreEx-based microservice from scratch u
 
 ## What we're building
 
-Throughout this guide we'll build the **People** domain — part of a fictional HR solution for Avanade. The solution name is `Avanade.Hr.People`. We'll scaffold the solution and stand up local infrastructure with a single AI prompt, then implement an **Employee** entity with full CRUD, validation, and tests. We'll then add an Outbox Relay host and a Subscribe host and verify both with the generated integration tests. As an optional extension in step 11, we'll use self-subscription to provision and deactivate identity-provider accounts from employee lifecycle events. This demonstrates asynchronous decoupling within one domain, not only cross-domain integration.
+Throughout this guide we'll build the **People** domain — part of a fictional HR solution for Avanade. The solution name is `Avanade.Hr.People`. We'll scaffold the solution and stand up local infrastructure with a single AI prompt, then implement an **Employee** entity with full CRUD, a paged query endpoint, validation, and tests. We'll then add an Outbox Relay host and a Subscribe host and verify both with the generated integration tests. As an optional extension in step 11, we'll use self-subscription to provision and deactivate identity-provider accounts from employee lifecycle events. This demonstrates asynchronous decoupling within one domain, not only cross-domain integration.
 
 Step 12 adds Aspire for local orchestration and an end-to-end test of that identity lifecycle flow across the running hosts.
 
@@ -23,14 +23,14 @@ By the end you'll have a running, fully tested CoreEx microservice as a foundati
 - [2. Install the template pack](#2-install-the-template-pack)
 - [3. Install AI workflow assets](#3-install-ai-workflow-assets)
 - [4. Open your IDE and scaffold the solution](#4-open-your-ide-and-scaffold-the-solution)
-- [5–7. Bring your domain to life](#57-bring-your-domain-to-life)
+- [5–8. Bring your domain to life](#58-bring-your-domain-to-life)
 - [5. Implement your first entity and API host](#5-implement-your-first-entity-and-api-host)
-- [6. Add an Outbox Relay host](#6-add-an-outbox-relay-host)
-- [7. Add a Subscribe host](#7-add-a-subscribe-host)
-- [8. Build and test](#8-build-and-test)
+- [6. Add an Employee query endpoint](#6-add-an-employee-query-endpoint)
+- [7. Add an Outbox Relay host](#7-add-an-outbox-relay-host)
+- [8. Add a Subscribe host](#8-add-a-subscribe-host)
+- [9. Build and test](#9-build-and-test)
 
 **Going further (optional)**
-- [9. Add an Employee query endpoint](#9-add-an-employee-query-endpoint)
 - [10. Add GraphQL query support](#10-add-graphql-query-support)
 - [11. Provision identity accounts asynchronously](#11-provision-identity-accounts-asynchronously)
 - [12. Add Aspire and an end-to-end test](#12-add-aspire-and-an-end-to-end-test)
@@ -81,11 +81,13 @@ git init
 
 ## 2. Install the template pack
 
-Resolve the version first: use the exact CoreEx NuGet version referenced by an existing project, or explicitly look up and record the latest stable release for first-time adoption. Always pin the install so the runtime packages and AI assets describe the same release:
+Install the latest release:
 
 ```bash
-dotnet new install CoreEx.Template::<version>
+dotnet new install CoreEx.Template
 ```
+
+The installed release writes its CoreEx version into the generated `Directory.Packages.props` and the AI assets' `manifest.txt`, so the runtime packages and AI guidance stay in step. When adding templates to an **existing** CoreEx solution instead, pin the version it already references: `dotnet new install CoreEx.Template::<version>`.
 
 Verify installation — you should see the `coreex*` templates listed:
 
@@ -184,9 +186,9 @@ If your project requires a different shape, the full `coreex` option set is:
 > **Need a DDD Domain layer?** `coreex` does not scaffold `Domain` directly — run `dotnet new coreex-domain` afterwards to add it as a separate project, wire it into the solution with `dotnet sln <name>.slnx add src/<name>.Domain`, and add a project reference from `Application` to the new `Domain` project: `dotnet add src/<name>.Application/<name>.Application.csproj reference src/<name>.Domain/<name>.Domain.csproj`. Without that last step, Application-layer code cannot use the aggregate types at all. Only add a Domain layer when the entity has real invariants to enforce (state machines, cross-property rules) — most CRUD-style entities don't need it.
 
 ---
-## 5–7. Bring your domain to life
+## 5–8. Bring your domain to life
 
-Steps 5, 6, and 7 walk through adding an API host, an Outbox Relay host, and a Subscribe host and implementing your first domain entity end-to-end.
+Steps 5 to 8 implement your first domain entity end-to-end behind an API host, add a query endpoint for it, then add an Outbox Relay host and a Subscribe host.
 
 The **recommended path** uses AI-assisted prompts built on the CoreEx skill catalog — the AI reads `AGENTS.md` and the CoreEx instructions, invokes the relevant `.github/skills/` skill (e.g. `coreex-api-e2e` for step 5), and runs `dotnet new coreex-*` for you. The **manual path** lists the raw commands for each host if you prefer direct control.
 
@@ -245,7 +247,37 @@ After scaffolding, implement the domain entity, validation, and tests by hand fo
 
 ---
 
-## 6. Add an Outbox Relay host
+## 6. Add an Employee query endpoint
+
+### AI-assisted (recommended)
+
+> Paste the following into GitHub Copilot (Agent mode) or Claude Code. It invokes the `coreex-api` skill to add a paged, filterable, sortable query endpoint for the existing Employee entity.
+
+```
+Work in phases: Plan your approach and present it for review before writing any code; once confirmed, implement.
+
+Create a query endpoint for the Employee.
+Support paging.
+Support the following filter properties:
+- LastName - either EQ or StartsWith (case insensitive)
+- Gender - standard
+Support the following ordering properties (use all three as the default in sequence specified):
+- LastName
+- FirstName
+- Id
+
+Run all the tests and correct any failures.
+```
+
+This invokes the [`coreex-api`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-api/SKILL.md) skill, which scaffolds the `{Entity}ReadService`/`{Entity}ReadController` CQRS read pair and the underlying `QueryArgsConfig<TSelf>` filter/order configuration on the repository — following the same interview-first pattern used in step 5.
+
+### Manual alternative
+
+Follow the query pattern in the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) by hand: add an `EmployeeQueryArgsConfig` under `Infrastructure/Repositories/`, a `QueryAsync` method on the repository and `IEmployeeReadService`, and a matching `QueryAsync` action on `EmployeeReadController`. See `ProductQueryArgsConfig`/`ProductRepository` in the [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples) for a worked example.
+
+---
+
+## 7. Add an Outbox Relay host
 
 ### AI-assisted (recommended)
 
@@ -269,7 +301,7 @@ This adds `src/Avanade.Hr.People.Relay/` and `tests/Avanade.Hr.People.Test.Relay
 
 ---
 
-## 7. Add a Subscribe host
+## 8. Add a Subscribe host
 
 ### AI-assisted (recommended)
 
@@ -293,7 +325,7 @@ This adds `src/Avanade.Hr.People.Subscribe/` and `tests/Avanade.Hr.People.Test.S
 
 ---
 
-## 8. Build and test
+## 9. Build and test
 
 ```bash
 dotnet build
@@ -301,39 +333,13 @@ dotnet test tests/Avanade.Hr.People.Test.Unit   # fast, no infrastructure requir
 dotnet test                                      # all tests — requires containers + database
 ```
 
-At this point you have a complete, fully tested CoreEx microservice — CRUD API, Outbox Relay, and Subscribe host, all green. Everything from here is optional: further extensions that build on the Employee entity you already have.
+At this point you have a complete, fully tested CoreEx microservice — CRUD and query API, Outbox Relay, and Subscribe host, all green. Everything from here is optional: further extensions that build on the Employee entity you already have.
 
-> **Note:** The [walk-through video](#walk-through) above covers the core walkthrough only. It predates the AI-assisted scaffold in step 4 and the optional extensions below.
+> **Note:** The [walk-through video](#walk-through) above covers the core walkthrough only. It predates the AI-assisted scaffold in step 4, the query endpoint in step 6 and the optional extensions below.
 
 ---
 
 ## Going further (optional)
-
-## 9. Add an Employee query endpoint
-
-### AI-assisted (recommended)
-
-> Paste the following into GitHub Copilot (Agent mode) or Claude Code. It invokes the `coreex-api` skill to add a paged, filterable, sortable query endpoint for the existing Employee entity.
-
-```
-Create a query endpoint for the Employee.
-Support paging.
-Support the following filter properties:
-- LastName - either EQ or StartsWith (case insensitive)
-- Gender - standard
-Support the following ordering properties (use all three as the default in sequence specified):
-- LastName
-- FirstName
-- Id
-```
-
-This invokes the [`coreex-api`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-api/SKILL.md) skill, which scaffolds the `{Entity}ReadService`/`{Entity}ReadController` CQRS read pair and the underlying `QueryArgsConfig<TSelf>` filter/order configuration on the repository — following the same interview-first pattern used in step 5.
-
-### Manual alternative
-
-Follow the query pattern in the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) by hand: add an `EmployeeQueryArgsConfig` under `Infrastructure/Repositories/`, a `QueryAsync` method on the repository and `IEmployeeReadService`, and a matching `QueryAsync` action on `EmployeeReadController`. See `ProductQueryArgsConfig`/`ProductRepository` in the [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples) for a worked example.
-
----
 
 ## 10. Add GraphQL query support
 
@@ -345,7 +351,7 @@ Follow the query pattern in the [Pattern Catalog](https://github.com/Avanade/Cor
 /coreex-graphql
 ```
 
-This invokes the [`coreex-graphql`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-graphql/SKILL.md) skill, which wires up `AddCoreExGraphQLLite`/`MapCoreExGraphQLLite` on the API host (first-time only) and registers a GraphQL root for the Employee query endpoint added in step 9 — bridging its existing `QueryArgsConfig`, with no new filter/sort logic written.
+This invokes the [`coreex-graphql`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-graphql/SKILL.md) skill, which wires up `AddCoreExGraphQLLite`/`MapCoreExGraphQLLite` on the API host (first-time only) and registers a GraphQL root for the Employee query endpoint added in step 6 — bridging its existing `QueryArgsConfig`, with no new filter/sort logic written.
 
 ### Manual alternative
 
@@ -353,7 +359,7 @@ Follow [`CoreEx.Data.GraphQL`'s AGENTS.md](https://github.com/Avanade/CoreEx/blo
 
 ## 11. Provision identity accounts asynchronously
 
-This optional extension builds on the Employee API, Outbox Relay, and Subscribe host created in steps 5–7. It adds an `Email` login identifier and consumes the Employee lifecycle events in the same domain to provision or deactivate accounts in an external identity provider such as Okta. This is an intentional self-subscription: the subscriber runs asynchronously in a separate host, decoupling identity-provider availability from the employee API. No real Okta tenant is needed; mock the HTTP calls in tests.
+This optional extension builds on the Employee API, Outbox Relay, and Subscribe host created in steps 5, 7 and 8. It adds an `Email` login identifier and consumes the Employee lifecycle events in the same domain to provision or deactivate accounts in an external identity provider such as Okta. This is an intentional self-subscription: the subscriber runs asynchronously in a separate host, decoupling identity-provider availability from the employee API. No real Okta tenant is needed; mock the HTTP calls in tests.
 
 ### AI-assisted (recommended)
 

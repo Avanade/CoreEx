@@ -28,7 +28,7 @@ Implement a workflow in an existing CoreEx Durable Task worker without moving bu
 | Side effects | `CoreExTaskActivity<TInput, TOutput>` delegates to application services or adapters |
 | Deferred reply | `NewRequestId(context)` and `WaitForReplyAsync`; reuse the same request ID across repeat waits |
 | Registration | Register every task in the host's existing registry configured by `AddTasks(...)` |
-| Testing | `Test.UseDurableTask()` and `ConfigureRegistryFromHost()`; assert outcomes using the real registry |
+| Testing | `Test.UseDurableTask()` and `ConfigureRegistryFromHost()`; assert the successful workflow and each changed application-owned failure, compensation, timeout, or reply branch using the real registry |
 
 See [the workflow](references/workflow.md) for design gates and verification.
 

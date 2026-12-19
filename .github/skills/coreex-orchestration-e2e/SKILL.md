@@ -25,7 +25,7 @@ Compose a new durable business process from initiation through its observable ou
 1. Resolve the process owner, trigger, stable instance ID, state transitions and failure policy once.
 2. Reuse the worker or add it through `coreex-scaffold`; implement tasks through `coreex-orchestration`.
 3. Wire an idempotent start; use an outbox-backed hand-off when a committed local change must guarantee eventual scheduling.
-4. Verify behavior in memory and prove the actual business outcome across real owned boundaries when cross-host testing is in scope.
+4. Verify the successful workflow and each introduced failure/recovery branch in memory; when the agreed slice crosses hosts, prove its actual business outcome across the real owned boundaries. Test presence alone is not evidence.
 
 See [the workflow](references/workflow.md) for composition and validation.
 

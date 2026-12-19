@@ -96,7 +96,7 @@ Api, Subscribe, and Relay hosts are optional additions to the base `coreex` solu
 
 Preserve the recorded Feature Configuration and stop on disagreement with provider artefacts. Run addon templates from the solution root with the full suffixed name (`{Solution}.Api`, `{Solution}.Subscribe`, `{Solution}.Relay`, `{Solution}.Orchestrator`); their `src/` and `tests/` paths are already part of the template. The scaffold skill owns the option mapping and commands.
 
-Generated hosts are complete and compile-safe, with no post-CodeGen uncomment or "phase 2" step. Validate newly created projects by path if they are not yet in the solution: a solution build cannot validate projects it does not include. Use `dotnet sln add`, never hand-edit `.slnx`, and keep the root `AGENTS.md` project structure accurate. The scaffold skill covers the solution-open-in-Visual-Studio caveat and final verification.
+Generated hosts are complete and compile-safe, with no post-CodeGen uncomment or "phase 2" step. Register newly created projects with `dotnet sln add` as soon as they are generated (never hand-edit `.slnx`; an open IDE is not a reason to defer), then validate through the solution build, which cannot validate projects it does not include. Keep the root `AGENTS.md` project structure accurate.
 
 > **Reference-data wiring is automatic — nothing to uncomment.** The host wires reference data and dynamic services **without referencing any CodeGen-generated type**, so it compiles at scaffold time *and* is correct once CodeGen runs:
 > ```csharp

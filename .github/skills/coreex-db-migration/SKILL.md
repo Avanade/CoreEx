@@ -28,7 +28,7 @@ Guides you through any persistence-shape change for a CoreEx domain — relation
 
 ## When Not to Use
 
-- Changing reference-data seed rows only — edit `Data/ref-data.seed.yaml` and run `dotnet run -- Data`
+- Changing reference-data seed rows only — edit `Data/ref-data.seed.yaml` and run `dotnet run -- Data`; rows use the `Code: Text` short form with no `IsActive`/`SortOrder`/id (see [`coreex-refdata`](../coreex-refdata/SKILL.md#seed-rows--short-form-by-default))
 - Generating CoreEx contracts/services/repositories — that is `*.CodeGen`, not `*.Database`
 - Runtime or deployment issues
 
