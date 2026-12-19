@@ -379,7 +379,7 @@ If `coreex-aspire` has already been run and a new host is added afterward, do no
 
 ### Adding an API host to a solution where CodeGen has already run
 
-When `refdata-enabled` is `true`, the `*.CodeGen` tool discovers the `*.Api` project directory at generation time and only emits the reference-data controller into it if that directory already exists -- it silently skips generation (a log warning, not a build error) for an `*.Api` project added afterward. If `coreex-api` is added to a solution where `*.CodeGen` has already been run, re-run `dotnet run --project tools/[solution].CodeGen` from its own directory afterward so the new host receives its reference-data controller.
+When `refdata-enabled` is `true`, the `*.CodeGen` tool discovers the `*.Api` project directory at generation time and only emits the reference-data controller into it if that directory already exists -- it silently skips generation (a log warning, not a build error) for an `*.Api` project added afterward. If `coreex-api` is added to a solution where `*.CodeGen` has already been run, re-run `dotnet run` from `tools/[solution].CodeGen` afterward so the new host receives its reference-data controller.
 
 ### Critical naming rule for host templates
 
@@ -419,8 +419,7 @@ For local development there are two validation modes:
 - If the generated shape includes SQL Server, Postgres, the Cosmos emulator, Redis, or Service Bus and the repo lacks a root `docker-compose.yml`, create one before trying to run broader tests.
 - If Service Bus emulator wiring is needed and the repo lacks `servicebus/Config.json`, create it before starting the dependency stack.
 - For `tools/[solution].Database`, run from that directory. In relational domains this ensures `dbex.yaml` is discovered correctly; in Cosmos domains it keeps the provisioning console aligned with its embedded `Data/*` resources. Prefer `dotnet run -- All` for first-run local setup and `dotnet run -- CodeGen` or `dotnet run -- Database` for narrower relational follow-up work. When CoreEx.CodeGen creates a new relational outbox or operations migration, DbEx stops after generation; rebuild the Database project to embed the migration, then rerun `dotnet run -- All` to apply and journal it. Do not rerun before rebuilding: DbEx rejects migrations missing from the assembly's embedded resources. See the outbox workflow in `coreex-db-migration`.
-- For `tools/[solution].CodeGen`, run from that directory so `ref-data.yaml` is discovered correctly.
-- If `refdata-enabled` is `true`, call out `tools/[solution].CodeGen` as the next step, or run it only when the user wants the repo left in a fully generated state.
+- If `refdata-enabled` is `true` and a data provider is configured, call out `tools/[solution].CodeGen` as the next step, or run it only when the user wants the repo left in a fully generated state. Run from the CodeGen directory so `ref-data.yaml` is discovered correctly. With `data-provider=None`, supply a reference-data provider for the owning source instead; CodeGen does not scaffold `ref-data.yaml` for None.
 - If `data-provider != None`, call out `tools/[solution].Database` as the next step, or run it only when the user wants local persistence setup as part of scaffolding. Relational domains create schema/migrations; Cosmos domains declare containers and seed data for `CoreEx.Cosmos` provisioning (`CosmosDbConsole`).
 - Before running database tooling or Aspire tests, verify the selected data and messaging providers agree with generated host references and that the Service Bus topology matches the selected transport and session requirements. The template-pack validator checks scaffolded connection-string defaults; generated Aspire projects support User Secrets for optional local overrides. Provider connection failures from consumer-supplied overrides are reported by the provider at connection time.
 - If generated code fails compile due to placeholder types, missing project references, wrong package APIs, or other issues unrelated to missing local dependencies, classify that as a template defect and surface it explicitly.
@@ -434,7 +433,7 @@ When the user explicitly asks for successful local build and test, use this orde
 2. Create any missing local dependency assets such as `docker-compose.yml` and `servicebus/Config.json`.
 3. Start the local dependency stack.
 4. Run `tools/[solution].Database` from its own directory. If `dotnet run -- All` creates a new CoreEx outbox or operations migration and stops, rebuild the Database project, then rerun `dotnet run -- All` to apply and journal it before continuing.
-5. Run `tools/[solution].CodeGen` from its own directory when reference data is enabled.
+5. Run `tools/[solution].CodeGen` from its own directory when reference data and a data provider are configured.
 6. Run `dotnet build` on the solution.
 7. Run the unit test project.
 8. Run the selected host test projects, including the in-memory Orchestrator tests when added. Run infrastructure-dependent API, relay, and subscriber tests sequentially; await each result before starting the next. See [test execution guidance](/.github/instructions/coreex-tests.instructions.md#execution-evidence) before parallelizing independent unit-test projects.

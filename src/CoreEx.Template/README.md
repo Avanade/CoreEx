@@ -321,7 +321,7 @@ Scaffolds an ASP.NET Core Web API host project. Wires up CoreEx execution contex
 Run this from the **solution root** (the directory created by `coreex`). The template emits into both `src/` and `tests/` so it must be run at the root level.
 
 > **Note:** If `--refdata-enabled true` and `*.CodeGen` has already been run once (e.g. this host is being added
-> to an existing solution), re-run `dotnet run --project tools/[solution].CodeGen` afterward. CodeGen only emits
+> to an existing solution), re-run `dotnet run` from `tools/[solution].CodeGen` afterward. CodeGen only emits
 > the reference-data controller into an `*.Api` project directory that exists at generation time -- it silently
 > skips it (a log warning, not an error) for a host added later.
 
@@ -802,7 +802,7 @@ SQL Server and PostgreSQL use DbEx migrations and seed data. Cosmos uses `Cosmos
 
 Run `dotnet new coreex-orchestrator -n Avanade.Erp.Sales.Orchestrator` from the solution root to create the worker host under `src/` and its `UnitTestEx.DurableTask` test project under `tests/`. Register both projects with `dotnet sln add`.
 
-The generated host registers a Durable Task worker and client, task registry, health checks and CoreEx telemetry. Its sample orchestration delegates to a separate activity; keep replayable decisions in orchestrators and I/O in activities. The local development connection string targets the Durable Task Scheduler emulator's `default` task hub. Add the Aspire AppHost with `--has-orchestrator true` to wire the DTS resource and health smoke test.
+The generated host registers a Durable Task worker and client, task registry, health checks and CoreEx telemetry. Its sample orchestration delegates to a separate activity; keep replayable decisions in orchestrators and I/O in activities. The local development connection string targets the Durable Task Scheduler emulator's `default` task hub. Follow the generated worker's `AGENTS.md` for emulator setup and the standalone Development command. Add the Aspire AppHost with `--has-orchestrator true` to wire the DTS resource, HTTP endpoint and health smoke test.
 
 ---
 

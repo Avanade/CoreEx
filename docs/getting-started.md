@@ -185,8 +185,8 @@ docker compose up -d
 > integration tests; it is optional only when you are building without running the database-backed hosts or tests.
 > The CodeGen step is required whenever reference data is enabled.
 > ```bash
-> dotnet run --project tools/Avanade.Hr.People.Database -- all  # apply initial schema (required before database-backed hosts/tests)
-> dotnet run --project tools/Avanade.Hr.People.CodeGen          # generate ref-data stubs (required before first `dotnet run` on any host, when refdata is enabled)
+> (cd tools/Avanade.Hr.People.Database && dotnet run -- All)  # apply initial schema
+> (cd tools/Avanade.Hr.People.CodeGen && dotnet run)           # generate reference-data code
 > ```
 > The AI agent in step 7 will run these as needed while implementing the domain — this only matters if you (or an IDE) start a host manually before reaching that step.
 

@@ -195,7 +195,9 @@ dotnet sln Avanade.Product.Books.slnx add aspire/Avanade.Product.Books.Aspire.Mo
 dotnet sln Avanade.Product.Books.slnx add aspire/Avanade.Product.Books.Test.Aspire --include-references false
 
 # Step 4: Generate reference data after the API host exists, then validate the solution.
-dotnet run --project tools/Avanade.Product.Books.CodeGen
+cd tools/Avanade.Product.Books.CodeGen
+dotnet run
+cd ../..
 dotnet build Avanade.Product.Books.slnx
 dotnet test tests/Avanade.Product.Books.Test.Unit
 # Run broader test projects only when their local infrastructure dependencies are available.
@@ -219,7 +221,7 @@ dotnet new coreex-aspire    -n Company.Product.Books.Aspire --has-api ... --has-
 
 **Adding an AppHost that already exists:** if `coreex-aspire` output already exists and a new host is being added, do not re-run `coreex-aspire --force` — it will overwrite any customisation already made to `AppHost.cs`. Instead, add the missing `<ProjectReference>` and `builder.AddProject<...>(...)` line to the existing files by hand.
 
-**Adding an API host after CodeGen already ran:** when `refdata-enabled` is `true`, the `*.CodeGen` tool only emits the reference-data controller into an `*.Api` project directory that exists at generation time — it silently skips it (a log warning, not an error) for any `coreex-api` added afterward. If `coreex-api` is added to a solution where CodeGen has already been run at least once, re-run `dotnet run --project tools/[solution].CodeGen` afterward so the new host gets its reference-data controller.
+**Adding an API host after CodeGen already ran:** when `refdata-enabled` is `true`, the `*.CodeGen` tool only emits the reference-data controller into an `*.Api` project directory that exists at generation time — it silently skips it (a log warning, not an error) for any `coreex-api` added afterward. After adding the host, re-run `dotnet run` from `tools/[solution].CodeGen` so the new host gets its reference-data controller.
 
 ## Existing Repository Guardrails
 

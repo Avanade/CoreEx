@@ -52,6 +52,8 @@ Database and CodeGen utilities are separate add-on templates. Add `coreex-databa
 <!-- #endif -->
 <!-- #if (refdata-enabled && has-data-provider) -->
 - **Reference data:** Enabled -- `src/app-name.Application/ReferenceDataProvider.g.cs`; add `coreex-codegen` to generate the reference-data layer
+<!-- #elif refdata-enabled -->
+- **Reference data:** Enabled -- supply a provider for the owning source; unit tests use `tests/app-name.Test.Unit/Data/ref-data.seed.yaml`
 <!-- #else -->
 - **Reference data:** Disabled
 <!-- #endif -->

@@ -57,8 +57,9 @@ public class HostTests : WithAspireTester<Projects.solution-name-underscore_Aspi
 // #endif
 
 // #if has-orchestrator
-    [Test]
-    public Task Orchestrator_Health() => AssertHealthyAsync("domain-name-lower-orchestrator", "/health/ready");
+    [TestCase("/health/ready")]
+    [TestCase("/health/ready/detailed")]
+    public Task Orchestrator_Health(string path) => AssertHealthyAsync("domain-name-lower-orchestrator", path);
 // #endif
 
     private async Task AssertHealthyAsync(string resourceName, string path)

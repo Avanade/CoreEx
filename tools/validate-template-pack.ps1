@@ -68,7 +68,7 @@ Write-Verbose "Library packages: $packageConfiguration / $(if ($isCI) { 'all sup
 # Each scenario may declare:
 #   FilesPresent  - paths relative to the output dir that MUST exist
 #   FilesAbsent   - paths relative to the output dir that MUST NOT exist
-#   FileContains  - hashtable of relative-path => required substring
+#   FileContains  - hashtable of relative-path => required substring(s)
 #   Build         - if $true, run dotnet build on the output dir after scaffolding
 #   Prepare       - optional scriptblock to compose a workload after scaffolding
 #   VerifyBuild   - optional assertions against the compiled output
@@ -417,6 +417,7 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "tests/App.Test.Common/Data"
             )
             FileContains = @{
+                "AGENTS.md" = "**Reference data:** Enabled"
                 "tests/App.Test.Unit/EntryPoint.cs" = "JsonDataReader.ParseYaml<EntryPoint>"
                 "tests/App.Test.Unit/App.Test.Unit.csproj" = 'EmbeddedResource Include="Data\**\*"'
             }
@@ -584,6 +585,9 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "tests/App.Test.Common/ServiceBus.cs"
                 "tests/App.Test.Common/GlobalUsing.cs"
             )
+            FileContains = @{
+                "AGENTS.md" = "**Reference data:** Disabled"
+            }
         }
         Build      = $true
     },
@@ -866,8 +870,15 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj" = 'Include="UnitTestEx.DurableTask"'
                 "src/App.Orchestrator/Program.cs" = "AddDurableTaskClient"
                 "src/App.Orchestrator/appsettings.Development.json" = '"AreDetailedEndpointsEnabled": true'
-                "src/App.Orchestrator/AGENTS.md" = "mcr.microsoft.com/dts/dts-emulator"
-                "aspire/App.Aspire/AppHost.cs" = 'AddExternalConnectionString("DurableTaskScheduler")'
+                "src/App.Orchestrator/AGENTS.md" = @(
+                    "mcr.microsoft.com/dts/dts-emulator"
+                    "dotnet run --project src/App.Orchestrator --environment DOTNET_ENVIRONMENT=Development"
+                )
+                "aspire/App.Aspire/AppHost.cs" = @(
+                    'AddExternalConnectionString("DurableTaskScheduler")'
+                    '.WithHttpEndpoint(name: "http")'
+                    '.WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)'
+                )
                 "aspire/App.Aspire/appsettings.Development.json" = "TaskHub=default"
                 "aspire/App.Test.Aspire/HostTests.cs" = "Orchestrator_Health"
             }
@@ -1442,12 +1453,22 @@ public class ProductFunctionsTests
             @{ Template = "coreex-codegen"; Name = "App.CodeGen"; Parameters = @{ "refdata-enabled" = "true"; "data-provider" = "Postgres" } }
         )
         TestPath = "test-codegen-refdata"
+        BeforeBuild = {
+            param($testDir)
+            Push-Location (Join-Path $testDir "tools/App.CodeGen")
+            try {
+                & dotnet run -c Debug
+                if ($LASTEXITCODE -ne 0) { throw "Scaffolded reference-data generation failed." }
+            }
+            finally { Pop-Location }
+        }
         Build = $true
-        BuildTargets = @("tools/App.CodeGen/App.CodeGen.csproj", "tests/App.Test.Unit/App.Test.Unit.csproj")
+        BuildTarget = "tests/App.Test.Unit/App.Test.Unit.csproj"
         Verify = @{
             FilesPresent = @("tools/App.CodeGen/ref-data.yaml")
             FileContains = @{ "tools/App.CodeGen/ref-data.yaml" = "apiProjectPath: ../../src/App.Api" }
         }
+        VerifyBuild = @{ FilesPresent = @("src/App.Application/ReferenceDataProvider.g.cs", "src/App.Infrastructure/Repositories/ReferenceDataRepository.g.cs") }
         AfterBuild = { param($testDir); Assert-PackagePolicy (Join-Path $testDir "tools/App.CodeGen/App.CodeGen.csproj") $true }
     },
     @{
@@ -1631,15 +1652,19 @@ function Invoke-Assertion {
     if ($Verify.FileContains) {
         foreach ($rel in $Verify.FileContains.Keys) {
             $full = Join-Path $TestDir $rel
-            $needle = $Verify.FileContains[$rel]
             if (-not (Test-Path $full)) {
                 Write-Fail "MISSING (content check): $rel"
                 $Failures.Value += "File missing for content check: $rel"
-            } elseif ((Get-Content $full -Raw).Contains($needle)) {
-                Write-Pass "Content '$needle': $rel"
-            } else {
-                Write-Fail "CONTENT NOT FOUND '$needle' in $rel"
-                $Failures.Value += "Expected '$needle' in $rel"
+                continue
+            }
+            $content = Get-Content $full -Raw
+            foreach ($needle in $Verify.FileContains[$rel]) {
+                if ($content.Contains($needle)) {
+                    Write-Pass "Content '$needle': $rel"
+                } else {
+                    Write-Fail "CONTENT NOT FOUND '$needle' in $rel"
+                    $Failures.Value += "Expected '$needle' in $rel"
+                }
             }
         }
     }

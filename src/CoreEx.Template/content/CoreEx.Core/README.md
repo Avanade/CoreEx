@@ -18,6 +18,8 @@ A CoreEx microservice for the `domain-name` domain.
 <!-- #endif -->
 <!-- #if (refdata-enabled && has-data-provider) -->
 - **Reference data:** Enabled — `src/app-name.Application/ReferenceDataProvider.g.cs`; add the `coreex-codegen` tool to generate the reference-data layer
+<!-- #elif refdata-enabled -->
+- **Reference data:** Enabled — supply a provider for the owning source; unit tests use `tests/app-name.Test.Unit/Data/ref-data.seed.yaml`
 <!-- #endif -->
 <!-- #if rop-enabled -->
 - **Railway-oriented programming:** Enabled — services return `Result`/`Result<T>`
@@ -223,10 +225,12 @@ See `tools/app-name.Database/Migrations/` for migration scripts and `tools/app-n
 
 If the optional CodeGen project has not been added yet, follow [Optional developer tools](#optional-developer-tools) first.
 
-After editing `tools/app-name.CodeGen/ref-data.yaml`, regenerate the C# reference data layer:
+After editing `tools/app-name.CodeGen/ref-data.yaml`, regenerate the C# reference data layer from the CodeGen project directory:
 
 ```bash
-dotnet run --project tools/app-name.CodeGen
+cd tools/app-name.CodeGen
+dotnet run
+cd ../..
 ```
 
 Commit the generated `*.g.cs` files alongside the `ref-data.yaml` changes. **Never edit generated files by hand** — they are overwritten on the next run.

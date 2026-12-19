@@ -642,7 +642,7 @@ result.AssertCompleted();
 
 ## Running Locally
 
-The `coreex-orchestrator` template does not edit the root `docker-compose.yml`; merge the `dts-emulator` service shown in the generated worker's `AGENTS.md` into it, keeping `DTS_TASK_HUB_NAMES` aligned with the connection string's `TaskHub` (`default`). For a new Aspire AppHost, opt in with `--has-orchestrator true` after the worker exists. The AppHost passes `ConnectionStrings:DurableTaskScheduler` to the worker through an external resource; start the scheduler separately (for example with Compose). Worker readiness is not a scheduler or workflow execution test.
+The `coreex-orchestrator` template does not edit the root `docker-compose.yml`; merge the `dts-emulator` service shown in the generated worker's `AGENTS.md` into it, keeping `DTS_TASK_HUB_NAMES` aligned with the connection string's `TaskHub` (`default`). Start the scheduler separately. For standalone local runs, select Development explicitly: `dotnet run --project src/Company.Product.Domain.Orchestrator --environment DOTNET_ENVIRONMENT=Development`. For a new Aspire AppHost, opt in with `--has-orchestrator true` after the worker exists. The AppHost supplies the worker's HTTP endpoint, passes along its environment so the worker loads the matching settings, and passes `ConnectionStrings:DurableTaskScheduler` through an external resource. Worker readiness is not a scheduler or workflow execution test.
 
 This repository includes the DTS emulator in [docker-compose.yml](../docker-compose.yml) (task hubs `default` and `orders`). Start the sample infrastructure:
 

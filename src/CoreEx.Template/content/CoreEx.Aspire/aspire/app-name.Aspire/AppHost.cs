@@ -62,6 +62,8 @@ builder.AddProject<Projects.solution-name-underscore_Subscribe>("domain-name-low
 // #if has-orchestrator
 
 builder.AddProject<Projects.solution-name-underscore_Orchestrator>("domain-name-lower-orchestrator")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)
     .WithReference(durableTaskScheduler)
     .AddEndpoints("/health/ready/detailed");
 // #endif
