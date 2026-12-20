@@ -131,7 +131,7 @@ public class Program
         // Configure the pipeline/middleware (order is important).
         app.UseCoreExExceptionHandler();
         app.UseHttpsRedirection();
-        // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+        // app.UseAuthentication();   // TODO: Before running outside Development, register an authentication scheme for the management endpoints, then uncomment this line.
         app.UseExecutionContext();
         app.UseAuthorization();
         app.MapControllers();

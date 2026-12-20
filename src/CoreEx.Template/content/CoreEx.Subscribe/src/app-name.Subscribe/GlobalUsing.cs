@@ -21,10 +21,10 @@ global using CoreEx.Events;
 global using CoreEx.Events.Subscribing;
 global using CoreEx.Http;
 global using CoreEx.Json;
-global using CoreEx.Results;
 // #if refdata-enabled
 global using CoreEx.RefData;
 // #endif
+global using CoreEx.Results;
 global using CoreEx.Validation;
 global using Microsoft.AspNetCore.Mvc;
 // #if implement-cosmos
@@ -33,9 +33,6 @@ global using Microsoft.Azure.Cosmos;
 global using Microsoft.Extensions.Options;
 global using OpenTelemetry;
 global using OpenTelemetry.Trace;
-// #if (has-data-provider || refdata-enabled)
-global using solution-name.Infrastructure.Repositories;
-// #endif
 global using StackExchange.Redis;
 global using System.Net;
 global using System.Text.Json;

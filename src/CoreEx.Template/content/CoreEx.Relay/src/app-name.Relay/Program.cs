@@ -1,16 +1,16 @@
 // #if implement-servicebus
-global using CoreEx.Azure.Messaging.ServiceBus;
+using CoreEx.Azure.Messaging.ServiceBus;
 // #endif
 // #if implement-cosmos
-global using Microsoft.Azure.Cosmos;
+using Microsoft.Azure.Cosmos;
 // #endif
-global using OpenTelemetry;
-global using OpenTelemetry.Trace;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 // #if implement-cosmos
-global using System.Text.Json;
+using System.Text.Json;
 // #endif
 
-
+// #if implement-servicebus
 namespace app-name.Relay;
 
 /// <summary>
@@ -112,7 +112,7 @@ public class Program
         // Configure the pipeline/middleware (order is important).
         app.UseCoreExExceptionHandler();
         app.UseHttpsRedirection();
-        // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+        // app.UseAuthentication();   // TODO: Before running outside Development, register an authentication scheme for the management endpoints, then uncomment this line.
         app.UseExecutionContext();
         app.UseAuthorization();
         app.MapHealthChecks();   // Basic live/startup/ready probes are anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HealthChecks").

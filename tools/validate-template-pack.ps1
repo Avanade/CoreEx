@@ -757,11 +757,12 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 # into Subscribe's appsettings too.
                 "src/App/appsettings.Development.json" = '"Npgsql": "Warning"'
                 "src/App/appsettings.json" = @('"Outbox"', '"ServiceBus"')
-                "src/App/GlobalUsing.cs" = ".Infrastructure.Repositories;"
+                "src/App/Program.cs" = ".Infrastructure.Repositories;"
                 "src/App/AGENTS.md" = "SubscribedBase<TValue>"
             }
             FileNotContains = @{
                 "src/App/Program.cs" = "using CoreEx."
+                "src/App/GlobalUsing.cs" = ".Infrastructure.Repositories;"
                 "src/App/AGENTS.md" = "SubscriberBase"
                 "src/App/appsettings.json" = @("// #if", "// #endif")
             }
@@ -838,7 +839,7 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
             }
             FileNotContains = @{
                 "src/App.Subscribe/App.Subscribe.csproj" = '<PackageReference Include="Aspire.StackExchange.Redis" />'
-                "src/App.Subscribe/Program.cs" = "AddRedisClient(`"redis`")"
+                "src/App.Subscribe/Program.cs" = @("AddRedisClient(`"redis`")", ".Infrastructure.Repositories;")
                 "src/App.Subscribe/appsettings.json" = @('"Outbox"', '"ServiceBus"', "// #if", "// #endif")
             }
         }
@@ -874,8 +875,19 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "aspire/App.Aspire/App.Aspire.csproj" = "UserSecretsId"
                 "aspire/App.Aspire/appsettings.Development.json" = "Port=5432"
                 "src/App.Api/appsettings.Development.json" = "Port=5432"
-                "src/App.Api/Program.cs"          = "AddNamedDestinationProvider"
+                "src/App.Api/Program.cs"          = @(
+                    "AddNamedDestinationProvider"
+                    "Register an authentication scheme before protecting API routes or enabling detailed health endpoints outside Development"
+                )
+                "src/App.Relay/Program.cs"        = @(
+                    "Before running outside Development, register an authentication scheme for the management endpoints"
+                    "builder.Services.AddAuthorization();"
+                    "app.UseAuthorization();"
+                )
                 "src/App.Subscribe/Program.cs"    = "WithKeyedSubscribedSubscriber"
+                "tests/App.Test.Api/GlobalUsing.cs" = "global using AwesomeAssertions;`nglobal using CoreEx;"
+                "tests/App.Test.Relay/GlobalUsing.cs" = "global using AwesomeAssertions;"
+                "tests/App.Test.Subscribe/GlobalUsing.cs" = "global using AwesomeAssertions;`nglobal using CoreEx;"
                 "tests/App.Test.Common/ServiceBus.cs" = "CreateTopicOptions"
                 "aspire/App.Test.Aspire/HostTests.cs" = "Test.EventuallyAsync"
             }
@@ -923,7 +935,7 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
             FileContains = @{
                 "Directory.Packages.props" = 'Include="CoreEx.DurableTask"'
                 "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj" = 'Include="UnitTestEx.DurableTask"'
-                "src/App.Orchestrator/Program.cs" = "AddDurableTaskClient"
+                "src/App.Orchestrator/Program.cs" = @("AddDurableTaskClient", "AddAuthorization()", "UseAuthorization()", "register an authentication scheme")
                 "src/App.Orchestrator/appsettings.Development.json" = '"AllowAnonymousInDevelopment": true'
                 "src/App.Orchestrator/AGENTS.md" = @(
                     "mcr.microsoft.com/dts/dts-emulator"

@@ -15,6 +15,7 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
         builder.AddHostSettings();
         builder.Services.Configure<OpenTelemetry.Logs.OpenTelemetryLoggerOptions>(o => o.IncludeScopes = true);
+        builder.Services.AddAuthorization();
 
         builder.Services
             .AddPrecisionTimeProvider()
@@ -54,7 +55,9 @@ public class Program
         var app = builder.Build();
         app.UseCoreExExceptionHandler();
         app.UseHttpsRedirection();
+        // app.UseAuthentication();   // TODO: Before running outside Development, register an authentication scheme for the management endpoints, then uncomment this line.
         app.UseExecutionContext();
+        app.UseAuthorization();
         app.MapHealthChecks();   // Basic live/startup/ready probes are anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HealthChecks").
         app.MapHostedServices(); // Pause/resume management endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HostedServices").
         app.Run();

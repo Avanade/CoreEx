@@ -1,9 +1,9 @@
+global using AwesomeAssertions;
 // #if implement-servicebus
 global using CoreEx.Azure.Messaging.ServiceBus;
 // #endif
 global using CoreEx.Events;
 global using CoreEx.UnitTesting;
-global using AwesomeAssertions;
 global using Microsoft.Extensions.DependencyInjection;
 global using NUnit.Framework;
 global using System.Net;

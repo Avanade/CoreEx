@@ -16,6 +16,7 @@ public class Program
             .AddPrecisionTimeProvider()
             .AddExecutionContext()
             .AddReferenceDataOrchestrator();
+        builder.Services.AddAuthorization();
 
         // Add all the dynamically registered services.
         builder.Services.AddDynamicServicesUsing<ReferenceDataProvider, ReferenceDataRepository>();
@@ -70,6 +71,8 @@ public class Program
 
         // Configure the pipeline/middleware (order is important).
         app.UseHttpsRedirection();
+        // app.UseAuthentication();   // TODO: If detailed health endpoints are enabled outside Development, register an authentication scheme and uncomment this line.
+        app.UseAuthorization();
         app.MapHealthChecks();   // Basic live/startup/ready probes are anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HealthChecks").
 
         // Run the application.

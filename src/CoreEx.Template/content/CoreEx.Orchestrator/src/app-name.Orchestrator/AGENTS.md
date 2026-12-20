@@ -4,6 +4,8 @@ This project hosts deterministic Durable Task orchestration and its activities. 
 
 The host registers both the Durable Task worker and client against `ConnectionStrings:DurableTaskScheduler`. The development default targets the local Durable Task Scheduler emulator on port 8080 with task hub `default`. This template does not modify the solution's root `docker-compose.yml`, so merge the emulator service into it (create the file if absent) before running the worker locally:
 
+The host exposes anonymous basic health probes. Detailed health endpoints are enabled anonymously only in Development; before enabling them in another environment, register an authentication scheme and enable the scaffolded authentication middleware.
+
 ```yaml
 services:
   dts-emulator:
