@@ -1,0 +1,11 @@
+global using CoreEx;
+global using CoreEx.AspNetCore.Mvc;
+global using CoreEx.DurableTask;
+global using Microsoft.DurableTask;
+global using Microsoft.DurableTask.Client;
+global using Microsoft.DurableTask.Client.AzureManaged;
+global using Microsoft.DurableTask.Worker;
+global using Microsoft.DurableTask.Worker.AzureManaged;
+global using OpenTelemetry;
+global using OpenTelemetry.Trace;
+global using ExecutionContext = CoreEx.ExecutionContext;

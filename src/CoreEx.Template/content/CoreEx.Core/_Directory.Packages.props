@@ -35,6 +35,7 @@
     <PackageVersion Include="CoreEx.EntityFrameworkCore" Version="coreex-version" />
     <!--#endif-->
     <PackageVersion Include="CoreEx.Events" Version="coreex-version" />
+    <PackageVersion Include="CoreEx.DurableTask" Version="coreex-version" />
     <PackageVersion Include="CoreEx.IO" Version="coreex-version" />
     <!--#if refdata-enabled-->
     <PackageVersion Include="CoreEx.RefData" Version="coreex-version" />
@@ -96,6 +97,9 @@
     <PackageVersion Include="UnitTestEx" Version="7.1.0" />
     <PackageVersion Include="UnitTestEx.Aspire" Version="7.1.0" />
     <PackageVersion Include="UnitTestEx.Azure.Functions" Version="7.1.0" />
+    <PackageVersion Include="UnitTestEx.DurableTask" Version="7.1.0-preview" />
+    <PackageVersion Include="Microsoft.DurableTask.Client.AzureManaged" Version="1.28.0" />
+    <PackageVersion Include="Microsoft.DurableTask.Worker.AzureManaged" Version="1.28.0" />
     <PackageVersion Include="WireMock.Net" Version="2.36.0" />
   </ItemGroup>
 </Project>

@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Azure", "Functions" ],
+  "classifications": [ "CoreEx", "Host", "Functions" ],
   "identity": "CoreEx.Functions",
-  "name": "CoreEx Azure Functions host",
-  "description": "An empty Azure Functions isolated-worker host and matching UnitTestEx test project, using shared CoreEx layers or running standalone.",
+  "name": "CoreEx Azure Functions Host",
+  "description": "Adds an empty Azure Functions isolated-worker host and its test project, using shared CoreEx layers or standalone (--shared-core false).",
   "shortName": "coreex-functions",
   "tags": {
     "language": "C#",

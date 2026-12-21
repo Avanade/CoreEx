@@ -113,7 +113,9 @@ Pass: subscriber class name, subject, scenario type, expected outcome (success p
 2. Confirm the subscriber is discoverable via `AddSubscribersUsing<T>()` — no manual Subscribe host `Program.cs` registration is required.
 3. Run the relevant `*.Test.Subscribe` tests, including the success path and unsubscribed-subject case, and any unit tests added by the invoked L1 skills.
 4. If infrastructure prevents a suite from running, report the exact unavailable dependency and mark that behavior unverified; test-class presence is not evidence that the feature works.
-5. Report a file-per-layer summary of everything added during this workflow.
+5. Check that the tests assert the scenario's actual effect and every in-scope application-owned outcome (state change, resulting outbox events, validation or `ErrorHandler` behavior as applicable). Treat this coverage as required, not as optional examples.
+6. Report a file-per-layer summary of everything added during this workflow.
+7. Recommend running [`coreex-review`](../../coreex-review/SKILL.md) on the slice, ideally in a fresh session so the review does not grade its own work.
 
 ---
 

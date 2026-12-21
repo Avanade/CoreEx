@@ -75,7 +75,8 @@ public static partial class UnitTestExExtensions
     /// </summary>
     /// <param name="builder">The <see cref="Aha.IResourceBuilder{T}"/> of <see cref="Aha.ProjectResource"/>.</param>
     /// <returns>The <see cref="Aha.IResourceBuilder{T}"/> for fluent-style method-chaining.</returns>
-    /// <remarks>The stock Api host template doesn't register <c>AddHostedServiceManager()</c>/<c>MapHostedServices()</c> -- Relay and Subscribe do. This split is a workload-isolation convention, not a technical requirement; for a small, low-traffic solution, consolidating hosted-service processing into the Api host is a reasonable simplification. Call this method wherever those endpoints are actually mapped.</remarks>
+    /// <remarks>The stock Api host template doesn't register <c>AddHostedServiceManager()</c>/<c>MapHostedServices()</c> -- Relay and Subscribe do. This split is a workload-isolation convention, not a technical requirement; for a small, low-traffic solution, consolidating hosted-service processing into the Api host is a reasonable simplification. Call this method wherever those endpoints are actually mapped.
+    /// <para>The dashboard commands are unauthenticated; the endpoints therefore only respond where the host runs in the <c>Development</c> environment with <c>CoreEx:AspNetCore:HostedServices:AllowAnonymousInDevelopment</c> set to <see langword="true"/> (as scaffolded).</para></remarks>
     public static Aha.IResourceBuilder<Aha.ProjectResource> AddHostedServiceSupport(this Aha.IResourceBuilder<Aha.ProjectResource> builder)
         => builder.AddEndpoints("/hosted-services/all/status")
             .AddCommand(HttpMethod.Post, "/hosted-services/all/pause", "Pause all services", "Pause")
@@ -96,5 +97,40 @@ public static partial class UnitTestExExtensions
             }));
 
         return builder;
+    }
+
+    /// <summary>
+    /// Warms a project resource by sending an HTTP <c>GET</c> request directly to each specified path, in order, and requiring a success status code.
+    /// </summary>
+    /// <param name="app">The started <see cref="DistributedApplication"/>.</param>
+    /// <param name="resourceName">The name of the Aspire resource to send the requests to (using its default HTTP endpoint).</param>
+    /// <param name="paths">The relative request paths (including any query string) to warm.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <remarks>Use after the resources are ready (for example from <c>OnAfterStartAsync</c>) so that first-request cold start (JIT, EF model building, provider type loading, reference data, etc.)
+    /// is not charged to a test, or to a downstream caller whose resilience timeouts may otherwise log errors. Choose paths that exercise the expensive dependencies; a failed request throws
+    /// an <see cref="InvalidOperationException"/> identifying the resource and path, as an unsuccessful response may not have warmed the intended path.</remarks>
+    public static Task WarmUpHttpAsync(this DistributedApplication app, string resourceName, params string[] paths) => app.WarmUpHttpAsync(resourceName, paths, CancellationToken.None);
+
+    /// <summary>
+    /// Warms a project resource by sending an HTTP <c>GET</c> request directly to each specified path, in order, and requiring a success status code.
+    /// </summary>
+    /// <param name="app">The started <see cref="DistributedApplication"/>.</param>
+    /// <param name="resourceName">The name of the Aspire resource to send the requests to (using its default HTTP endpoint).</param>
+    /// <param name="paths">The relative request paths (including any query string) to warm.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/>.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <remarks>See <see cref="WarmUpHttpAsync(DistributedApplication, string, string[])"/>; cancellation is forwarded to each in-flight request.</remarks>
+    public static async Task WarmUpHttpAsync(this DistributedApplication app, string resourceName, IEnumerable<string> paths, CancellationToken cancellationToken)
+    {
+        app.ThrowIfNull();
+        resourceName.ThrowIfNullOrEmpty();
+
+        using var client = app.CreateHttpClient(resourceName);
+        foreach (var path in paths.ThrowIfNull())
+        {
+            using var response = await client.GetAsync(path.ThrowIfNullOrEmpty(), cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Warm-up of resource '{resourceName}' path '{path}' failed with HTTP status {(int)response.StatusCode} ({response.StatusCode}).");
+        }
     }
 }

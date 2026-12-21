@@ -304,15 +304,15 @@ app.MapControllers();
 
 app.UseOpenApi();
 app.UseSwaggerUi();
-app.MapHealthChecks(new HealthCheckOptions { AreDetailedEndpointsEnabled = true } /*, detailedGroupConfigure: g => g.RequireAuthorization() */);   // AreDetailedEndpointsEnabled defaults to false (secure by default); opted in here since this sample secures it via RequireAuthorization() once an auth scheme is registered. Basic checks stay anonymous.
-app.MapHostedServices(/* groupConfigure: g => g.RequireAuthorization() */);         // exposes pause/resume management endpoints per partition; admin-only, secure once an auth scheme is registered.
+app.MapHealthChecks();   // Basic checks stay anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development.
+app.MapHostedServices(); // Pause/resume management endpoints per partition; require authorization unless allowed anonymously in Development.
 
 app.Run();
 ```
 
 `AddSubscribersUsing<T>()` scans the assembly containing `T` and auto-registers every `[Subscribe]`-decorated class — adding a new subscriber requires only creating the class, no `Program.cs` edits needed.
 
-`MapHostedServices()` exposes runtime management endpoints to **pause and resume** the receiver per partition without restarting the process.
+`MapHostedServices()` exposes runtime management endpoints to **pause and resume** the receiver per partition without restarting the process. They require authorization (startup fails when no authentication scheme is registered) unless `CoreEx:AspNetCore:HostedServices:AllowAnonymousInDevelopment` is `true` and the environment is `Development`, as the scaffolded `appsettings.Development.json` sets.
 
 ## Command Subscribers (Queue)
 

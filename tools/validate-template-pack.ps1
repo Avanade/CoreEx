@@ -68,7 +68,7 @@ Write-Verbose "Library packages: $packageConfiguration / $(if ($isCI) { 'all sup
 # Each scenario may declare:
 #   FilesPresent  - paths relative to the output dir that MUST exist
 #   FilesAbsent   - paths relative to the output dir that MUST NOT exist
-#   FileContains  - hashtable of relative-path => required substring
+#   FileContains  - hashtable of relative-path => required substring(s)
 #   Build         - if $true, run dotnet build on the output dir after scaffolding
 #   Prepare       - optional scriptblock to compose a workload after scaffolding
 #   VerifyBuild   - optional assertions against the compiled output
@@ -177,6 +177,19 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Redis.md"
                 ".github/docs/coreex/agents/CoreEx.DurableTask.md"
                 ".claude/commands/coreex-functions.md"
+                ".github/prompts/coreex-orchestration.prompt.md"
+                ".github/skills/coreex-orchestration/SKILL.md"
+                ".github/skills/coreex-orchestration/references/workflow.md"
+                ".claude/commands/coreex-orchestration.md"
+                ".github/prompts/coreex-orchestration-e2e.prompt.md"
+                ".github/skills/coreex-orchestration-e2e/SKILL.md"
+                ".github/skills/coreex-orchestration-e2e/references/workflow.md"
+                ".claude/commands/coreex-orchestration-e2e.md"
+                ".github/prompts/coreex-review.prompt.md"
+                ".github/skills/coreex-review/SKILL.md"
+                ".github/skills/coreex-review/references/workflow.md"
+                ".github/skills/coreex-review/references/checklists.md"
+                ".claude/commands/coreex-review.md"
                 ".github/agents/coreex-expert.agent.md"
                 ".github/skills/coreex-bootstrap/SKILL.md"
                 ".github/skills/coreex-docs-sync/SKILL.md"
@@ -307,6 +320,19 @@ $testScenarios = @(
                 ".github/docs/coreex/agents/CoreEx.Redis.md"
                 ".github/docs/coreex/agents/CoreEx.DurableTask.md"
                 ".claude/commands/coreex-functions.md"
+                ".github/prompts/coreex-orchestration.prompt.md"
+                ".github/skills/coreex-orchestration/SKILL.md"
+                ".github/skills/coreex-orchestration/references/workflow.md"
+                ".claude/commands/coreex-orchestration.md"
+                ".github/prompts/coreex-orchestration-e2e.prompt.md"
+                ".github/skills/coreex-orchestration-e2e/SKILL.md"
+                ".github/skills/coreex-orchestration-e2e/references/workflow.md"
+                ".claude/commands/coreex-orchestration-e2e.md"
+                ".github/prompts/coreex-review.prompt.md"
+                ".github/skills/coreex-review/SKILL.md"
+                ".github/skills/coreex-review/references/workflow.md"
+                ".github/skills/coreex-review/references/checklists.md"
+                ".claude/commands/coreex-review.md"
                 ".github/docs/coreex/manifest.txt"
                 ".github/coreex-ai-workflows.md"
                 ".claude/commands/coreex-docs-sync.md"
@@ -336,22 +362,16 @@ $testScenarios = @(
     },
     @{
         Name       = "coreex-postgres-defaults"
-        Template   = "coreex"
-        Parameters = @{
-            "data-provider"        = "Postgres"
-            "messaging-provider"   = "ServiceBus"
-            "refdata-enabled"      = "true"
-            "outbox-enabled"       = "true"
-            "rop-enabled"          = "false"
-        }
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Postgres"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Postgres"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
+        )
         TestPath   = "test-coreex-postgres"
         Verify     = @{
             FilesPresent = @(
                 "src/App.Contracts/App.Contracts.csproj"
                 "src/App.Application/App.Application.csproj"
                 "src/App.Infrastructure/App.Infrastructure.csproj"
-                "tools/App.Database/App.Database.csproj"
-                "tools/App.CodeGen/App.CodeGen.csproj"
                 "tests/App.Test.Common/App.Test.Common.csproj"
                 "tests/App.Test.Unit/App.Test.Unit.csproj"
                 "tests/Directory.Build.props"
@@ -359,64 +379,123 @@ $testScenarios = @(
             FilesAbsent  = @(
                 ".github"
                 "src/App.Domain"
+                "tools/App.CodeGen"
                 "tests/_Directory.Build.props"
+                "tests/App.Test.Common/Data/ref-data.seed.yaml"
+                "tests/App.Test.Unit/Data"
             )
             FileContains = @{
                 "src/App.Infrastructure/App.Infrastructure.csproj" = "CoreEx.Database.Postgres"
-                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.CodeGen"'
-                "tools/App.Database/Program.cs" = ".AddCoreExAssemblies<Program>()"
-                "tools/App.Database/GlobalUsing.cs" = "global using DbEx.Postgres.Console;"
                 "tests/Directory.Build.props" = "IDE1006"
+                "tests/App.Test.Unit/EntryPoint.cs" = "JsonDataReader.ParseYaml<App.Database.Program>"
+                "tests/App.Test.Unit/App.Test.Unit.csproj" = 'tools\App.Database\App.Database.csproj'
+                "README.md" = @(
+                    "Required before building"
+                    "dotnet new coreex-database -n App.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true"
+                    "dotnet new coreex-codegen -n App.CodeGen --refdata-enabled true --data-provider Postgres"
+                )
             }
             FileNotContains = @{
-                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.Database.Postgres"'
+                "README.md" = "__COREEX_"
             }
         }
         Build      = $true
     },
     @{
-        Name       = "coreex-sqlserver"
+        # Reference data without a data provider has no Database project; Test.Unit must own its seed and still build.
+        Name       = "coreex-none-refdata"
         Template   = "coreex"
         Parameters = @{
-            "data-provider"        = "SqlServer"
-            "messaging-provider"   = "ServiceBus"
+            "data-provider"        = "None"
+            "messaging-provider"   = "None"
             "refdata-enabled"      = "true"
-            "outbox-enabled"       = "true"
+            "outbox-enabled"       = "false"
             "rop-enabled"          = "false"
         }
+        TestPath   = "test-coreex-none-refdata"
+        Prepare    = {
+            param($testDir)
+            [System.IO.File]::WriteAllText((Join-Path $testDir "tests/App.Test.Unit/ReferenceDataSeedTest.cs"), @'
+namespace App.Test.Unit;
+
+public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
+{
+    [Test]
+    public void EntryPoint_Loads_TestOwned_Seed() => Test.Scoped(test =>
+        test.Services.GetRequiredService<EntryPoint.ReferenceDataProviderDecorator>().Should().NotBeNull());
+
+    [Test]
+    public void Dynamic_Services_Registers_ReferenceDataProvider()
+    {
+        var services = new ServiceCollection();
+        services.AddDynamicServicesUsing<App.Application.AssemblyMarker, App.Infrastructure.AssemblyMarker>();
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IReferenceDataProvider>().Should().NotBeNull();
+    }
+}
+'@)
+            $unitProject = Join-Path $testDir "tests/App.Test.Unit/App.Test.Unit.csproj"
+            $infrastructureProject = Join-Path $testDir "src/App.Infrastructure/App.Infrastructure.csproj"
+            & dotnet add $unitProject reference $infrastructureProject | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Failed to add the Infrastructure reference to Test.Unit." }
+        }
+        Verify     = @{
+            FilesPresent = @(
+                "tests/App.Test.Unit/Data/ref-data.seed.yaml"
+            )
+            FilesAbsent  = @(
+                "tools"
+                "tests/App.Test.Common/Data"
+            )
+            FileContains = @{
+                "AGENTS.md" = "**Reference data:** Enabled"
+                "tests/App.Test.Unit/EntryPoint.cs" = "JsonDataReader.ParseYaml<EntryPoint>"
+                "tests/App.Test.Unit/App.Test.Unit.csproj" = 'EmbeddedResource Include="Data\**\*"'
+                "src/App.Infrastructure/Repositories/ReferenceDataRepository.cs" = @(
+                    "[ScopedService<IReferenceDataRepository>]"
+                    "public partial class ReferenceDataRepository : IReferenceDataRepository;"
+                )
+                "README.md" = "--data-provider None --refdata-enabled true --outbox-enabled false"
+            }
+            FileNotContains = @{
+                "tests/App.Test.Unit/EntryPoint.cs" = "Database.Program"
+                "tests/App.Test.Unit/App.Test.Unit.csproj" = "App.Database"
+                "README.md" = "Required before building"
+            }
+        }
+        Build       = $true
+        TestTargets = @("tests/App.Test.Unit/App.Test.Unit.csproj")
+    },
+    @{
+        Name       = "coreex-sqlserver"
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "SqlServer"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "SqlServer"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
+        )
         TestPath   = "test-coreex-sqlserver"
         Verify     = @{
             FilesPresent = @(
                 "src/App.Infrastructure/App.Infrastructure.csproj"
-                "tools/App.Database/App.Database.csproj"
             )
             FilesAbsent  = @(
                 ".github"
                 "src/App.Domain"
+                "tools/App.CodeGen"
             )
             FileContains = @{
                 "src/App.Infrastructure/App.Infrastructure.csproj" = "CoreEx.Database.SqlServer"
-                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.CodeGen"'
-                "tools/App.Database/Program.cs" = ".AddCoreExAssemblies<Program>()"
-                "tools/App.Database/GlobalUsing.cs" = "global using DbEx.SqlServer.Console;"
-            }
-            FileNotContains = @{
-                "tools/App.Database/App.Database.csproj" = 'Include="CoreEx.Database.SqlServer"'
             }
         }
         Build      = $true
     },
     @{
         Name        = "coreex-postgres-multiword"
-        Template    = "coreex"
-        ProjectName = "Contoso.ProductCatalog"
-        Parameters  = @{
-            "data-provider"      = "Postgres"
-            "messaging-provider" = "ServiceBus"
-            "refdata-enabled"    = "true"
-            "outbox-enabled"     = "true"
-            "rop-enabled"        = "false"
-        }
+        Steps       = @(
+            @{ Template = "coreex"; Name = "Contoso.ProductCatalog"; Parameters = @{ "data-provider" = "Postgres"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "Contoso.ProductCatalog.Database"; Parameters = @{ "data-provider" = "Postgres"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
+        )
         TestPath    = "test-coreex-postgres-multi"
         Verify      = @{
             # Migration filenames must be kebab-case; schema identifiers inside must be snake_case.
@@ -436,19 +515,28 @@ $testScenarios = @(
                 "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-schema.pgsql"        = '"product_catalog"'
             }
         }
-        Build       = $false
+        AfterBuild  = {
+            param($testDir)
+            $databaseDir = Join-Path $testDir "tools/Contoso.ProductCatalog.Database"
+            $dbex = Get-Content -LiteralPath (Join-Path $databaseDir "dbex.yaml") -Raw
+            if ($dbex -notmatch '(?m)^dotNetDataProjectPath: ([^\r\n]+)') {
+                throw "The generated dbex.yaml is missing dotNetDataProjectPath."
+            }
+            $configuredPath = [IO.Path]::GetFullPath($Matches[1], $databaseDir)
+            $expectedPath = Join-Path $testDir "src/Contoso.ProductCatalog.Infrastructure"
+            if ($configuredPath -ne [IO.Path]::GetFullPath($expectedPath) -or -not (Test-Path -LiteralPath $configuredPath -PathType Container)) {
+                throw "The generated DbEx target '$configuredPath' does not resolve to '$expectedPath'."
+            }
+        }
+        Build       = $true
+        BuildTarget = "tools/Contoso.ProductCatalog.Database/Contoso.ProductCatalog.Database.csproj"
     },
     @{
         Name        = "coreex-sqlserver-multiword"
-        Template    = "coreex"
-        ProjectName = "Contoso.ProductCatalog"
-        Parameters  = @{
-            "data-provider"      = "SqlServer"
-            "messaging-provider" = "ServiceBus"
-            "refdata-enabled"    = "true"
-            "outbox-enabled"     = "true"
-            "rop-enabled"        = "false"
-        }
+        Steps       = @(
+            @{ Template = "coreex"; Name = "Contoso.ProductCatalog"; Parameters = @{ "data-provider" = "SqlServer"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "Contoso.ProductCatalog.Database"; Parameters = @{ "data-provider" = "SqlServer"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
+        )
         TestPath    = "test-coreex-sqlserver-multi"
         Verify      = @{
             # Migration filenames must be kebab-case; schema identifiers inside must be PascalCase.
@@ -467,17 +555,15 @@ $testScenarios = @(
                 "tools/Contoso.ProductCatalog.Database/Migrations/*-create-product-catalog-schema.sql"        = "[ProductCatalog]"
             }
         }
-        Build       = $false
+        Build       = $true
+        BuildTarget = "tools/Contoso.ProductCatalog.Database/Contoso.ProductCatalog.Database.csproj"
     },
     @{
         Name       = "coreex-postgres-no-outbox"
-        Template   = "coreex"
-        Parameters = @{
-            "data-provider"      = "Postgres"
-            "messaging-provider" = "None"
-            "refdata-enabled"    = "false"
-            "outbox-enabled"     = "false"
-        }
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Postgres"; "messaging-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Postgres"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
+        )
         TestPath   = "test-coreex-postgres-no-outbox"
         Verify     = @{
             FileNotContains = @{
@@ -490,17 +576,15 @@ $testScenarios = @(
             }
             FilesAbsent = @("tools/App.Database/Migrations/*-outbox-tables.pgsql")
         }
-        Build      = $true
+        Build       = $true
+        BuildTarget = "tools/App.Database/App.Database.csproj"
     },
     @{
         Name       = "coreex-sqlserver-no-outbox"
-        Template   = "coreex"
-        Parameters = @{
-            "data-provider"      = "SqlServer"
-            "messaging-provider" = "None"
-            "refdata-enabled"    = "false"
-            "outbox-enabled"     = "false"
-        }
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "SqlServer"; "messaging-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "SqlServer"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
+        )
         TestPath   = "test-coreex-sqlserver-no-outbox"
         Verify     = @{
             FileNotContains = @{
@@ -513,7 +597,8 @@ $testScenarios = @(
             }
             FilesAbsent = @("tools/App.Database/Migrations/*-outbox-tables.sql")
         }
-        Build      = $true
+        Build       = $true
+        BuildTarget = "tools/App.Database/App.Database.csproj"
     },
     @{
         Name       = "coreex-no-data-provider"
@@ -534,12 +619,14 @@ $testScenarios = @(
             )
             FilesAbsent  = @(
                 ".github"
-                "tools/App.Database"
-                "tools/App.CodeGen"
+                "tools"
                 "src/App.Domain"
                 "tests/App.Test.Common/ServiceBus.cs"
                 "tests/App.Test.Common/GlobalUsing.cs"
             )
+            FileContains = @{
+                "AGENTS.md" = "**Reference data:** Disabled"
+            }
         }
         Build      = $true
     },
@@ -557,11 +644,10 @@ $testScenarios = @(
         Verify     = @{
             FilesPresent = @(
                 "src/App.Application/App.Application.csproj"
-                "tools/App.Database/App.Database.csproj"
             )
             FilesAbsent  = @(
                 ".github"
-                "tools/App.CodeGen"
+                "tools"
                 "src/App.Application/ReferenceDataProvider.g.cs"
                 "src/App.Domain"
             )
@@ -599,6 +685,12 @@ $testScenarios = @(
                 "src/App/App.csproj"
                 "tests/App.Test.Api/App.Test.Api.csproj"
             )
+            FileContains = @{
+                "src/App/appsettings.json" = '"Outbox"'
+            }
+            FileNotContains = @{
+                "src/App/appsettings.json" = @("// #if", "// #endif")
+            }
         }
         Build      = $false  # add-on template; no standalone solution
     },
@@ -637,6 +729,12 @@ $testScenarios = @(
                 "src/App/App.csproj"
                 "tests/App.Test.Relay/App.Test.Relay.csproj"
             )
+            FileContains = @{
+                "src/App/appsettings.json" = '"ServiceBus"'
+            }
+            FileNotContains = @{
+                "src/App/appsettings.json" = @("// #if", "// #endif")
+            }
         }
         Build      = $false  # add-on template; no standalone solution
     },
@@ -658,12 +756,15 @@ $testScenarios = @(
                 # Regression guard: same Npgsql/implement-postgres guard bug found in coreex-api - copy-pasted
                 # into Subscribe's appsettings too.
                 "src/App/appsettings.Development.json" = '"Npgsql": "Warning"'
-                "src/App/GlobalUsing.cs" = ".Infrastructure.Repositories;"
+                "src/App/appsettings.json" = @('"Outbox"', '"ServiceBus"')
+                "src/App/Program.cs" = ".Infrastructure.Repositories;"
                 "src/App/AGENTS.md" = "SubscribedBase<TValue>"
             }
             FileNotContains = @{
                 "src/App/Program.cs" = "using CoreEx."
+                "src/App/GlobalUsing.cs" = ".Infrastructure.Repositories;"
                 "src/App/AGENTS.md" = "SubscriberBase"
+                "src/App/appsettings.json" = @("// #if", "// #endif")
             }
         }
         Build      = $false  # add-on template; no standalone solution
@@ -714,6 +815,7 @@ $testScenarios = @(
             FileNotContains = @{
                 "src/App.Api/App.Api.csproj" = '<PackageReference Include="Aspire.StackExchange.Redis" />'
                 "src/App.Api/Program.cs" = "AddRedisClient(`"redis`")"
+                "src/App.Api/appsettings.json" = @('"Outbox"', '"ServiceBus"', "// #if", "// #endif")
             }
         }
         Build      = $true
@@ -737,7 +839,8 @@ $testScenarios = @(
             }
             FileNotContains = @{
                 "src/App.Subscribe/App.Subscribe.csproj" = '<PackageReference Include="Aspire.StackExchange.Redis" />'
-                "src/App.Subscribe/Program.cs" = "AddRedisClient(`"redis`")"
+                "src/App.Subscribe/Program.cs" = @("AddRedisClient(`"redis`")", ".Infrastructure.Repositories;")
+                "src/App.Subscribe/appsettings.json" = @('"Outbox"', '"ServiceBus"', "// #if", "// #endif")
             }
         }
         Build      = $true
@@ -747,6 +850,7 @@ $testScenarios = @(
         Name       = "coreex-aspire-full-stack"
         Steps      = @(
             @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Postgres"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Postgres"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
             @{ Template = "coreex-api"; Name = "App.Api"; Parameters = @{ "data-provider" = "Postgres"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
             @{ Template = "coreex-relay"; Name = "App.Relay"; Parameters = @{ "data-provider" = "Postgres"; "messaging-provider" = "ServiceBus" } }
             @{ Template = "coreex-subscribe"; Name = "App.Subscribe"; Parameters = @{ "data-provider" = "Postgres"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true" } }
@@ -771,8 +875,19 @@ $testScenarios = @(
                 "aspire/App.Aspire/App.Aspire.csproj" = "UserSecretsId"
                 "aspire/App.Aspire/appsettings.Development.json" = "Port=5432"
                 "src/App.Api/appsettings.Development.json" = "Port=5432"
-                "src/App.Api/Program.cs"          = "AddNamedDestinationProvider"
+                "src/App.Api/Program.cs"          = @(
+                    "AddNamedDestinationProvider"
+                    "Register an authentication scheme before protecting API routes or enabling detailed health endpoints outside Development"
+                )
+                "src/App.Relay/Program.cs"        = @(
+                    "Before running outside Development, register an authentication scheme for the management endpoints"
+                    "builder.Services.AddAuthorization();"
+                    "app.UseAuthorization();"
+                )
                 "src/App.Subscribe/Program.cs"    = "WithKeyedSubscribedSubscriber"
+                "tests/App.Test.Api/GlobalUsing.cs" = "global using AwesomeAssertions;`nglobal using CoreEx;"
+                "tests/App.Test.Relay/GlobalUsing.cs" = "global using AwesomeAssertions;"
+                "tests/App.Test.Subscribe/GlobalUsing.cs" = "global using AwesomeAssertions;`nglobal using CoreEx;"
                 "tests/App.Test.Common/ServiceBus.cs" = "CreateTopicOptions"
                 "aspire/App.Test.Aspire/HostTests.cs" = "Test.EventuallyAsync"
             }
@@ -800,9 +915,54 @@ $testScenarios = @(
         )
     },
     @{
+        Name       = "coreex-orchestrator-aspire-no-data"
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "None"; "messaging-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-orchestrator"; Name = "App.Orchestrator"; Parameters = @{} }
+            @{ Template = "coreex-aspire"; Name = "App.Aspire"; Parameters = @{ "has-api" = "false"; "has-relay" = "false"; "has-subscribe" = "false"; "has-orchestrator" = "true"; "data-provider" = "None"; "messaging-provider" = "None" } }
+        )
+        TestPath   = "test-orchestrator-aspire-no-data"
+        Verify     = @{
+            FilesPresent = @(
+                "src/App.Orchestrator/App.Orchestrator.csproj"
+                "src/App.Orchestrator/ExampleTasks.cs"
+                "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj"
+                "tests/App.Test.Orchestrator/OrchestratorTests.cs"
+                "aspire/App.Aspire/App.Aspire.csproj"
+                "aspire/App.Aspire/AppHost.cs"
+                "aspire/App.Test.Aspire/HostTests.cs"
+            )
+            FileContains = @{
+                "Directory.Packages.props" = 'Include="CoreEx.DurableTask"'
+                "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj" = 'Include="UnitTestEx.DurableTask"'
+                "src/App.Orchestrator/Program.cs" = @("AddDurableTaskClient", "AddAuthorization()", "UseAuthorization()", "register an authentication scheme")
+                "src/App.Orchestrator/appsettings.Development.json" = '"AllowAnonymousInDevelopment": true'
+                "src/App.Orchestrator/AGENTS.md" = @(
+                    "mcr.microsoft.com/dts/dts-emulator"
+                    "dotnet run --project src/App.Orchestrator --environment DOTNET_ENVIRONMENT=Development"
+                )
+                "aspire/App.Aspire/AppHost.cs" = @(
+                    'AddExternalConnectionString("DurableTaskScheduler")'
+                    '.WithHttpEndpoint(name: "http")'
+                    '.WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)'
+                )
+                "aspire/App.Aspire/appsettings.Development.json" = "TaskHub=default"
+                "aspire/App.Test.Aspire/HostTests.cs" = "Orchestrator_Health"
+            }
+        }
+        Build       = $true
+        BuildTargets = @(
+            "tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj"
+            "aspire/App.Aspire/App.Aspire.csproj"
+            "aspire/App.Test.Aspire/App.Test.Aspire.csproj"
+        )
+        TestTargets = @("tests/App.Test.Orchestrator/App.Test.Orchestrator.csproj")
+    },
+    @{
         Name       = "coreex-aspire-api-only"
         Steps      = @(
             @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "SqlServer"; "messaging-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "SqlServer"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
             @{ Template = "coreex-api"; Name = "App.Api"; Parameters = @{ "data-provider" = "SqlServer"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
             @{ Template = "coreex-aspire"; Name = "App.Aspire"; Parameters = @{ "has-api" = "true"; "has-relay" = "false"; "has-subscribe" = "false"; "data-provider" = "SqlServer"; "messaging-provider" = "None" } }
         )
@@ -863,39 +1023,55 @@ $testScenarios = @(
     },
     @{
         Name       = "coreex-cosmos"
-        Template   = "coreex"
-        Parameters = @{
-            "data-provider"        = "Cosmos"
-            "messaging-provider"   = "ServiceBus"
-            "refdata-enabled"      = "true"
-            "outbox-enabled"       = "true"
-            "rop-enabled"          = "false"
-        }
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Cosmos"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
+        )
         TestPath   = "test-coreex-cosmos"
         Verify     = @{
             FilesPresent = @(
                 "src/App.Infrastructure/App.Infrastructure.csproj"
                 "src/App.Infrastructure/Repositories/AppCosmosDb.cs"
-                "tools/App.Database/App.Database.csproj"
-                "tools/App.Database/Data/ref-data.seed.yaml"
-                "tools/App.CodeGen/App.CodeGen.csproj"
             )
             FilesAbsent  = @(
                 ".github"
                 "src/App.Domain"
-                "tools/App.Database/dbex.yaml"
-                "tools/App.Database/Migrations"
+                "tools/App.CodeGen"
             )
             FileContains = @{
                 "src/App.Infrastructure/App.Infrastructure.csproj" = "CoreEx.Cosmos"
                 "docker-compose.yml"                               = "cosmos-emulator"
-                "tools/App.CodeGen/ref-data.yaml"                  = "repository: Cosmos"
+                "tests/App.Test.Unit/EntryPoint.cs"                = "JsonDataReader.ParseYaml<App.Database.Program>"
             }
             FileNotContains = @{
                 "src/App.Infrastructure/App.Infrastructure.csproj" = "EntityFrameworkCore"
             }
         }
         Build      = $true
+    },
+    @{
+        Name       = "coreex-cosmos-database"
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Cosmos"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
+        )
+        TestPath   = "test-coreex-cosmos-database"
+        Verify     = @{
+            FilesPresent = @(
+                "tools/App.Database/App.Database.csproj"
+                "tools/App.Database/Data/ref-data.seed.yaml"
+            )
+            FilesAbsent = @(
+                "tools/App.Database/dbex.yaml"
+                "tools/App.Database/Migrations"
+            )
+            FileContains = @{
+                "tools/App.Database/Program.cs" = "CosmosDbConsole"
+                "tools/App.Database/GlobalUsing.cs" = "CoreEx.Cosmos.Provisioning"
+            }
+        }
+        Build       = $true
+        BuildTarget = "tools/App.Database/App.Database.csproj"
     },
     @{
         Name       = "coreex-cosmos-no-refdata"
@@ -911,11 +1087,10 @@ $testScenarios = @(
         Verify     = @{
             FilesPresent = @(
                 "src/App.Infrastructure/App.Infrastructure.csproj"
-                "tools/App.Database/App.Database.csproj"
             )
             FilesAbsent  = @(
                 ".github"
-                "tools/App.CodeGen"
+                "tools"
                 "src/App.Domain"
             )
         }
@@ -923,20 +1098,16 @@ $testScenarios = @(
     },
     @{
         Name       = "coreex-cosmos-no-outbox"
-        Template   = "coreex"
-        Parameters = @{
-            "data-provider"        = "Cosmos"
-            "messaging-provider"   = "ServiceBus"
-            "refdata-enabled"      = "true"
-            "outbox-enabled"       = "false"
-            "rop-enabled"          = "false"
-        }
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "false"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Cosmos"; "refdata-enabled" = "true"; "outbox-enabled" = "false" } }
+        )
         TestPath   = "test-coreex-cosmos-no-outbox"
         Verify     = @{
             FilesPresent = @(
                 "src/App.Infrastructure/App.Infrastructure.csproj"
-                "tools/App.Database/App.Database.csproj"
             )
+            FilesAbsent = @("tools/App.CodeGen")
         }
         Build      = $true
     },
@@ -944,6 +1115,7 @@ $testScenarios = @(
         Name       = "coreex-cosmos-full-stack"
         Steps      = @(
             @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Cosmos"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
             @{ Template = "coreex-api"; Name = "App.Api"; Parameters = @{ "data-provider" = "Cosmos"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
             @{ Template = "coreex-relay"; Name = "App.Relay"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true" } }
             @{ Template = "coreex-subscribe"; Name = "App.Subscribe"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "true"; "outbox-enabled" = "true" } }
@@ -991,6 +1163,7 @@ $testScenarios = @(
         # register a Cosmos event publisher and Service Bus becomes the default IEventPublisher.
         Steps      = @(
             @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Cosmos"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
             @{ Template = "coreex-api"; Name = "App.Api"; Parameters = @{ "data-provider" = "Cosmos"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
             @{ Template = "coreex-relay"; Name = "App.Relay"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "false" } }
             @{ Template = "coreex-subscribe"; Name = "App.Subscribe"; Parameters = @{ "data-provider" = "Cosmos"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
@@ -1015,6 +1188,7 @@ $testScenarios = @(
         # and Service Bus as a non-default publisher, even when --outbox-enabled false.
         Steps      = @(
             @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "SqlServer"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "SqlServer"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
             @{ Template = "coreex-subscribe"; Name = "App.Subscribe"; Parameters = @{ "data-provider" = "SqlServer"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "false"; "outbox-enabled" = "false" } }
         )
         TestPath   = "test-subscribe-no-outbox-sqlserver"
@@ -1339,6 +1513,32 @@ public class ProductFunctionsTests
         }
     },
     @{
+        Name = "coreex-codegen-reference-data"
+        Steps = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "Postgres"; "messaging-provider" = "None"; "refdata-enabled" = "true"; "outbox-enabled" = "false"; "rop-enabled" = "false" } }
+            @{ Template = "coreex-database"; Name = "App.Database"; Parameters = @{ "data-provider" = "Postgres"; "refdata-enabled" = "true"; "outbox-enabled" = "false" } }
+            @{ Template = "coreex-codegen"; Name = "App.CodeGen"; Parameters = @{ "refdata-enabled" = "true"; "data-provider" = "Postgres" } }
+        )
+        TestPath = "test-codegen-refdata"
+        BeforeBuild = {
+            param($testDir)
+            Push-Location (Join-Path $testDir "tools/App.CodeGen")
+            try {
+                & dotnet run -c Debug
+                if ($LASTEXITCODE -ne 0) { throw "Scaffolded reference-data generation failed." }
+            }
+            finally { Pop-Location }
+        }
+        Build = $true
+        # Build the solution, not just Test.Unit: Test.Unit does not reference Infrastructure, where the generated repository lives.
+        Verify = @{
+            FilesPresent = @("tools/App.CodeGen/ref-data.yaml")
+            FileContains = @{ "tools/App.CodeGen/ref-data.yaml" = "apiProjectPath: ../../src/App.Api" }
+        }
+        VerifyBuild = @{ FilesPresent = @("src/App.Application/ReferenceDataProvider.g.cs", "src/App.Infrastructure/Repositories/ReferenceDataRepository.g.cs") }
+        AfterBuild = { param($testDir); Assert-PackagePolicy (Join-Path $testDir "tools/App.CodeGen/App.CodeGen.csproj") $true }
+    },
+    @{
         Name = "coreex-codegen-inline-files"
         Steps = @(
             @{ Template = "coreex-functions"; Name = "Example.Files.Functions"; Parameters = @{ "shared-core" = "false" } }
@@ -1519,15 +1719,19 @@ function Invoke-Assertion {
     if ($Verify.FileContains) {
         foreach ($rel in $Verify.FileContains.Keys) {
             $full = Join-Path $TestDir $rel
-            $needle = $Verify.FileContains[$rel]
             if (-not (Test-Path $full)) {
                 Write-Fail "MISSING (content check): $rel"
                 $Failures.Value += "File missing for content check: $rel"
-            } elseif ((Get-Content $full -Raw).Contains($needle)) {
-                Write-Pass "Content '$needle': $rel"
-            } else {
-                Write-Fail "CONTENT NOT FOUND '$needle' in $rel"
-                $Failures.Value += "Expected '$needle' in $rel"
+                continue
+            }
+            $content = Get-Content $full -Raw
+            foreach ($needle in $Verify.FileContains[$rel]) {
+                if ($content.Contains($needle)) {
+                    Write-Pass "Content '$needle': $rel"
+                } else {
+                    Write-Fail "CONTENT NOT FOUND '$needle' in $rel"
+                    $Failures.Value += "Expected '$needle' in $rel"
+                }
             }
         }
     }
@@ -1535,15 +1739,19 @@ function Invoke-Assertion {
     if ($Verify.FileNotContains) {
         foreach ($rel in $Verify.FileNotContains.Keys) {
             $full = Join-Path $TestDir $rel
-            $needle = $Verify.FileNotContains[$rel]
             if (-not (Test-Path $full)) {
                 Write-Fail "MISSING (negative content check): $rel"
                 $Failures.Value += "File missing for negative content check: $rel"
-            } elseif (-not (Get-Content $full -Raw).Contains($needle)) {
-                Write-Pass "Absent content '$needle': $rel"
             } else {
-                Write-Fail "CONTENT SHOULD NOT BE PRESENT '$needle' in $rel"
-                $Failures.Value += "Expected '$needle' absent from $rel"
+                $content = Get-Content $full -Raw
+                foreach ($needle in $Verify.FileNotContains[$rel]) {
+                    if (-not $content.Contains($needle)) {
+                        Write-Pass "Absent content '$needle': $rel"
+                    } else {
+                        Write-Fail "CONTENT SHOULD NOT BE PRESENT '$needle' in $rel"
+                        $Failures.Value += "Expected '$needle' absent from $rel"
+                    }
+                }
             }
         }
     }

@@ -1,7 +1,17 @@
+// #if has-data-provider
+using solution-name.Infrastructure.Repositories;
+
+// #endif
 namespace app-name.Subscribe;
 
+/// <summary>
+/// Configures the subscriber host.
+/// </summary>
 public class Program
 {
+    /// <summary>
+    /// Runs the subscriber host.
+    /// </summary>
     private static void Main(string[] args)
     {
         // Create the web builder.
@@ -148,15 +158,15 @@ public class Program
         // Configure the pipeline/middleware (order is important).
         app.UseCoreExExceptionHandler();
         app.UseHttpsRedirection();
-        // app.UseAuthentication();   // TODO: register an authentication scheme (builder.Services.AddAuthentication(...)) then uncomment.
+        // app.UseAuthentication();   // TODO: Before running outside Development, register an authentication scheme for the management endpoints and uncomment this line.
         app.UseExecutionContext();
         app.UseAuthorization();
         app.MapControllers();
 
         app.UseOpenApi();
         app.UseSwaggerUi();
-        app.MapHealthChecks();   // Secure by default: detailed endpoints are disabled unless explicitly enabled (HealthCheckOptions.AreDetailedEndpointsEnabled) and secured (detailedGroupConfigure, e.g. g => g.RequireAuthorization()); basic live/startup/ready checks stay anonymous for orchestrator probes.
-        app.MapHostedServices(/* groupConfigure: g => g.RequireAuthorization() */);         // Pause/resume management endpoints are admin-only and must be secured.
+        app.MapHealthChecks();   // Basic live/startup/ready probes are anonymous; opt-in detailed endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HealthChecks").
+        app.MapHostedServices(); // Pause/resume management endpoints require authorization unless allowed anonymously in Development (see "CoreEx:AspNetCore:HostedServices").
 
         // Run the application.
         app.Run();

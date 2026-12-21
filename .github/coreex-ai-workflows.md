@@ -30,7 +30,7 @@ This folder contains the AI artefacts that give GitHub Copilot and Claude Code a
 
 The agent uses a local doc cache installed by `dotnet new coreex-ai` and refreshed by `/coreex-docs-sync` to avoid live GitHub fetches on every question. It includes all 23 CoreEx package guides, distinguishing packages referenced by the project from ones it could adopt. See the [agent README](./agents/README.md) for the resolution flowchart, cache structure, and adoption guide.
 
-For business workflows, start with the [messaging decision guide](/.github/docs/coreex/messaging.md#choosing-the-mechanism) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/messaging.md#choosing-the-mechanism)), then use the [Durable Task guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) if the process needs a durable coordinator. Subscriber skills cover message handling and handoff, not implementing the orchestration; there is no dedicated worker template.
+For business workflows, start with the [messaging decision guide](/.github/docs/coreex/messaging.md#choosing-the-mechanism) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/messaging.md#choosing-the-mechanism)), then use the [Durable Task guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) if the process needs a durable coordinator. Subscriber skills cover message handling and handoff, not implementing the orchestration; scaffold the worker with `coreex-orchestrator` and use the orchestration skills for workflow behavior.
 
 ## Instructions
 
@@ -61,7 +61,7 @@ Three artefact types cooperate, each with a distinct job:
 
 - **Instruction** (`instructions/*.instructions.md`) — invariant rules that are *auto-injected* whenever an edited file matches the instruction's `applyTo` glob. You never invoke them; they passively shape every edit to a matching file.
 - **Skill** (`skills/coreex-*/`) — a reasoning *workflow* you invoke explicitly to create or modify something. Each skill owns a `SKILL.md`; longer workflows also use `references/`. GitHub Copilot invokes a skill directly by reading `SKILL.md`; Claude Code requires the matching `.claude/commands/coreex-<x>.md` thin wrapper (see below) for `/coreex-<x>` to work.
-- **Prompt** (`prompts/coreex-*.prompt.md`) — the GitHub Copilot entry point that *delegates to the matching skill's workflow*. All L1/L2 workflows plus bootstrap and scaffold have matching prompts; `coreex-docs-sync` is invoked directly as a skill.
+- **Prompt** (`prompts/coreex-*.prompt.md`) — the GitHub Copilot entry point that *delegates to the matching skill's workflow*. All L1/L2 workflows plus bootstrap, scaffold and review have matching prompts; `coreex-docs-sync` is invoked directly as a skill.
 - **Claude command** (`.claude/commands/coreex-*.md`) — the Claude Code entry point, mirroring the prompt's role: a thin wrapper ("Read `.github/skills/coreex-<x>/SKILL.md` and follow it") that makes `/coreex-<x>` work in Claude Code. Every `coreex-*` skill ships one, 1:1 by name — this is what gives Claude Code and Copilot equivalent slash-command coverage over the same skill catalog.
 
 **Feature Configuration.** A CoreEx solution's project-wide choices — `data-provider`, `refdata-enabled`, `rop-enabled`, `outbox-enabled`, `messaging-provider` — are persisted in the solution-root `AGENTS.md` **Feature Configuration** block. Skills read that block before asking anything, so recorded decisions are not re-prompted from one skill to the next. Whether a Domain layer is present is inferred from the existence of the `src/*.Domain/` project rather than a flag, since the Domain layer is now an independent addon template (`coreex-domain`).
@@ -77,15 +77,16 @@ A version mismatch between the installed AI-asset bundle (`.github/docs/coreex/m
 
 ### Command catalog
 
-The consumer bundle contains **25 CoreEx skills** (18 L1, four L2, bootstrap, scaffold, and docs-sync), **24 prompt wrappers**, **26 Claude commands** (one per skill plus expert guidance), **14 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
+The consumer bundle contains **28 CoreEx skills** (19 L1, five L2, review, bootstrap, scaffold, and docs-sync), **27 prompt wrappers**, **29 Claude commands** (one per skill plus expert guidance), **14 scoped instructions** plus the consumer global instruction, and one expert agent. The two generic repository-only skills below are not shipped by `coreex-ai`.
 
 | Command | Type | What it does |
 |---------|------|-------------|
-| [`CoreEx.Template`](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Template/README.md) | Template pack | Deterministic full-domain scaffolding (`coreex`), repository/Test.Common baseline without business layers (`coreex-solution`), independently deployable hosts including Functions, and standalone design-time tooling (`coreex-codegen`). Always install an explicit version matching CoreEx; `coreex-ai` installs instructions, prompts, skills, expert agent, Claude commands and cached docs as one version-pinned bundle. |
+| [`CoreEx.Template`](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Template/README.md) | Template pack | Deterministic business-layer scaffolding (`coreex`), Database and CodeGen tools (`coreex-database`, `coreex-codegen`; with a local provider and reference data, the generated `Test.Unit` needs Database), repository/Test.Common baseline without business layers (`coreex-solution`), and independently deployable hosts including Functions. Always install an explicit version matching CoreEx; `coreex-ai` installs instructions, prompts, skills, expert agent, Claude commands and cached docs as one version-pinned bundle. |
 | [`/acquire-codebase-knowledge`](./skills/acquire-codebase-knowledge/README.md) | Skill | Maps an unfamiliar codebase and produces seven structured onboarding documents. Generic (no CoreEx dependency) and framework-repo-only — not copied into consumer repos by `dotnet new coreex-ai`. |
-| [`/coreex-scaffold`](./skills/coreex-scaffold/README.md) · [prompt](./prompts/coreex-scaffold.prompt.md) | Skill + prompt | Guides greenfield and reviewed existing-project scaffolding: full domains, standalone `coreex-solution`/Test.Common, Functions reference wiring, and independent `coreex-codegen` tooling. |
+| [`/coreex-scaffold`](./skills/coreex-scaffold/README.md) · [prompt](./prompts/coreex-scaffold.prompt.md) | Skill + prompt | Guides greenfield and reviewed existing-project scaffolding: full domains, Database/CodeGen tools, standalone `coreex-solution`/Test.Common, and Functions reference wiring. |
 | [`/coreex-bootstrap`](./skills/coreex-bootstrap/SKILL.md) · [prompt](./prompts/coreex-bootstrap.prompt.md) | Skill + prompt | Initializes root guidance in a blank repository after `coreex-ai`, then chains to `coreex-scaffold`. |
 | [`/coreex-docs-sync`](./skills/coreex-docs-sync/README.md) | Skill | Refreshes the whole AI asset bundle (instructions, skills, prompts, agent, `.claude/commands/`, and the `.github/docs/coreex/` docs cache) as one version-pinned `dotnet new coreex-ai --force` reinstall, matching the project's referenced `CoreEx` NuGet version. No live GitHub `main` fetch. |
+| [`/coreex-review`](./skills/coreex-review/SKILL.md) · [prompt](./prompts/coreex-review.prompt.md) | Skill + prompt | Read-only conformance review of completed work: expected artefacts, required test coverage, convention alignment and build/test evidence, reported as cited, severity-ranked findings routed to the owning skills. Best run in a fresh session after L1/L2 work or as a pull-request reviewer. |
 | [`/aspire`](./skills/aspire/README.md) | Skill | Orchestrates Aspire distributed apps locally: start, stop, logs, debug. Generic (wraps the Aspire CLI, no CoreEx dependency) and framework-repo-only — not copied into consumer repos by `dotnet new coreex-ai`. |
 
 #### Per-capability skills (L1)
@@ -112,10 +113,11 @@ Each skill adds or modifies one capability in an existing solution. Invoke it as
 | [`coreex-test-subscribe`](./skills/coreex-test-subscribe/) | Subscriber tests |
 | [`coreex-test-relay`](./skills/coreex-test-relay/) | Outbox relay tests |
 | [`coreex-aspire`](./skills/coreex-aspire/) | Aspire AppHost wiring, service-bus topology, MockHost stubs, and `Test.Aspire` E2E tests |
+| [`coreex-orchestration`](./skills/coreex-orchestration/) | Replay-safe Durable Task workflows, retry-safe activities, task registration, and in-memory tests |
 
 #### End-to-end workflow skills (L2)
 
-Four skills orchestrate a complete vertical slice by gathering all context upfront and invoking the appropriate L1 skills in sequence — no repeated questions. They are **creation-only** — modifications to an existing entity or subscriber always target the relevant L1 skill directly.
+These skills orchestrate a complete new slice by gathering context upfront and invoking the appropriate L1 skills in sequence. Changes to an existing entity, subscriber, or workflow target the relevant L1 skill directly.
 
 | Skill / prompt | What it orchestrates |
 |----------------|---------------------|
@@ -123,6 +125,7 @@ Four skills orchestrate a complete vertical slice by gathering all context upfro
 | [`coreex-subscriber-e2e`](./skills/coreex-subscriber-e2e/) | New event subscriber (data-sync / business-process; for **commands** use the two command skills below) — contract (if new) → migration + repository (if new entity) → app-service (if needed) → subscriber handler → integration tests |
 | [`coreex-command-publish-e2e`](./skills/coreex-command-publish-e2e/) | Send a **command** to another domain — adapter → transactional call site (outbox vs direct) → `NamedDestinationProvider` queue routing → Test.Common `ServiceBus` queue → API + Relay tests → Aspire E2E |
 | [`coreex-command-subscribe-e2e`](./skills/coreex-command-subscribe-e2e/) | Handle a **command** addressed to this domain — contract (if payload) → migration + repository (if new state) → app-service → subscriber → dedicated keyed command-queue receiver → `ServiceBus` queue → Subscribe tests → Aspire E2E |
+| [`coreex-orchestration-e2e`](./skills/coreex-orchestration-e2e/) | Create a **durable process** — start boundary, worker workflow and activities, optional command/reply hand-offs, and boundary tests |
 
 ## Customising CoreEx AI assets
 

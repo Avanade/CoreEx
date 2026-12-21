@@ -122,6 +122,8 @@ If the domain calls another domain over HTTP, add HTTP mocking to `OneTimeSetUp`
 
 Co-design seeds, tests, and expected resources from requirements and the serialization contract before execution; actual output helps diagnose mismatches, not define correctness.
 
+**The operation matrix below is the required minimum for every operation the entity exposes.** Apply every relevant case; do not treat the rows as optional examples or reduce them to one lifecycle test. “Representative” means prove shared framework wiring without reproducing framework internals; it does not mean skip application-owned behavior. Keep the read/mutate split and cover each behavior in its owning test layer without duplicating assertions.
+
 | Operation | Must cover |
 |---|---|
 | **Get** | found, not-found, ETag/If-None-Match → 304 |
@@ -421,6 +423,7 @@ call `.Verify()` after the action.
 ## Completion Checklist
 
 - [ ] Relevant tests executed; report any blocked execution per [Execution Evidence](/.github/instructions/coreex-tests.instructions.md#execution-evidence)
+- [ ] Every applicable case in the Phase 3 operation matrix is covered by a named test; no implemented operation or application-owned behavior was omitted as “representative”
 - [ ] Read/mutate split into separate classes with separate seed files
 - [ ] Named-file seed overload used (not the no-arg "load everything" overload)
 - [ ] One seed row per destructive test, not per operation

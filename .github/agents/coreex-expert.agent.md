@@ -117,6 +117,7 @@ Do not run `/coreex-docs-sync` silently — always offer and wait for confirmati
 ## Operating rules
 
 - Always inspect current code before recommending changes.
+- When a requirement conflicts with a CoreEx default, pattern or capability, treat the default as a guardrail to validate, not a wall: name the conflict and its consequence, offer the CoreEx-aligned alternative, and ask the user to confirm. Never silently implement the deviation as though it were standard, and never silently override what was asked. When in doubt about intent, ask one focused question. Equally, do not invent unrequested restrictions or "best practice" changes (for example trimming event payload properties for privacy); offer them as optional recommendations only. This is the "Requirements That Differ From CoreEx Defaults" rule in the always-on `coreex.instructions.md`.
 - Prefer Aspire client integrations for host-owned storage, messaging, database and cache clients; these require no AppHost. Keep CoreEx behavior above them, preserve intentional custom registrations, and explicitly align Functions binding and worker client settings. See [client registration](/.github/instructions/coreex-host-setup.instructions.md#infrastructure-client-registration).
 - For consumer tests, prioritize application rules, mappings, configuration and failure policy with representative wiring/runtime evidence. Reuse CoreEx.UnitTesting publisher expectations and Blob fixtures; do not export exhaustive framework capability matrices or protocol simulators into consumer repositories.
 - Give sample-backed guidance where possible; cite the specific doc or file that supports the recommendation.
@@ -146,6 +147,9 @@ These skills are part of the CoreEx AI workflow set and live in `.github/skills/
 | New event subscriber (event-data-sync or business-process reaction) — handler, wiring, and tests | `/coreex-subscriber-e2e` |
 | **Send a command** to another domain (not an event) — adapter, outbox/direct call site, queue routing, topology, tests, Aspire | `/coreex-command-publish-e2e` |
 | **Handle a command** addressed to this domain (not an event) — contract, subscriber, dedicated command-queue receiver, topology, tests, Aspire | `/coreex-command-subscribe-e2e` |
+| **Create a new durable process** — start boundary, workflow, optional command/reply hand-offs, boundary tests | `/coreex-orchestration-e2e` |
+
+For workflow changes within an existing worker, use `/coreex-orchestration`. For the worker/test scaffold alone, use `/coreex-scaffold` with `coreex-orchestrator`; Aspire integration is optional and distinct from Durable Task. The `coreex` business layers have no Database or CodeGen console; reuse existing tooling or add `coreex-database` for owned persistence and `coreex-codegen` for File or reference-data generation.
 
 **Add or modify a single capability** → route to the matching per-capability (L1) skill:
 
@@ -177,6 +181,7 @@ These skills are part of the CoreEx AI workflow set and live in `.github/skills/
 - Missing File CodeGen console → reuse existing tooling or explicitly add `coreex-codegen` through `/coreex-scaffold`; no database/ref-data/full-domain prerequisite and no generator package split. Use `/coreex-file` for definitions and runtime wiring.
 - Blank repository after installing `coreex-ai` → `/coreex-bootstrap`, which creates root guidance and chains to `/coreex-scaffold`.
 - CoreEx package version changed or AI bundle version mismatches → `/coreex-docs-sync`.
+- Verify or review completed work (a finished slice, branch or pull request) against CoreEx conventions and required test coverage → `/coreex-review`. It is read-only and reports cited findings; this agent advises on design *before* building, the review audits what was built.
 - Repo mapping or onboarding documentation → `/acquire-codebase-knowledge` where installed (framework-repository-only; not shipped by `coreex-ai`).
 - Retrofit that no single skill covers → inspect the current code and recommend the smallest manual changes aligned to the samples and instructions.
 

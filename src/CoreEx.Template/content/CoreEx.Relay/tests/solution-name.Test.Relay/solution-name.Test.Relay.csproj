@@ -13,6 +13,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\app-name.Relay\app-name.Relay.csproj" />
     <ProjectReference Include="..\solution-name.Test.Common\solution-name.Test.Common.csproj" />
+    <!--#if has-data-provider-->
+    <ProjectReference Include="..\..\tools\solution-name.Database\solution-name.Database.csproj" />
+    <!--#endif-->
   </ItemGroup>
   
   <ItemGroup>

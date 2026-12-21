@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Microservice", "Domain" ],
+  "classifications": [ "CoreEx", "Solution", "Domain", "DDD" ],
   "identity": "CoreEx.Domain",
-  "name": "CoreEx Domain layer",
-  "description": "A Domain layer project for a CoreEx domain-based microservice. Add when domain complexity warrants domain-driven design — run after dotnet new coreex and wire into the solution via dotnet sln add.",
+  "name": "CoreEx Domain Layer (DDD)",
+  "description": "Adds a Domain project for domain-driven design to existing CoreEx business layers. Run after coreex, then register it with dotnet sln add.",
   "shortName": "coreex-domain",
   "tags": {
     "language": "C#",

@@ -1,0 +1,7 @@
+#> Template guidance: delete every '#>' line once real data is added; the rules live in the CoreEx skills/instructions.
+#> Test-owned reference data for validator unit tests; this domain has no Database project to supply a canonical seed.
+#> Add one group per reference data type, e.g.:
+#> ref-data:
+#>   - $^Type:
+#>       - CODE: Text
+ref-data: []

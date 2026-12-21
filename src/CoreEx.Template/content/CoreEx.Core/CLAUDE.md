@@ -1,11 +1,5 @@
-# AI Context
+@AGENTS.md
+@.github/instructions/coreex.instructions.md
+@.github/instructions/coreex-conventions.instructions.md
 
-Run `dotnet new coreex-ai` at the **repo root** to install CoreEx AI workflow assets for this domain.
-
-Once installed, the following are available in `.github/`:
-
-- `instructions/` — CoreEx coding conventions, application services, validators, repositories, host setup, tests, etc.
-- `prompts/coreex-scaffold.prompt.md` — guided solution scaffolding via `/coreex-scaffold`
-- `agents/coreex-expert.agent.md` — architecture guidance via `/coreex-expert`
-
-For monorepos where CoreEx lives under a subfolder, pass `--app-folder <relative-path>` to scope the instruction files appropriately.
+Use the installed `/coreex-scaffold` workflow to add hosts or tooling, the `/coreex-*` skills to implement capabilities, and `/coreex-expert` for architecture guidance. If `.github/instructions/` is absent, install the AI bundle from the CoreEx.Template release matching this solution's CoreEx version by running `dotnet new coreex-ai` at the repository root (add `--app-folder <path>` for a monorepo).

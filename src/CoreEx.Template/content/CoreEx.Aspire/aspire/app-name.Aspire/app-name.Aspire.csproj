@@ -32,5 +32,8 @@
     <!--#if has-subscribe-->
     <ProjectReference Include="..\..\src\solution-name.Subscribe\solution-name.Subscribe.csproj" />
     <!--#endif-->
+    <!--#if has-orchestrator-->
+    <ProjectReference Include="..\..\src\solution-name.Orchestrator\solution-name.Orchestrator.csproj" />
+    <!--#endif-->
   </ItemGroup>
 </Project>

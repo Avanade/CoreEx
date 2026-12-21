@@ -60,7 +60,7 @@ For Durable Task, exercise workflow decisions and application-owned effects in t
 
 ## Execution Evidence
 
-Maintain relevant tests alongside behavior changes without a separate permission round. Respect an explicit tests-excluded or deferred scope and report the resulting coverage gap; do not expand into unrelated test suites.
+Maintain relevant tests alongside behavior changes without a separate permission round. Respect an explicit tests-excluded or deferred scope and report the resulting coverage gap; do not expand into unrelated test suites. For the feature in scope, its applicable test matrix is a minimum deliverable: generic advice to use focused or representative tests does not authorize omitting a required application-owned behavior. “Do not duplicate” means assert a behavior in its owning layer once, not leave it untested.
 
 Run the relevant tests after creating or modifying them, using the narrowest project/filter that covers the change. A successful build or an existing test class does not prove behavior. If a required database, cache, broker, or emulator is unavailable, name the blocking dependency and report the affected tests as unverified, not passed; do not weaken assertions or substitute mocks for owned infrastructure to manufacture a pass.
 
@@ -72,20 +72,20 @@ Avoid overlapping `dotnet test` commands that build shared project references in
 
 ## Test Responsibility — what goes where (do not duplicate)
 
-Test application-owned rules, mappings, configuration and failure decisions, not every permutation of CoreEx, Azure SDK or .NET behavior. Trust standard framework capabilities; use representative integration checks to prove the application wires them correctly. Expand coverage for custom extensions, regressions or explicit interoperability requirements. The framework repository itself owns exhaustive tests of its framework implementations; do not copy those matrices or their transport simulators into consumer projects.
+Test application-owned rules, mappings, configuration and failure decisions, not every permutation of CoreEx, Azure SDK or .NET behavior. Trust standard framework capabilities; use representative integration checks to prove shared wiring, while still covering every in-scope application behavior required by the relevant matrix or explicit requirement. Expand beyond that floor for custom extensions, regressions or interoperability requirements. The framework repository itself owns exhaustive tests of its framework implementations; do not copy those matrices or their transport simulators into consumer projects.
 
 For conventional API solutions, Test.Api and Test.Unit have **distinct, non-overlapping jobs** below. For Functions solutions, put the equivalent host-boundary/intra-domain assertions in Test.Functions, keep pure component coverage separate and use runtime tests only for boundaries invocation cannot prove. Decide where a behaviour belongs by what it needs to exercise, and assert it in **one** place only.
 
 | Concern | Where | Why |
 |---|---|---|
 | **Service orchestration & repository logic** — CRUD round-trips, identifier assignment on create, persistence + mapping, query/filter behaviour, **soft-delete filtering**, eventing (outbox subject/destination), concurrency (ETag/`If-Match`), idempotency, error→HTTP mapping (404/409/412/428) | **`*.Test.Api`** (intra-domain integration) | These are *integration* behaviours — they only have meaning over the real DB/cache/outbox and the real host pipeline. Mocking them would test the mock, not the system. |
-| **Isolated component logic** — **validators**, pure mappers, calculations, value-conversion helpers, and other logic with no infrastructure dependency | **`*.Test.Unit`** | Fast, focused, no DB. Cover application-owned branches and representative configured rules, not permutations of built-in validators. |
+| **Isolated component logic** — **validators**, pure mappers, calculations, value-conversion helpers, and other logic with no infrastructure dependency | **`*.Test.Unit`** | Fast, focused, no DB. Cover every application-owned rule/branch and configured behavior in scope; do not reproduce permutations of built-in validators. |
 
 **Do not repeat the same assertion in both projects.** Concretely:
 
 - **Private inline response validators** are covered through `*.Test.Unit/Clients/{ExternalDomain}/{External}HttpClientTests.cs`, using mocked HTTP responses. Assert missing/invalid consumed fields produce `HttpRequestException` with exact inner validation messages, and valid minimal responses succeed; do not expose private rules or create standalone validator tests. For cached adapters, prove an invalid 2xx payload is not cached by replacing it with a valid one and retrying.
 
-- **Validator rules** belong in unit tests: cover custom/conditional branches and representative success/error cases for the application's configuration, not every built-in rule permutation. In the API tests, do **not** re-enumerate them — assert **one** representative `AssertBadRequest()` + `AssertErrors(...)` case to confirm the validator is *wired into the pipeline*, then move on. **But `AssertErrors` is an exact match — not a subset.** It fails unless the listed errors are **exactly** the set the input produces (none missing, none extra). So "one representative case" means **craft the input to produce exactly the errors you assert** — e.g. send a value valid in every respect *except* the one rule under test — rather than posting an empty object (which fires *all* mandatory errors) and listing only some. (See the validators guidance — "Unit Tests".)
+- **Validator rules** belong in unit tests: cover a valid baseline, required-field failures, and the failure of every application-owned rule or distinct conditional/business branch; cover meaningful passing alternatives where rules are optional or conditional. Do not reproduce permutations of built-in framework rules. API tests do **not** re-enumerate validator rules — assert **one** representative `AssertBadRequest()` + `AssertErrors(...)` case to confirm pipeline wiring only. That single wiring case does not replace the required unit-test coverage. **`AssertErrors` is an exact match, not a subset**: list every error the crafted input produces and no others. (See the validators guidance — "Unit Tests".)
 - **Service/repository behaviour** is proven in the **API tests** over the real database. Do **not** re-create it in unit tests with a mocked repository/UoW — that would assert the mock's configured behaviour, not the real persistence/mapping/eventing. The narrow mutation-publication boundary exception below does not replace that coverage.
 - When a behaviour *could* sit in either, prefer the layer that exercises it **without mocking the thing under test**: validator → unit; anything touching the DB, cache, outbox, or HTTP pipeline → API.
 
@@ -181,7 +181,7 @@ This is already the pattern behind the seed-file/`^N`-row system throughout this
 
 Outside these three, if a test's `Data/*.seed.yaml` row could exist in that state in production, seed it there. Watch for the sharp edge: a hand-authored seed row asserting a state (e.g. `status: Confirmed`) must be a state the business logic could actually produce — don't seed a combination of columns the domain's own transitions would never leave behind, or the test silently stops reflecting reality.
 
-Use **one read dataset and one mutate dataset per domain** — `read-data.seed.yaml` and `mutate-data.seed.yaml` — shared across all of the domain's entities to avoid duplication. The relevant test class loads its dataset by name in `[OneTimeSetUp]`:
+Use **one read dataset and one mutate dataset per domain** — `read-data.seed.yaml` and `mutate-data.seed.yaml` — shared across all of the domain's entities to avoid duplication. When adding the first rows, delete the template's `#>` guidance lines. The relevant test class loads its dataset by name in `[OneTimeSetUp]`:
 
 ```csharp
 await Test.MigrateSqlServerDataAsync<TestData>(["read-data.seed.yaml"], DbMigration.ConfigureMigrationArgs);   // or MigratePostgresDataAsync / MigrateCosmosDataAsync provider-specifically
@@ -308,7 +308,7 @@ public partial class EmployeeMutateTests
 
 > **Creation procedure → skill.** Co-designing the seed, tests, and expected resources (seed first → tests next →
 > resources last, so all three agree) is driven by the [`coreex-test-api`](/.github/skills/coreex-test-api/SKILL.md)
-> skill. The coverage those tests must achieve is invariant:
+> skill. The coverage those tests must achieve is a minimum invariant, not an optional example list:
 >
 > Cover, per operation: **Get** (found, not-found, ETag/not-modified); **Query** (filter, order, paging, field selection); **Create** (success + Location + outbox event, bad-data validation, duplicate/conflict, idempotency-key); **Update** (success + ETag/concurrency, not-found); **Patch** (merge success, not-found); **Delete** (idempotent — always 204, never 404): **get → delete → get → delete** = exists → 204+event → now 404 → 204 with **no** event. Assert outbox events on mutating success paths (provider-specific `ExpectXxxOutboxEvents`) and `ExpectNoXxxOutboxEvents` on failure paths.
 
@@ -651,11 +651,11 @@ Use **`Test.Http<T>()`** when you need the deserialized response `.Value` (e.g. 
 
 ### Test host configuration — leave appsettings alone
 
-Do **not** create or edit `appsettings*.json` (including `appsettings.unittest.json`) for API tests. The test host runs via `WebApplicationFactory`, which loads the host's **Development** settings automatically — connection strings, cache, messaging, etc. are already wired. There is nothing for the agent to configure here.
+The test host runs via `WebApplicationFactory`, which loads the host's **Development** settings automatically — connection strings, cache, messaging, etc. are already wired. The template also ships an `appsettings.unittest.json` per test project (a supported UnitTestEx overlay, copied to output) so test-specific settings such as logging levels can evolve independently of the host. Keep it; do not delete it or treat it as a defect. Do **not** add or edit settings for a feature by default — change `appsettings.unittest.json` only when a test genuinely needs configuration that differs from Development, and never duplicate connection strings there.
 
 ## Resource-Based JSON Assertions
 
-Expected response bodies live in `Resources/` as `.res.json` files. Reference them by dot-separated path. Exclude volatile fields as extra parameters:
+For full-body response checks, prefer expected bodies in `Resources/` as `.res.json` files, referenced by dot-separated path. This is a useful convention, not a requirement: typed fluent assertions are equally valid when they verify the material response fields and required behavior. Do not add a resource file merely to satisfy convention if the typed assertions already provide clear, complete coverage. Exclude volatile fields as extra parameters:
 
 ```csharp
 .AssertJsonFromResource("ReadTests.Product_Get_Found.res.json", "etag", "changelog");
@@ -867,7 +867,7 @@ var e = new Employee { FirstName = "Jo", LastName = "Bloggs", Gender = ... };
 
 ### Coverage
 
-Add as many `[Test]` methods as needed for meaningful coverage — confirm both **error** and **success** outcomes. Focus on the validator's own decisions: `Mandatory`/presence where it matters, **inter-field relationships** (`DependsOn`, conditional `When*` rules, cross-property compares), custom `OnValidateAsync` logic, and reference-data **valid vs not-valid** — construct inputs that hit each branch. Prefer clear, scenario-named methods over `[TestCase]`. Aim for coverage that is genuinely representative rather than mirroring any prior hand-crafted set.
+Treat the validator's configured application rules as the required coverage set, not a sample menu. Start with one valid baseline; when required rules exist, assert missing required fields; then cover the failing outcome of every application-owned rule and each distinct conditional/business branch. Add passing alternatives for optional and conditional rules where relevant. Include cross-field relationships (`DependsOn`, conditional `When*` rules, compares), custom `OnValidateAsync` logic, and reference-data valid vs not-valid when configured. Use parameterized cases when they make related rule inputs or outcomes clearer; a few tests may assert multiple errors only when the exact expected set is clear.
 
 **Skip framework-guaranteed constraints.** Do **not** write boundary tests for **length** rules (`MaximumLength`, `MinimumLength`, `Length`, `String`) — assume the declared length logic works (as with reference-data active/inactive). Such tests only re-prove built-in CoreEx behaviour and add fiddly string-padding for no real coverage; spend the effort on the conditional/business logic instead.
 
@@ -958,7 +958,7 @@ Test.Http()
 
 ## NUnit Attributes
 
-Use `[Test]` on individual test methods. UnitTestEx 7's framework-neutral base classes do not declare `[TestFixture]`; NUnit discovers suitable classes from their test methods, or use `[TestFixture]` explicitly when needed. Do not use `[TestCase]` for integration tests — use separate named methods for clarity.
+Use `[Test]` on individual test methods. UnitTestEx 7's framework-neutral base classes do not declare `[TestFixture]`; NUnit discovers suitable classes from their test methods, or use `[TestFixture]` explicitly when needed. Use `[TestCase]` for related scenarios that share setup and assertion logic and differ only by inputs or expected values; this applies to integration tests too. Give cases a descriptive `TestName` when the argument values do not clearly identify the scenario. Use separate named methods when setup, behavior, or assertions materially differ.
 
 ## Naming Tests
 
@@ -975,7 +975,6 @@ Basket_Checkout_Insufficient_Quantity
 
 ## Do Not
 
-- Do not use `[TestCase]` for integration tests — create separate named test methods for each scenario.
 - Do not use `UseExpectedSqlServerOutboxPublisher` / `ExpectSqlServerOutboxEvents` in PostgreSQL or Cosmos domain tests — use the provider-correct helpers.
 - Do not use `UseExpectedPostgresOutboxPublisher` / `ExpectPostgresOutboxEvents` in SQL Server or Cosmos domain tests — use the provider-correct helpers.
 - Do not use `UseExpectedCosmosDbOutboxPublisher` / `ExpectCosmosDbOutboxEvents` in relational tests — use the SQL Server/Postgres helpers instead.

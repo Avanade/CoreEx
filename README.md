@@ -189,6 +189,7 @@ The [Contoso reference samples](./samples/README.md) show Products, Shopping, Cu
 | [Tooling Guide](./samples/docs/tooling.md) | Code generation and database lifecycle tooling |
 | [Testing Guide](./samples/docs/testing.md) | Unit, intra-domain, inter-domain, and E2E testing strategy |
 | [Aspire & E2E Guide](./samples/docs/aspire.md) | Local orchestration and cross-domain end-to-end validation |
+| [Configuration Reference](./docs/configuration.md) | Every CoreEx configuration setting with its default, including the secure-by-default endpoint rules |
 
 ## AI
 
@@ -203,7 +204,7 @@ The repository includes an AI workflow set in [`.github/`](./.github/) that give
 | Command | What it does | Claude Code | GitHub Copilot Chat |
 |---------|-------------|-------------|---------------------|
 | [Expert guidance](./.github/agents/README.md) | Architecture, pattern, and design advice | `@coreex-expert` | Agent mode → **CoreEx Expert** |
-| [CoreEx.Template](./src/CoreEx.Template/README.md) | Deterministic full-domain or repository-only scaffolding, hosts and independent CodeGen | `dotnet new install CoreEx.Template::<version>` then the selected `coreex*` templates | Run the same `dotnet new` commands in the terminal |
+| [CoreEx.Template](./src/CoreEx.Template/README.md) | Composable business-layer or repository-only scaffolds, deployable hosts, and Database and CodeGen tools | `dotnet new install CoreEx.Template::<version>` then the selected `coreex*` templates | Run the same `dotnet new` commands in the terminal |
 | [`coreex-ai`](./src/CoreEx.Template/README.md#template-1----coreex-ai-ai-workflow-assets) | Installs this AI workflow set — agents, skills, prompts, instructions — into any repository | `dotnet new coreex-ai` | Run the same `dotnet new` command in the terminal |
 
 **Skills — the AI-augmented building blocks** — per-capability (L1) skills guide changes to a single building block, and end-to-end (L2) skills guide a complete vertical slice. Invoke them as `/coreex-<name>` in Claude Code or via the matching `prompts/coreex-<name>.prompt.md` in Copilot.
@@ -214,6 +215,7 @@ The repository includes an AI workflow set in [`.github/`](./.github/) that give
 | | `coreex-subscriber-e2e` | New event subscriber (data-sync or business-process) — contract, handler, service, and tests — in one guided workflow |
 | | `coreex-command-publish-e2e` | Send a **command** to another domain — adapter, outbox/direct call site, queue routing, Service Bus topology, API + Relay tests, and Aspire E2E |
 | | `coreex-command-subscribe-e2e` | Handle a **command** addressed to this domain — contract, subscriber, dedicated command-queue receiver, topology, Subscribe tests, and Aspire E2E |
+| | `coreex-orchestration-e2e` | Create a **durable process** — start boundary, worker workflow and activities, optional command/reply hand-offs, and boundary tests |
 | | | |
 | Contracts | `coreex-contract` | Hand-authored DTO/entity contracts — root, subordinate, or extending an existing one |
 | | `coreex-refdata` | Reference data types — new entity, extra properties, seed rows, wiring into contracts |
@@ -229,14 +231,16 @@ The repository includes an AI workflow set in [`.github/`](./.github/) that give
 | | `coreex-functions` | Native HTTP/Service Bus/Blob/Timer capabilities and UnitTestEx tests in shared-core or standalone Functions apps |
 | | `coreex-file` | Typed CSV, JSON document and nested JSONL definitions, generated processors, scoped handlers and immutable source adapters |
 | | `coreex-subscriber` | Event/command subscribers in a Subscribe host |
+| | `coreex-orchestration` | Replay-safe Durable Task workflows, retry-safe activities, and in-memory workflow tests |
 | Testing | `coreex-test-api` | Integration tests for an API host |
 | | `coreex-test-subscribe` | Integration tests for a Subscribe host |
 | | `coreex-test-relay` | Integration tests for an Outbox Relay host |
 | | `coreex-aspire` | Aspire AppHost wiring, service-bus topology, MockHost stubs for third-party HTTP, and `Test.Aspire` E2E tests |
+| **Review** | `coreex-review` | Read-only conformance review of completed work — missing artefacts, required test coverage, convention breaches and build/test evidence — with each finding routed to its owning skill |
 
 See the [full skill catalog](./.github/coreex-ai-workflows.md#prompts-skills-and-templates) for full detail on each.
 
-**Bootstrap and maintenance** — [`/coreex-bootstrap`](./.github/skills/coreex-bootstrap/SKILL.md) initializes a blank repository's root guidance and chains to [`/coreex-scaffold`](./.github/skills/coreex-scaffold/README.md) for solution scaffolding. [`/coreex-docs-sync`](./.github/skills/coreex-docs-sync/README.md) refreshes the entire version-pinned AI bundle, not just the docs cache. Together with the twenty-one L1/L2 workflows, these are **24 shipped CoreEx skills**.
+**Bootstrap and maintenance** — [`/coreex-bootstrap`](./.github/skills/coreex-bootstrap/SKILL.md) initializes a blank repository's root guidance and chains to [`/coreex-scaffold`](./.github/skills/coreex-scaffold/README.md) for solution scaffolding. [`/coreex-docs-sync`](./.github/skills/coreex-docs-sync/README.md) refreshes the entire version-pinned AI bundle, not just the docs cache. Together with the twenty-four L1/L2 workflows and `coreex-review`, these are **28 shipped CoreEx skills**.
 
 **Framework-repository-only skills** — [`/acquire-codebase-knowledge`](./.github/skills/acquire-codebase-knowledge/README.md) maps an existing codebase and [`/aspire`](./.github/skills/aspire/README.md) orchestrates Aspire apps locally. Neither is installed by `coreex-ai`.
 

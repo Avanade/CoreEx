@@ -104,6 +104,8 @@ new CreateQueueOptions("{destination}-{domain}") { RequiresSession = true }
 
 Invoke [`coreex-test-subscribe`](../../coreex-test-subscribe/SKILL.md). Per command:
 
+These are required cases when their behavior is in scope, not a pick-list. Assert the successful business effect and every application-owned failure/handled outcome defined by the command contract; include the host-level unsubscribed-subject case once, and verify persisted state/outbox results rather than only `ReceiveAsync`'s return value.
+
 - **Success**: build the command, resolve the **keyed** subscriber, receive it, assert the state change / outbox events:
 
 ```csharp
@@ -137,7 +139,9 @@ When an `aspire/` folder exists, invoke [`coreex-aspire`](../../coreex-aspire/SK
 
 1. `dotnet build` (warnings are errors).
 2. Run the Subscribe test project. Run Aspire only if Docker/Podman infra is available; otherwise say so.
-3. Report: subject, queue name, keys, files created, and anything not verified.
+3. Confirm tests cover every applicable command behavior above, including the success effect and any expected outcome, payload validation, duplicate delivery, or deferred-reply path selected for this command. Test-class presence alone is not validation.
+4. Report: subject, queue name, keys, files created, and anything not verified.
+5. Recommend running [`coreex-review`](../../coreex-review/SKILL.md) on the slice, ideally in a fresh session so the review does not grade its own work.
 
 ## Common Pitfalls
 

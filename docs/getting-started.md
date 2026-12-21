@@ -4,9 +4,9 @@ This guide walks through creating a new CoreEx-based microservice from scratch u
 
 ## What we're building
 
-Throughout this guide we'll build the **People** domain — part of a fictional HR solution for Avanade. The solution name is `Avanade.Hr.People`. We'll scaffold the solution with all defaults, stand up local infrastructure, and implement an **Employee** entity with full CRUD, validation, and tests. We'll then add an Outbox Relay host and a Subscribe host and verify both with the generated integration tests. As an optional extension in step 13, we'll use self-subscription to provision and deactivate identity-provider accounts from employee lifecycle events. This demonstrates asynchronous decoupling within one domain, not only cross-domain integration.
+Throughout this guide we'll build the **People** domain — part of a fictional HR solution for Avanade. The solution name is `Avanade.Hr.People`. We'll scaffold the solution and stand up local infrastructure with a single AI prompt, then implement an **Employee** entity with full CRUD, a paged query endpoint, validation, and tests. We'll then add an Outbox Relay host and a Subscribe host and verify both with the generated integration tests. As an optional extension in step 11, we'll use self-subscription to provision and deactivate identity-provider accounts from employee lifecycle events. This demonstrates asynchronous decoupling within one domain, not only cross-domain integration.
 
-Step 14 adds Aspire for local orchestration and an end-to-end test of that identity lifecycle flow across the running hosts.
+Step 12 adds Aspire for local orchestration and an end-to-end test of that identity lifecycle flow across the running hosts.
 
 By the end you'll have a running, fully tested CoreEx microservice as a foundation to build on.
 
@@ -22,24 +22,21 @@ By the end you'll have a running, fully tested CoreEx microservice as a foundati
 - [1. Create and enter your solution folder](#1-create-and-enter-your-solution-folder)
 - [2. Install the template pack](#2-install-the-template-pack)
 - [3. Install AI workflow assets](#3-install-ai-workflow-assets)
-- [4. Scaffold the solution](#4-scaffold-the-solution)
-- [5. Start the infrastructure](#5-start-the-infrastructure)
-- [6. Open your IDE and AI tooling](#6-open-your-ide-and-ai-tooling)
-- [7–9. Bring your domain to life](#79-bring-your-domain-to-life)
-- [7. Implement your first entity and API host](#7-implement-your-first-entity-and-api-host)
-- [8. Add an Outbox Relay host](#8-add-an-outbox-relay-host)
-- [9. Add a Subscribe host](#9-add-a-subscribe-host)
-- [10. Build and test](#10-build-and-test)
+- [4. Open your IDE and scaffold the solution](#4-open-your-ide-and-scaffold-the-solution)
+- [5–8. Bring your domain to life](#58-bring-your-domain-to-life)
+- [5. Implement your first entity and API host](#5-implement-your-first-entity-and-api-host)
+- [6. Add an Employee query endpoint](#6-add-an-employee-query-endpoint)
+- [7. Add an Outbox Relay host](#7-add-an-outbox-relay-host)
+- [8. Add a Subscribe host](#8-add-a-subscribe-host)
+- [9. Build and test](#9-build-and-test)
 
 **Going further (optional)**
-- [11. Add an Employee query endpoint](#11-add-an-employee-query-endpoint)
-- [12. Add GraphQL query support](#12-add-graphql-query-support)
-- [13. Provision identity accounts asynchronously](#13-provision-identity-accounts-asynchronously)
-- [14. Add Aspire and an end-to-end test](#14-add-aspire-and-an-end-to-end-test)
+- [10. Add GraphQL query support](#10-add-graphql-query-support)
+- [11. Provision identity accounts asynchronously](#11-provision-identity-accounts-asynchronously)
+- [12. Add Aspire and an end-to-end test](#12-add-aspire-and-an-end-to-end-test)
 
 **Reference**
 - [What's next](#whats-next)
-- [Alternative: AI-guided scaffold](#alternative-ai-guided-scaffold)
 
 ---
 
@@ -84,13 +81,13 @@ git init
 
 ## 2. Install the template pack
 
-Resolve the version first: use the exact CoreEx NuGet version referenced by an existing project, or explicitly look up and record the latest stable release for first-time adoption. Always pin the install so the runtime packages and AI assets describe the same release:
+Install the latest release:
 
 ```bash
 dotnet new install CoreEx.Template
-# -- or --
-dotnet new install CoreEx.Template::<version>
 ```
+
+The installed release writes its CoreEx version into the generated `Directory.Packages.props` and the AI assets' `manifest.txt`, so the runtime packages and AI guidance stay in step. When adding templates to an **existing** CoreEx solution instead, pin the version it already references: `dotnet new install CoreEx.Template::<version>`.
 
 Verify installation — you should see the `coreex*` templates listed:
 
@@ -116,47 +113,30 @@ dotnet new coreex-ai --app-folder backend
 
 ---
 
-## 4. Scaffold the solution
+## 4. Open your IDE and scaffold the solution
 
-Run `dotnet new coreex` from inside your solution folder. The folder name is used as the solution name automatically:
+Open the solution folder in your IDE. Step 3 has already installed all the CoreEx AI context — no manual setup is needed.
 
-```bash
-dotnet new coreex
+- **GitHub Copilot Chat:** switch to **Agent** mode. Skills are available as `/coreex-*` commands; select **CoreEx Expert** when you want architecture guidance rather than changes.
+- **Claude Code:** `CLAUDE.md` is pre-configured, so the CoreEx instructions load on startup. Skills are available as `/coreex-*` commands, and `/coreex-expert` provides architecture guidance.
+
+### AI-assisted (recommended)
+
+Make sure Podman (or Docker) is running, then paste the following. `/coreex-bootstrap` creates the root guidance files and chains to `/coreex-scaffold`, which runs the right `dotnet new coreex*` commands for the shape described:
+
+```
+/coreex-bootstrap
+
+Base name Avanade.Hr.People. New domain: PostgreSQL, Azure Service Bus with the transactional outbox, reference data enabled, no Domain layer, no ROP. Do not add any hosts yet; they come later.
+
+Podman is already running. Start the docker-compose infrastructure, apply the database and run CodeGen, then build the solution.
 ```
 
-That's it — accept all defaults. This gives you PostgreSQL, Azure Service Bus, transactional outbox, and reference data code generation out of the box.
+State the shape explicitly as above: the scaffold interview otherwise starts from its own conservative defaults (no local database, no reference data) and asks you one question at a time. The skill restates its derived plan before running anything, and flags any requirement that conflicts with CoreEx defaults rather than silently changing it.
 
-This emits the solution file, `src/`, `tests/`, `tools/`, `docker-compose.yml`, and config files.
+The result is the business layers under `src/` (Contracts, Application, Infrastructure), `tests/` (Test.Common, Test.Unit), the Database and CodeGen tools under `tools/`, `docker-compose.yml`, and the root `README.md`/`AGENTS.md`/`CLAUDE.md`. It is an intentional empty shell: there are no entities, API routes or reference-data types yet. Step 5 implements the first entity.
 
-> **Note:** The scaffold compiles cleanly straight away — `dotnet restore` and `dotnet build` will both succeed. It is, however, an intentional empty shell: the layer structure is in place but there are no entities, no API routes, no EF mappings, and no ref-data types yet. The AI agent in step 7 is what implements your first domain entity and makes the solution functional.
-
-### Available options
-
-If your project requires a different shape, the full option set is:
-
-| Option | Values | Default | Notes |
-|---|---|---|---|
-| `--data-provider` | `SqlServer` · `Postgres` · `None` | `Postgres` | `None` for a facade over an external system |
-| `--messaging-provider` | `ServiceBus` · `None` | `ServiceBus` | Azure Service Bus emulator is wired into `docker-compose.yml` when enabled |
-| `--outbox-enabled` | `true` · `false` | `true` | Transactional outbox — commit events atomically with database writes |
-| `--refdata-enabled` | `true` · `false` | `true` | Reference data code generation from `tools/[name].CodeGen/ref-data.yaml` |
-| `--rop-enabled` | `true` · `false` | `false` | Railway-oriented programming — services return `Result`/`Result<T>` |
-
-> **Need a DDD Domain layer?** `coreex` no longer scaffolds `Domain` directly — run `dotnet new coreex-domain` afterwards to add it as a separate project, wire it into the solution with `dotnet sln <name>.slnx add src/<name>.Domain`, and add a project reference from `Application` to the new `Domain` project: `dotnet add src/<name>.Application/<name>.Application.csproj reference src/<name>.Domain/<name>.Domain.csproj`. Without that last step, Application-layer code cannot use the aggregate types at all. Only add a Domain layer when the entity has real invariants to enforce (state machines, cross-property rules) — most CRUD-style entities don't need it.
-
----
-
-## 5. Start the infrastructure
-
-The generated `docker-compose.yml` contains all local dependencies:
-
-```bash
-# Podman (preferred)
-podman compose up -d
-
-# Docker
-docker compose up -d
-```
+The generated `docker-compose.yml` contains these local dependencies:
 
 | Container | Port(s) | Purpose |
 |---|---|---|
@@ -164,50 +144,59 @@ docker compose up -d
 | `db-sql-server` | 1433 | Service Bus emulator backing store |
 | `redis-cache` | 6379 | Distributed cache |
 | `servicebus-emulator` | 5672, 5300 | Azure Service Bus emulator |
-| `aspire-dashboard` | 18888 (UI), 4317 (OTLP) | OpenTelemetry dashboard — open at http://localhost:18888 |
+| `aspire-dashboard` | 18888 (UI), 4317 (OTLP) | Standalone OpenTelemetry dashboard, not the Aspire AppHost (step 12). Hosts export telemetry to it by default — open at http://localhost:18888 |
 
-> **If reference data is enabled, run CodeGen before your first `dotnet run` on any host — this is not optional.**
-> Until `*.CodeGen` runs, `IReferenceDataRepository` has no DI registration. `dotnet build` still succeeds, but
-> starting any host with `ASPNETCORE_ENVIRONMENT=Development` (the default for IDE launch profiles and most
-> local dev workflows) throws a DI-validation exception at startup: `Unable to resolve service for type
-> '...IReferenceDataRepository'...`. Apply the database migration before running API or other database-backed
-> integration tests; it is optional only when you are building without running the database-backed hosts or tests.
-> The CodeGen step is required whenever reference data is enabled.
-> ```bash
-> dotnet run --project tools/Avanade.Hr.People.Database -- all  # apply initial schema (required before database-backed hosts/tests)
-> dotnet run --project tools/Avanade.Hr.People.CodeGen          # generate ref-data stubs (required before first `dotnet run` on any host, when refdata is enabled)
-> ```
-> The AI agent in step 7 will run these as needed while implementing the domain — this only matters if you (or an IDE) start a host manually before reaching that step.
+### Manual alternative
+
+Run `dotnet new coreex` from inside the solution folder; the folder name is used as the solution name. The defaults configure PostgreSQL, Azure Service Bus, the transactional outbox and reference data:
+
+```bash
+dotnet new coreex
+dotnet new coreex-database -n Avanade.Hr.People.Database --data-provider Postgres --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen -n Avanade.Hr.People.CodeGen --refdata-enabled true --data-provider Postgres
+dotnet sln Avanade.Hr.People.slnx add tools/Avanade.Hr.People.Database/Avanade.Hr.People.Database.csproj --solution-folder tools
+dotnet sln Avanade.Hr.People.slnx add tools/Avanade.Hr.People.CodeGen/Avanade.Hr.People.CodeGen.csproj --solution-folder tools
+```
+
+The Database and CodeGen tools are separate templates. With a local data provider and reference data (the defaults), the generated `Test.Unit` reads its ref-data seed from the Database project, so the solution does **not** build until `coreex-database` is added. This is a scaffold convention, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter. Match each add-on's provider and feature flags to the `coreex` options — `coreex-codegen` defaults to no provider and no reference data, so its flags are required. The generated `README.md` lists the exact commands for the options you chose.
+
+Then start the infrastructure, apply the database and generate the reference-data code:
+
+```bash
+podman compose up -d        # or: docker compose up -d
+cd tools/Avanade.Hr.People.Database && dotnet run -- All && cd ../..
+cd tools/Avanade.Hr.People.CodeGen && dotnet run && cd ../..
+dotnet build
+```
+
+> **Run CodeGen before the first `dotnet run` of any host when reference data is enabled.** Until it runs, `IReferenceDataRepository` has no DI registration. `dotnet build` still succeeds, but starting a host with `ASPNETCORE_ENVIRONMENT=Development` throws a DI-validation exception: `Unable to resolve service for type '...IReferenceDataRepository'`.
+
+#### Available options
+
+If your project requires a different shape, the full `coreex` option set is:
+
+| Option | Values | Default | Notes |
+|---|---|---|---|
+| `--data-provider` | `SqlServer` · `Postgres` · `Cosmos` · `None` | `Postgres` | `None` for a facade over an external system (no Database project needed; `Test.Unit` owns its seed); `Cosmos` uses `CoreEx.Cosmos` without EF Core |
+| `--messaging-provider` | `ServiceBus` · `None` | `ServiceBus` | Azure Service Bus emulator is wired into `docker-compose.yml` when enabled |
+| `--outbox-enabled` | `true` · `false` | `true` | Transactional outbox — commit events atomically with database writes |
+| `--refdata-enabled` | `true` · `false` | `true` | Enables reference-data support; add `coreex-codegen` separately to generate it from `ref-data.yaml` |
+| `--rop-enabled` | `true` · `false` | `false` | Railway-oriented programming — services return `Result`/`Result<T>` |
+
+> **Need a DDD Domain layer?** `coreex` does not scaffold `Domain` directly — run `dotnet new coreex-domain` afterwards to add it as a separate project, wire it into the solution with `dotnet sln <name>.slnx add src/<name>.Domain`, and add a project reference from `Application` to the new `Domain` project: `dotnet add src/<name>.Application/<name>.Application.csproj reference src/<name>.Domain/<name>.Domain.csproj`. Without that last step, Application-layer code cannot use the aggregate types at all. Only add a Domain layer when the entity has real invariants to enforce (state machines, cross-property rules) — most CRUD-style entities don't need it.
 
 ---
+## 5–8. Bring your domain to life
 
-## 6. Open your IDE and AI tooling
+Steps 5 to 8 implement your first domain entity end-to-end behind an API host, add a query endpoint for it, then add an Outbox Relay host and a Subscribe host.
 
-Open the solution folder in your IDE. The `coreex-ai` step in step 3 has already installed all AI context — no manual setup needed.
-
-**GitHub Copilot Chat:**
-- Switch to **Agent** mode and select **CoreEx Expert** for architecture guidance
-- Use `/coreex-scaffold` to add missing hosts or reshape the solution
-
-**Claude Code:**
-- `CLAUDE.md` is pre-configured — all CoreEx instructions load automatically on startup
-- `/coreex-scaffold` — add missing hosts or reshape the solution
-- `/coreex-expert` — architecture guidance and pattern decisions
-- `/coreex-docs-sync` — refresh the local CoreEx doc cache after a version bump
-
----
-
-## 7–9. Bring your domain to life
-
-Steps 7, 8, and 9 walk through adding an API host, an Outbox Relay host, and a Subscribe host and implementing your first domain entity end-to-end.
-
-The **recommended path** uses AI-assisted prompts built on the CoreEx skill catalog — the AI reads `AGENTS.md` and the CoreEx instructions, invokes the relevant `.github/skills/` skill (e.g. `coreex-api-e2e` for step 7), and runs `dotnet new coreex-*` for you. The **manual path** lists the raw commands for each host if you prefer direct control.
+The **recommended path** uses AI-assisted prompts built on the CoreEx skill catalog — the AI reads `AGENTS.md` and the CoreEx instructions, invokes the relevant `.github/skills/` skill (e.g. `coreex-api-e2e` for step 5), and runs `dotnet new coreex-*` for you. The **manual path** lists the raw commands for each host if you prefer direct control.
 
 Use the prompts in sequence. For each, ask your AI agent to work through **Plan → Review → Implement** phases — plan the approach first, confirm with you, then generate code. This prevents a 2,000-line diff appearing before you have a chance to course-correct.
 
 ---
 
-## 7. Implement your first entity and API host
+## 5. Implement your first entity and API host
 
 ### AI-assisted (recommended)
 
@@ -244,11 +233,51 @@ dotnet sln Avanade.Hr.People.slnx add src/Avanade.Hr.People.Api --solution-folde
 dotnet sln Avanade.Hr.People.slnx add tests/Avanade.Hr.People.Test.Api --solution-folder tests --include-references false
 ```
 
-The template creates the API host under `src/` and its tests under `tests/`. The `dotnet sln` commands add the host to the `/hosts/` solution folder and the tests to `/tests/`; these virtual folders do not change the filesystem paths. On SDKs that support `--include-references`, setting it to `false` avoids re-adding already registered dependencies; omit it on older SDKs that do not support it. After scaffolding, implement the domain entity, validation, and tests by hand following the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) and [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples).
+The template creates the API host under `src/` and its tests under `tests/`. The `dotnet sln` commands add the host to the `/hosts/` solution folder and the tests to `/tests/`; these virtual folders do not change the filesystem paths. On SDKs that support `--include-references`, setting it to `false` avoids re-adding already registered dependencies; omit it on older SDKs that do not support it.
+
+CodeGen only emits the reference-data controller into an `*.Api` project that already exists, so re-run it now that the API host has been added:
+
+```bash
+cd tools/Avanade.Hr.People.CodeGen
+dotnet run
+cd ../..
+```
+
+After scaffolding, implement the domain entity, validation, and tests by hand following the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) and [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples).
 
 ---
 
-## 8. Add an Outbox Relay host
+## 6. Add an Employee query endpoint
+
+### AI-assisted (recommended)
+
+> Paste the following into GitHub Copilot (Agent mode) or Claude Code. It invokes the `coreex-api` skill to add a paged, filterable, sortable query endpoint for the existing Employee entity.
+
+```
+Work in phases: Plan your approach and present it for review before writing any code; once confirmed, implement.
+
+Create a query endpoint for the Employee.
+Support paging.
+Support the following filter properties:
+- LastName - either EQ or StartsWith (case insensitive)
+- Gender - standard
+Support the following ordering properties (use all three as the default in sequence specified):
+- LastName
+- FirstName
+- Id
+
+Run all the tests and correct any failures.
+```
+
+This invokes the [`coreex-api`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-api/SKILL.md) skill, which scaffolds the `{Entity}ReadService`/`{Entity}ReadController` CQRS read pair and the underlying `QueryArgsConfig<TSelf>` filter/order configuration on the repository — following the same interview-first pattern used in step 5.
+
+### Manual alternative
+
+Follow the query pattern in the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) by hand: add an `EmployeeQueryArgsConfig` under `Infrastructure/Repositories/`, a `QueryAsync` method on the repository and `IEmployeeReadService`, and a matching `QueryAsync` action on `EmployeeReadController`. See `ProductQueryArgsConfig`/`ProductRepository` in the [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples) for a worked example.
+
+---
+
+## 7. Add an Outbox Relay host
 
 ### AI-assisted (recommended)
 
@@ -272,7 +301,7 @@ This adds `src/Avanade.Hr.People.Relay/` and `tests/Avanade.Hr.People.Test.Relay
 
 ---
 
-## 9. Add a Subscribe host
+## 8. Add a Subscribe host
 
 ### AI-assisted (recommended)
 
@@ -296,7 +325,7 @@ This adds `src/Avanade.Hr.People.Subscribe/` and `tests/Avanade.Hr.People.Test.S
 
 ---
 
-## 10. Build and test
+## 9. Build and test
 
 ```bash
 dotnet build
@@ -304,41 +333,25 @@ dotnet test tests/Avanade.Hr.People.Test.Unit   # fast, no infrastructure requir
 dotnet test                                      # all tests — requires containers + database
 ```
 
-At this point you have a complete, fully tested CoreEx microservice — CRUD API, Outbox Relay, and Subscribe host, all green. Everything from here is optional: further extensions that build on the Employee entity you already have.
+At this point you have a complete, fully tested CoreEx microservice — CRUD and query API, Outbox Relay, and Subscribe host, all green. Everything from here is optional: further extensions that build on the Employee entity you already have.
 
-> **Note:** The [walk-through video](#walk-through) above covers steps 1–10 only; it predates the optional extensions below.
+> **Note:** The [walk-through video](#walk-through) above covers the core walkthrough only. It predates the AI-assisted scaffold in step 4, the query endpoint in step 6, the review below and the optional extensions.
+
+### Review the result (recommended)
+
+Green tests only prove what the tests check. Before relying on the generated code, open a **new** chat session (so the reviewer does not grade its own work) and paste:
+
+```text
+Use the coreex-review skill to review all changes in this solution against the CoreEx conventions.
+```
+
+The [`coreex-review`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-review/SKILL.md) skill is read-only. It reports missing artefacts and required test cases, convention breaches and anything it could not verify, each with a file reference and the rule it is based on. Ask it to route the findings to the owning skills if you want them fixed.
 
 ---
 
 ## Going further (optional)
 
-## 11. Add an Employee query endpoint
-
-### AI-assisted (recommended)
-
-> Paste the following into GitHub Copilot (Agent mode) or Claude Code. It invokes the `coreex-api` skill to add a paged, filterable, sortable query endpoint for the existing Employee entity.
-
-```
-Create a query endpoint for the Employee.
-Support paging.
-Support the following filter properties:
-- LastName - either EQ or StartsWith (case insensitive)
-- Gender - standard
-Support the following ordering properties (use all three as the default in sequence specified):
-- LastName
-- FirstName
-- Id
-```
-
-This invokes the [`coreex-api`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-api/SKILL.md) skill, which scaffolds the `{Entity}ReadService`/`{Entity}ReadController` CQRS read pair and the underlying `QueryArgsConfig<TSelf>` filter/order configuration on the repository — following the same interview-first pattern used in step 7.
-
-### Manual alternative
-
-Follow the query pattern in the [Pattern Catalog](https://github.com/Avanade/CoreEx/blob/main/samples/docs/patterns.md) by hand: add an `EmployeeQueryArgsConfig` under `Infrastructure/Repositories/`, a `QueryAsync` method on the repository and `IEmployeeReadService`, and a matching `QueryAsync` action on `EmployeeReadController`. See `ProductQueryArgsConfig`/`ProductRepository` in the [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples) for a worked example.
-
----
-
-## 12. Add GraphQL query support
+## 10. Add GraphQL query support
 
 ### AI-assisted (recommended)
 
@@ -348,15 +361,15 @@ Follow the query pattern in the [Pattern Catalog](https://github.com/Avanade/Cor
 /coreex-graphql
 ```
 
-This invokes the [`coreex-graphql`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-graphql/SKILL.md) skill, which wires up `AddCoreExGraphQLLite`/`MapCoreExGraphQLLite` on the API host (first-time only) and registers a GraphQL root for the Employee query endpoint added in step 11 — bridging its existing `QueryArgsConfig`, with no new filter/sort logic written.
+This invokes the [`coreex-graphql`](https://github.com/Avanade/CoreEx/blob/main/.github/skills/coreex-graphql/SKILL.md) skill, which wires up `AddCoreExGraphQLLite`/`MapCoreExGraphQLLite` on the API host (first-time only) and registers a GraphQL root for the Employee query endpoint added in step 6 — bridging its existing `QueryArgsConfig`, with no new filter/sort logic written.
 
 ### Manual alternative
 
 Follow [`CoreEx.Data.GraphQL`'s AGENTS.md](https://github.com/Avanade/CoreEx/blob/main/src/CoreEx.Data.GraphQL/AGENTS.md) to wire `AddCoreExGraphQLLite`/`MapCoreExGraphQLLite` by hand and register an `AddQuery<EmployeeLite>` (or `AddQuery<Employee>` if there's no separate "Lite" projection) root.
 
-## 13. Provision identity accounts asynchronously
+## 11. Provision identity accounts asynchronously
 
-This optional extension builds on the Employee API, Outbox Relay, and Subscribe host created in steps 7–9. It adds an `Email` login identifier and consumes the Employee lifecycle events in the same domain to provision or deactivate accounts in an external identity provider such as Okta. This is an intentional self-subscription: the subscriber runs asynchronously in a separate host, decoupling identity-provider availability from the employee API. No real Okta tenant is needed; mock the HTTP calls in tests.
+This optional extension builds on the Employee API, Outbox Relay, and Subscribe host created in steps 5, 7 and 8. It adds an `Email` login identifier and consumes the Employee lifecycle events in the same domain to provision or deactivate accounts in an external identity provider such as Okta. This is an intentional self-subscription: the subscriber runs asynchronously in a separate host, decoupling identity-provider availability from the employee API. No real Okta tenant is needed; mock the HTTP calls in tests.
 
 ### AI-assisted (recommended)
 
@@ -378,9 +391,9 @@ This uses the existing Relay and Subscribe hosts rather than adding another serv
 
 ---
 
-## 14. Add Aspire and an end-to-end test
+## 12. Add Aspire and an end-to-end test
 
-This optional extension builds on the identity-provider integration in step 13. Aspire orchestrates the API, Relay, and Subscribe hosts together, while an end-to-end test verifies employee creation and deletion through to the corresponding identity-provider calls. The database, cache, and message broker remain real local infrastructure managed by Compose; only the external identity provider is stubbed through the Aspire MockHost.
+This optional extension builds on the identity-provider integration in step 11. Aspire orchestrates the API, Relay, and Subscribe hosts together, while an end-to-end test verifies employee creation and deletion through to the corresponding identity-provider calls. The database, cache, and message broker remain real local infrastructure managed by Compose; only the external identity provider is stubbed through the Aspire MockHost.
 
 ### AI-assisted (recommended)
 
@@ -402,6 +415,8 @@ This uses [`coreex-scaffold`](https://github.com/Avanade/CoreEx/blob/main/.githu
 
 ## What's next
 
+If your process needs durable coordination across steps or a later reply, add the optional `coreex-orchestrator` worker and its in-memory test project. Use `/coreex-orchestration` for the workflow itself or `/coreex-orchestration-e2e` when the process also needs a start path and boundary tests. Aspire runs the worker locally only if wired to do so; it does not take the place of Durable Task. See the [orchestration guide](orchestration.md#worker-host-setup).
+
 | Resource | Description |
 |---|---|
 | `README.md` | Solution-local developer reference (infrastructure, database commands, conventions) |
@@ -410,15 +425,3 @@ This uses [`coreex-scaffold`](https://github.com/Avanade/CoreEx/blob/main/.githu
 | [Layer Guide](https://github.com/Avanade/CoreEx/blob/main/samples/docs/layers.md) | Business and host layer overview with full dependency diagram |
 | [Contoso samples](https://github.com/Avanade/CoreEx/tree/main/samples) | Complete reference implementation — Products, Shopping, Orders domains |
 | [Capabilities Guide](https://github.com/Avanade/CoreEx/blob/main/docs/capabilities.md) | Deep capability and pattern explanations |
-
----
-
-## Alternative: AI-guided scaffold
-
-If you prefer an interactive approach rather than choosing template parameters manually, use the `/coreex-scaffold` command (GitHub Copilot Chat Agent mode, or Claude Code) after completing steps 1–2:
-
-```
-/coreex-scaffold
-```
-
-The workflow interviews you in plain English — one question at a time — and derives and runs the correct `dotnet new coreex*` commands for the shape you describe. It also installs the template pack if not already present.

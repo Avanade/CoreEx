@@ -588,6 +588,10 @@ Every host that dynamically registers the Infrastructure services registers a `D
 
 ## Worker Host Setup
 
+For a new worker in an existing layered CoreEx solution, run `dotnet new coreex-orchestrator -n Company.Product.Domain.Orchestrator` from the solution root. Add `src/Company.Product.Domain.Orchestrator` and `tests/Company.Product.Domain.Test.Orchestrator` to the solution. The template uses the solution's central package versions and emits an echo workflow/activity and in-memory tests, not a database, start endpoint, broker, or saga. Use a matching CoreEx template release and add any missing Durable Task package versions to the existing policy rather than replacing the root files.
+
+With the AI assets installed, use `/coreex-scaffold` to add the worker, `/coreex-orchestration` to implement or change its workflows, and `/coreex-orchestration-e2e` to add a new process including its start boundary and tests.
+
 The `Contoso.Orders.Orchestrator` host follows the standard CoreEx host shape (execution context, reference data, caching, SQL Server unit of work and outbox publisher) as its activities invoke the application services, and adds the worker:
 
 ```csharp
@@ -637,6 +641,8 @@ result.AssertCompleted();
 ---
 
 ## Running Locally
+
+The `coreex-orchestrator` template does not edit the root `docker-compose.yml`; merge the `dts-emulator` service shown in the generated worker's `AGENTS.md` into it, keeping `DTS_TASK_HUB_NAMES` aligned with the connection string's `TaskHub` (`default`). Start the scheduler separately. For standalone local runs, select Development explicitly: `dotnet run --project src/Company.Product.Domain.Orchestrator --environment DOTNET_ENVIRONMENT=Development`. For a new Aspire AppHost, opt in with `--has-orchestrator true` after the worker exists. The AppHost supplies the worker's HTTP endpoint, passes along its environment so the worker loads the matching settings, and passes `ConnectionStrings:DurableTaskScheduler` through an external resource. Worker readiness is not a scheduler or workflow execution test.
 
 This repository includes the DTS emulator in [docker-compose.yml](../docker-compose.yml) (task hubs `default` and `orders`). Start the sample infrastructure:
 

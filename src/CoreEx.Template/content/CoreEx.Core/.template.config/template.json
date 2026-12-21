@@ -1,10 +1,10 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "https://github.com/avanade/coreex",
-  "classifications": [ "CoreEx", "Microservice", "Application" ],
-  "identity": "CoreEx.Solution",
-  "name": "CoreEx Application services",
-  "description": "A solution template for the core application services, tooling, and test projects using CoreEx.",
+  "classifications": [ "CoreEx", "Solution", "Application", "Contracts", "Infrastructure" ],
+  "identity": "CoreEx.DomainService",
+  "name": "CoreEx Business Layers **",
+  "description": "Start here for manual setup. Creates a CoreEx solution with the business layers: Contracts, Application and Infrastructure projects plus Test.Common and Test.Unit. Add the Database/CodeGen tools and host templates listed in the generated README.",
   "shortName": "coreex",
   "tags": {
     "language": "C#",
@@ -175,8 +175,62 @@
     "implement-none-messaging": {
       "type": "computed",
       "value": "messaging-provider == 'None'"
+    },
+    "data-provider-value": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "__COREEX_DATA_PROVIDER__",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(data-provider == 'SqlServer')", "value": "SqlServer" },
+          { "condition": "(data-provider == 'Cosmos')", "value": "Cosmos" },
+          { "condition": "(data-provider == 'None')", "value": "None" },
+          { "condition": "", "value": "Postgres" }
+        ]
+      }
+    },
+    "refdata-enabled-value": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "__COREEX_REFDATA_ENABLED__",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(refdata-enabled)", "value": "true" },
+          { "condition": "", "value": "false" }
+        ]
+      }
+    },
+    "outbox-enabled-value": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "__COREEX_OUTBOX_ENABLED__",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(outbox-enabled)", "value": "true" },
+          { "condition": "", "value": "false" }
+        ]
+      }
     }
   },
+  "postActions": [
+    {
+      "condition": "(refdata-enabled && has-data-provider)",
+      "description": "Add the Database (and CodeGen) tool projects before building.",
+      "manualInstructions": [
+        {
+          "text": "Next: Test.Unit reads its reference-data seed from the Database project, so add it before building. Run the 'coreex-database' and 'coreex-codegen' commands listed under 'Developer tools' in README.md (they match the options used here)."
+        }
+      ],
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "continueOnError": true
+    }
+  ],
   "sources": [
     {
       "rename": {
@@ -194,16 +248,18 @@
           "exclude": [
             "src/app-name.Application/ReferenceDataProvider.g.cs",
             "src/app-name.Application/Repositories/IReferenceDataRepository.g.cs",
-            "src/app-name.Infrastructure/Repositories/ReferenceDataRepository.cs",
-            "tools/app-name.CodeGen/**",
-            "tools/app-name.Database/Data/ref-data.seed.yaml"
+            "src/app-name.Infrastructure/Repositories/ReferenceDataRepository.cs"
+          ]
+        },
+        {
+          "condition": "(!refdata-enabled || has-data-provider)",
+          "exclude": [
+            "tests/app-name.Test.Unit/Data/**"
           ]
         },
         {
           "condition": "(implement-none-data)",
           "exclude": [
-            "tools/app-name.Database/**",
-            "tools/app-name.CodeGen/**",
             "src/app-name.Infrastructure/Repositories/domain-nameDbContext.cs",
             "src/app-name.Infrastructure/Repositories/domain-nameEfDb.cs",
             "src/app-name.Infrastructure/Repositories/domain-nameCosmosDb.cs",
@@ -213,8 +269,6 @@
         {
           "condition": "(implement-cosmos)",
           "exclude": [
-            "tools/app-name.Database/dbex.yaml",
-            "tools/app-name.Database/Migrations/**",
             "src/app-name.Infrastructure/Repositories/domain-nameDbContext.cs",
             "src/app-name.Infrastructure/Repositories/domain-nameEfDb.cs"
           ]
@@ -222,14 +276,6 @@
         {
           "condition": "(!implement-cosmos)",
           "exclude": [ "src/app-name.Infrastructure/Repositories/domain-nameCosmosDb.cs" ]
-        },
-        {
-          "condition": "(implement-sqlserver)",
-          "exclude": [ "tools/app-name.Database/Migrations/*.pgsql" ]
-        },
-        {
-          "condition": "(implement-postgres)",
-          "exclude": [ "tools/app-name.Database/Migrations/*.sql" ]
         },
         {
           "condition": "(!implement-servicebus)",

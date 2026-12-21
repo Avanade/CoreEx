@@ -38,6 +38,9 @@ global using Microsoft.EntityFrameworkCore;
 // #endif
 global using Microsoft.Extensions.DependencyInjection;
 global using System.Text.Json.Serialization;
+// #if refdata-enabled
+global using app-name.Application.Repositories;
+// #endif
 global using ExecutionContext = CoreEx.ExecutionContext;
 // #if implement-cosmos
 global using PartitionKey = Microsoft.Azure.Cosmos.PartitionKey;

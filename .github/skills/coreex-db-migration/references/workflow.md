@@ -14,6 +14,8 @@ All commands run from the `*.Database` project directory for the target domain. 
 
 ## Phase 0: Provider gate
 
+Reuse the domain's Database console. If a confirmed SQL Server, PostgreSQL, or Cosmos domain has none, use `coreex-scaffold` to add `coreex-database` with matching provider, reference-data, and outbox flags before continuing. Do not create a Database project for `data-provider: None` or add a separate `*.CodeGen` console just to run migrations.
+
 - **`SqlServer` / `Postgres`** → follow the relational workflow below (DbEx migration scripts, `dbex.yaml`, generated EF models).
 - **`Cosmos`** → skip `dbex.yaml`, `Migrations/`, and SQL scripts entirely. Use the Cosmos path in Phase 1A/2A below: update `Program.ConfigureProvisionArgs(...)`, keep seed data keyed by container id, and align the typed `*CosmosDb` accessor/repository expectations with the container ids you declare.
 - **`None`** → this skill is not applicable.

@@ -52,7 +52,7 @@ Standalone greenfield normally uses `coreex-solution` (Test.Common included unle
 
 - Resolve recorded decisions before asking; ask only unresolved behavioral/design questions, one at a time, using the available interaction mechanism.
 - Preserve the layered template's `Test.Unit` and `Test.Common` when adding `Test.Functions`; these have different responsibilities, not competing names for the same project. Defer runtime harnesses until a real capability needs them.
-- Follow the [Interactive Interview Rules](./SKILL.md#interactive-interview-rules) for approval and unavailable-user handling, and the [Host-Addition Checklist](./SKILL.md#host-addition-checklist) for validation and deferred solution registration.
+- Follow the [Interactive Interview Rules](./SKILL.md#interactive-interview-rules) for approval and unavailable-user handling, and the [Host-Addition Checklist](./SKILL.md#host-addition-checklist) for validation and immediate solution registration.
 
 ## Reference
 

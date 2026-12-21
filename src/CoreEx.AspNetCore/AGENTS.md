@@ -121,7 +121,7 @@ For a different error representation, subclass `Mvc.WebApi` or `Http.WebApi` and
 - Do not put business logic in controllers — delegate immediately to the application service.
 - Do not call `UseIdempotencyKey()` before `UseExecutionContext()`.
 - Do not place `UseExecutionContext()` before `UseAuthentication()` (the callback cannot see the authenticated user) or after `UseAuthorization()` (401/403 responses lose correlation).
-- Do not assume detailed health-check endpoints (`/health/*/detailed`) are enabled — `HealthCheckOptions.AreDetailedEndpointsEnabled` defaults to `false` (secure by default); pass `new HealthCheckOptions { AreDetailedEndpointsEnabled = true }` to `MapHealthChecks(...)` to opt in, and secure it via `detailedGroupConfigure` once an auth scheme is registered.
+- Do not assume detailed health-check endpoints (`/health/*/detailed`) are enabled — `HealthCheckOptions.AreDetailedEndpointsEnabled` defaults to `false`; opt in via `CoreEx:AspNetCore:HealthChecks:AreDetailedEndpointsEnabled`. Detailed health and `MapHostedServices()` endpoints are secured by default (`RequireAuthorization()`, startup failure without an authentication scheme); anonymous access requires the matching `AllowAnonymousInDevelopment` setting and the `Development` environment. Use `detailedGroupConfigure`/`groupConfigure` to add specific policies; they run after the default rule, so an `AllowAnonymous()` there overrides it in every environment. Do not add it unless the anonymous exposure is a deliberate, reviewed decision.
 
 ## Further Reading
 

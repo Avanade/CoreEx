@@ -21,6 +21,9 @@ var redis = builder.AddExternalConnectionString("redis").WithIconName("Database"
 // #if implement-servicebus
 var serviceBus = builder.AddExternalConnectionString("ServiceBus").WithIconName("MailMultiple");
 // #endif
+// #if has-orchestrator
+var durableTaskScheduler = builder.AddExternalConnectionString("DurableTaskScheduler").WithIconName("Flow");
+// #endif
 // domain-name domain.
 // #if has-api
 
@@ -55,6 +58,14 @@ builder.AddProject<Projects.solution-name-underscore_Subscribe>("domain-name-low
 // #endif
     .AddEndpoints("/health/ready/detailed")
     .AddHostedServiceSupport();
+// #endif
+// #if has-orchestrator
+
+builder.AddProject<Projects.solution-name-underscore_Orchestrator>("domain-name-lower-orchestrator")
+    .WithHttpEndpoint(name: "http")
+    .WithEnvironment("DOTNET_ENVIRONMENT", builder.Environment.EnvironmentName)
+    .WithReference(durableTaskScheduler)
+    .AddEndpoints("/health/ready/detailed");
 // #endif
 
 builder.Build().Run();

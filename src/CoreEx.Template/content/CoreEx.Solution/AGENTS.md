@@ -1,4 +1,4 @@
-# app-name -- CoreEx Solution Baseline
+# app-name -- CoreEx Solution
 
 This solution has repository/test scaffolding only. Do not infer Application/Infrastructure/Contracts, a database, messaging or a runtime host from this baseline.
 

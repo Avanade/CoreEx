@@ -36,15 +36,18 @@ Use this progression:
 
 Standalone Functions/integration apps need repository hygiene, not mandatory business layers. Start with `coreex-solution` for `.slnx`, central package/build conventions and lightweight Test.Common by default (`--test-common false` opts out), then `coreex-functions --shared-core false` with the actual common-project path. The scaffold workflow registers projects and wires test-to-common references; root generation alone does not migrate existing project versions. Package policy follows effective CPM independently of shared libraries.
 
-For generated CSV, JSON document or JSONL integrations, add `coreex-codegen` only when no reusable console exists; File uses explicit commands and YAML runtime output paths, with no database/ref-data requirement. The full `coreex` template remains the complete domain scaffold and already supplies root artefacts; do not run both root-emitting templates over one another.
+For generated CSV, JSON document or JSONL integrations, add `coreex-codegen` only when no reusable console exists; File uses explicit commands and YAML runtime output paths, with no database/ref-data requirement. The `coreex` template emits business layers and root artefacts; add `coreex-database` and `coreex-codegen` separately when persistence or reference-data tooling is needed. Do not run both root-emitting templates over one another.
 
 | Need | Best starting point | Why |
 |---|---|---|
 | New implementation solution with one or more domains and standard hosts. | `CoreEx.Template` via `dotnet new coreex*` | This is the deterministic scaffolding path for layered solution structure, package choices, standard `Program.cs` wiring, tests, and host projects. |
+| Relational migrations or Cosmos provisioning for a CoreEx domain. | `coreex-database` after `coreex` | Keeps provider-specific database tooling optional and separate from the business-layer scaffold. |
+| Durable Task workflow worker and in-memory tests. | `coreex-orchestrator` after `coreex`; use `/coreex-orchestration` for behavior. | Does not require a database or broker. Opt into the worker with `coreex-aspire --has-orchestrator true` when local Aspire wiring is wanted. |
+| Reference-data generation for a CoreEx domain. | `coreex-codegen` with `--refdata-enabled true` and the selected `--data-provider` | Adds a design-time console and matching `ref-data.yaml`; it has no runtime project dependency. |
 | Standalone Functions/integration repository, or existing hosts missing root/Common artefacts. | `/coreex-scaffold`: `coreex-solution` plus only missing hosts; staged/reviewed merges for existing projects | Root conventions and shared test support without unwanted layers; version-preserving CPM migration and explicit common references for existing hosts. |
 | File generation without a database or reference data. | Reuse CodeGen or add `coreex-codegen`, then `/coreex-file` | Independent design-time tooling generates into an existing runtime project; no package split or domain scaffold is required. |
 | Existing domain needs new messaging or integration capability added incrementally. | Inspect first, then make a manual CoreEx-aligned change | Capability retrofits are now normal implementation work guided by the samples and instruction files rather than a dedicated scaffolding command. |
-| New domain with a conventional entity shape. | `dotnet new coreex` plus only the required `coreex-api`, `coreex-relay`, or `coreex-subscribe` hosts | Fastest path when you want deterministic output and only need to fill in the domain-specific logic. |
+| New domain with a conventional entity shape. | `coreex` plus `coreex-database` for owned persistence and the required host templates | Match provider and feature flags across `coreex` and the add-ons; add `coreex-codegen` separately when reference-data generation is needed. |
 | New domain with richer rules or more design uncertainty. | Ask `CoreEx Expert` to choose the shape, then scaffold with `dotnet new coreex*` | Best when you want sample-aligned advice before committing to a host set or capability mix. |
 
 ## Recommended Application Shapes
@@ -329,9 +332,9 @@ Those answers usually determine the host set, package set, and scaffold depth mo
 | Internal admin CRUD API. | API domain + database. | Validation, ETag, change log, OpenAPI, paging/filtering. |
 | Master-data service that other domains depend on. | API + database + outbox relay. | Validation, reference data, outbox, Service Bus publisher, idempotency. |
 | Event-driven domain maintaining local replicas or reacting to commands. | API + subscribe + outbox relay. | Service Bus subscriber/publisher, outbox, reference data, cache, health/telemetry. |
-| Long-running business process or approval workflow. | API + worker/orchestration host, optionally plus outbox/subscribers. | Durable orchestration, telemetry, external-event waits, retries, compensation. |
-| Rich aggregate domain with nested rules. | `dotnet new coreex` then `dotnet new coreex-domain` plus only the required hosts. | DomainDriven patterns, validators, Result pipelines where appropriate, explicit mapping. |
-| Straightforward conventional entity. | `dotnet new coreex` plus only the required hosts. | Standard contracts/application/infrastructure/API/database shape with minimal custom reasoning. |
+| Long-running business process or approval workflow. | API + `coreex-orchestrator` worker, optionally plus outbox/subscribers. | Durable orchestration, telemetry, external-event waits, retries, compensation. |
+| Rich aggregate domain with nested rules. | `dotnet new coreex` then `coreex-domain`, `coreex-database` (when owning data) plus only the required hosts. | DomainDriven patterns, validators, Result pipelines where appropriate, explicit mapping. |
+| Straightforward conventional entity. | `dotnet new coreex` plus `coreex-database` (when owning data) and only the required hosts. | Standard contracts/application/infrastructure/API/database shape with minimal custom reasoning. |
 
 ## Where to Go Next
 

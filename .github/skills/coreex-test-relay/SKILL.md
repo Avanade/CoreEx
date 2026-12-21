@@ -48,6 +48,7 @@ rarely need new scenarios per domain.
 - **Assert delivery** via `Test.GetAndClearAzureServiceBusAsync(...)` against the expected topic/subscription — or, for a **command**, the target domain queue: `Test.GetAndClearAzureServiceBusAsync(ServiceBusSessionReceiverOptions.CreateForQueue("{destination}-{target}"))` (the queue must exist in Test.Common `ServiceBus.GetQueues()`; see `coreex-command-publish-e2e`)
 - **Hosted-service management endpoints** are also testable over plain HTTP — `/hosted-services/{name}/pause`, `/resume`, etc.
 - **Check existing coverage before extending it** — relational hosts usually need only `RelayTests.cs` + `OtherTests.Health.cs` + `OtherTests.HostedServices.cs`. Cosmos tests should cover every outbox-hosting container, cleanup, the first-start/checkpoint policy, and pause/resume.
+- **Coverage requirements are behavior-specific** — retain successful broker-delivery proof for the configured provider; for Cosmos, cover every outbox-hosting container. When changing delivery, routing, native serialization, cleanup, or management behavior, add assertions for each changed application-owned path. Generic “representative test” guidance is not permission to omit a required delivery or outcome check, and does not call for re-testing untouched framework internals.
 
 ```csharp
 public class RelayTests : WithApiTester<YourDomain.Relay.Program>

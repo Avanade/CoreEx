@@ -14,6 +14,8 @@ Full step-by-step workflow for adding or modifying a reference data type. Follow
 
 ## Phase 1 — Establish Baseline
 
+Reuse existing Database and CodeGen projects. The `coreex` template does not emit either: when missing and needed for this path, use `coreex-scaffold` to add `coreex-database` and/or `coreex-codegen --refdata-enabled true` with the domain's recorded provider. Add only the missing tools; wiring an already-generated type into a contract does not require either console.
+
 Before any change, bring the persistence baseline to a known good state and identify the scope.
 
 1. Identify the data provider in use: PostgreSQL (`.pgsql` / `snake_case`), SQL Server (`.sql` / `PascalCase`), or Cosmos (`ConfigureProvisionArgs(...)` + container-keyed seed data). Check `*.Database/Program.cs` if unsure.
@@ -132,7 +134,7 @@ products:
 Rules:
 - **Always use `$^` prefix** on the table entry (merge + auto-generate id).
 - **Never include the `{Name}Id` column** in a row — `$^` generates it.
-- **Never include `SortOrder`** — DbEx assigns it positionally. Order rows by `Code` so display order is sensible.
+- **Never include `SortOrder`** — DbEx assigns it positionally. Order the rows in the required display order (by `Code` when no order is specified); never set `SortOrder` to force an order.
 - **Never include `IsActive`** — defaults to active.
 - Use the `Code: Text` shorthand (sets `Code` and `Text`). Use an inline object only for extra columns — **casing follows the provider**:
   - PostgreSQL: `{ code: HR, text: Hour, scale: 2 }`

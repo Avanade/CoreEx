@@ -312,7 +312,7 @@ Recommended options:
 
 Interpretation:
 
-- `Yes` means run `dotnet new coreex-aspire -n Company.Product.Books.Aspire` after every chosen host template, passing `--has-api`/`--has-relay`/`--has-subscribe` to match the hosts chosen in questions 3-5, and `--data-provider`/`--messaging-provider` to match questions 6/7.
+- `Yes` means run `dotnet new coreex-aspire -n Company.Product.Books.Aspire` after every chosen host template, matching the host and provider flags to the selected topology. Include `--has-orchestrator true` only when the worker is present and should run under Aspire.
 - `No` means skip `coreex-aspire` entirely.
 
 Default: `No`.
@@ -354,13 +354,15 @@ State that the workflow will finish by wiring projects into the solution and run
 2. Install `CoreEx.Template` if it is missing.
 3. Always run `--dry-run` before the first real template invocation unless the workspace is empty and the command shape is already obvious.
 4. Stop if the dry-run shows nested root folders, incorrect host names, or a layout that conflicts with the existing repo.
-5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches), then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`).
+5. For bootstrap-only repos, run `coreex` first (omit `-n` when the folder name matches). Add `coreex-database` when the selected provider needs database tooling and `coreex-codegen` when reference-data generation is enabled; these are separate add-on projects, not part of `coreex`. With a local data provider and reference data enabled, the generated `Test.Unit` references the Database project for its ref-data seed, so add `coreex-database` before building. This is a scaffold convention, not a CoreEx rule: reference data can equally be loaded in memory or from an HTTP adapter. With `data-provider: None`, no Database project is needed; `Test.Unit` owns its seed in `Data/ref-data.seed.yaml`. Then add each needed host template with the **4-part name** (`base.Api`, `base.Relay`, `base.Subscribe`, `base.Orchestrator`).
+
+   For a requested Durable Task worker, dry-run `dotnet new coreex-orchestrator -n Company.Product.Books.Orchestrator --dry-run` from the solution root, then scaffold and register `src/Company.Product.Books.Orchestrator` under `hosts` and `tests/Company.Product.Books.Test.Orchestrator` under `tests`. Reuse the pinned package policy; for an existing solution lacking Durable Task package versions, match the template release and existing central or inline package policy instead of regenerating the root. Run the generated in-memory test. A live worker additionally needs a scheduler: merge the `dts-emulator` service documented in the generated worker's `AGENTS.md` into the root `docker-compose.yml` (preserving existing services; create the file if absent), keeping its task hub aligned with `ConnectionStrings:DurableTaskScheduler`. Use the [orchestration guide](/.github/docs/coreex/orchestration.md) ([source](https://github.com/Avanade/CoreEx/blob/main/docs/orchestration.md)) for scheduler setup. When wiring an existing AppHost, add only the missing worker resource, project reference and scheduler configuration through `coreex-aspire` rather than regenerating the AppHost.
 6. For retrofit work, add only the missing hosts unless the user explicitly asked for broader reshaping.
 7. If an Aspire AppHost was requested, run `coreex-aspire` last, after every chosen host template has already been generated -- its `--has-*` flags and generated `Projects.*` references depend on those hosts already existing. Preserve its visible external resources using `CoreEx.UnitTesting`'s `AddExternalConnectionString`; do not replace them with parameter-only `AddConnectionString(name)` calls or duplicate the helper locally. Configure `ConnectionStrings` in the AppHost; Cosmos's resource URL is derived from `AccountEndpoint`, while Compose retains infrastructure lifecycle ownership.
-8. Apply the skill's [Host-Addition Checklist](../SKILL.md#host-addition-checklist) for recording, solution registration, and any IDE-safe deferral; never hand-edit `.slnx`.
+8. Apply the skill's [Host-Addition Checklist](../SKILL.md#host-addition-checklist) for recording and immediate solution registration; never hand-edit `.slnx`.
 9. Verify that each expected generated host and test project exists on disk before moving to validation.
 
-### Solution registration and deferred work
+### Solution registration
 
 Check `dotnet sln add --help`: on SDKs exposing `--include-references` (default `true`), use `--include-references false` when dependencies are already registered so the command adds only the requested projects. On older SDKs omit the unsupported option. Explicitly register any genuinely missing dependency rather than relying on recursive registration to choose its solution folder.
 
@@ -369,7 +371,7 @@ dotnet sln {Solution}.slnx add src/{Solution}.Subscribe/{Solution}.Subscribe.csp
 dotnet sln {Solution}.slnx add tests/{Solution}.Test.Subscribe/{Solution}.Test.Subscribe.csproj --solution-folder tests --include-references false
 ```
 
-If Visual Studio's solution reload could interrupt pending work, finish all independent implementation and project-by-path validation, list the pending registration commands once, and end with registration deferred. This is a valid handoff, not permission to claim solution wiring complete. Do not repeatedly ask the user to close the IDE or recheck its state; when asked to resume, recheck once and either register the projects or retain the deferred outcome.
+Register projects as soon as each template has generated them, so the solution stays accurate as work proceeds. Do not defer registration because the solution is open in an IDE; Visual Studio reloads the changed `.slnx` automatically.
 
 ### Adding a host to a solution that already has an AppHost
 
@@ -377,15 +379,17 @@ If `coreex-aspire` has already been run and a new host is added afterward, do no
 
 ### Adding an API host to a solution where CodeGen has already run
 
-When `refdata-enabled` is `true`, the `*.CodeGen` tool discovers the `*.Api` project directory at generation time and only emits the reference-data controller into it if that directory already exists -- it silently skips generation (a log warning, not a build error) for an `*.Api` project added afterward. If `coreex-api` is added to a solution where `*.CodeGen` has already been run, re-run `dotnet run --project tools/[solution].CodeGen` from its own directory afterward so the new host receives its reference-data controller.
+When `refdata-enabled` is `true`, the `*.CodeGen` tool discovers the `*.Api` project directory at generation time and only emits the reference-data controller into it if that directory already exists -- it silently skips generation (a log warning, not a build error) for an `*.Api` project added afterward. If `coreex-api` is added to a solution where `*.CodeGen` has already been run, re-run `dotnet run` from `tools/[solution].CodeGen` afterward so the new host receives its reference-data controller.
 
 ### Critical naming rule for host templates
 
 The `coreex` solution template takes the **3-part base name** (`Company.Product.Books`).
-Every addon template — `coreex-domain` included — takes a **4-part name** with its own suffix appended. **Always pass `-n` explicitly for addon templates** — the folder name alone cannot supply the suffix:
+Every addon template — `coreex-domain` included — takes a **4-part name** with its own suffix appended. **Always pass `-n` explicitly for addon templates** — the folder name alone cannot supply the suffix. These lines show naming only; pass the provider and feature flags that match `coreex` (`coreex-codegen` defaults to no reference data and no provider, so it needs `--refdata-enabled true --data-provider <provider>` for reference-data generation):
 
 ```sh
 dotnet new coreex-domain     -n Company.Product.Books.Domain
+dotnet new coreex-database   -n Company.Product.Books.Database
+dotnet new coreex-codegen    -n Company.Product.Books.CodeGen
 dotnet new coreex-api        -n Company.Product.Books.Api
 dotnet new coreex-relay      -n Company.Product.Books.Relay
 dotnet new coreex-subscribe -n Company.Product.Books.Subscribe
@@ -397,7 +401,7 @@ Passing the 3-part base name to an addon template causes it to emit into `src/Co
 
 After generation and solution wiring, validate in this order:
 
-1. Run `dotnet build` on the `.slnx`, or on each new project by path if solution wiring was deferred.
+1. Run `dotnet build` on the `.slnx`.
 2. Run the unit test project when present.
 3. Run broader API, relay, and subscriber test projects only when their local dependencies are available, sequentially as required by the [Host-Addition Checklist](../SKILL.md#host-addition-checklist). These projects reset shared database/cache/broker state; do not run solution-wide `dotnet test` or overlap them unless their resources are isolated.
 4. Report any skipped validations explicitly.
@@ -415,8 +419,7 @@ For local development there are two validation modes:
 - If the generated shape includes SQL Server, Postgres, the Cosmos emulator, Redis, or Service Bus and the repo lacks a root `docker-compose.yml`, create one before trying to run broader tests.
 - If Service Bus emulator wiring is needed and the repo lacks `servicebus/Config.json`, create it before starting the dependency stack.
 - For `tools/[solution].Database`, run from that directory. In relational domains this ensures `dbex.yaml` is discovered correctly; in Cosmos domains it keeps the provisioning console aligned with its embedded `Data/*` resources. Prefer `dotnet run -- All` for first-run local setup and `dotnet run -- CodeGen` or `dotnet run -- Database` for narrower relational follow-up work. When CoreEx.CodeGen creates a new relational outbox or operations migration, DbEx stops after generation; rebuild the Database project to embed the migration, then rerun `dotnet run -- All` to apply and journal it. Do not rerun before rebuilding: DbEx rejects migrations missing from the assembly's embedded resources. See the outbox workflow in `coreex-db-migration`.
-- For `tools/[solution].CodeGen`, run from that directory so `ref-data.yaml` is discovered correctly.
-- If `refdata-enabled` is `true`, call out `tools/[solution].CodeGen` as the next step, or run it only when the user wants the repo left in a fully generated state.
+- If `refdata-enabled` is `true` and a data provider is configured, call out `tools/[solution].CodeGen` as the next step, or run it only when the user wants the repo left in a fully generated state. Run from the CodeGen directory so `ref-data.yaml` is discovered correctly. With `data-provider=None`, supply a reference-data provider for the owning source instead; CodeGen does not scaffold `ref-data.yaml` for None.
 - If `data-provider != None`, call out `tools/[solution].Database` as the next step, or run it only when the user wants local persistence setup as part of scaffolding. Relational domains create schema/migrations; Cosmos domains declare containers and seed data for `CoreEx.Cosmos` provisioning (`CosmosDbConsole`).
 - Before running database tooling or Aspire tests, verify the selected data and messaging providers agree with generated host references and that the Service Bus topology matches the selected transport and session requirements. The template-pack validator checks scaffolded connection-string defaults; generated Aspire projects support User Secrets for optional local overrides. Provider connection failures from consumer-supplied overrides are reported by the provider at connection time.
 - If generated code fails compile due to placeholder types, missing project references, wrong package APIs, or other issues unrelated to missing local dependencies, classify that as a template defect and surface it explicitly.
@@ -430,10 +433,10 @@ When the user explicitly asks for successful local build and test, use this orde
 2. Create any missing local dependency assets such as `docker-compose.yml` and `servicebus/Config.json`.
 3. Start the local dependency stack.
 4. Run `tools/[solution].Database` from its own directory. If `dotnet run -- All` creates a new CoreEx outbox or operations migration and stops, rebuild the Database project, then rerun `dotnet run -- All` to apply and journal it before continuing.
-5. Run `tools/[solution].CodeGen` from its own directory when reference data is enabled.
+5. Run `tools/[solution].CodeGen` from its own directory when reference data and a data provider are configured.
 6. Run `dotnet build` on the solution.
 7. Run the unit test project.
-8. Run API, relay, and subscriber test projects sequentially; await each result before starting the next. See [test execution guidance](/.github/instructions/coreex-tests.instructions.md#execution-evidence) before parallelizing independent unit-test projects.
+8. Run the selected host test projects, including the in-memory Orchestrator tests when added. Run infrastructure-dependent API, relay, and subscriber tests sequentially; await each result before starting the next. See [test execution guidance](/.github/instructions/coreex-tests.instructions.md#execution-evidence) before parallelizing independent unit-test projects.
 
 For an AppHost User Secret, run `dotnet user-secrets set "ConnectionStrings:{name}" "<connection-string>" --project aspire/[solution].Aspire/[solution].Aspire.csproj`, replacing `{name}` with the generated resource name (`Postgres`, `SqlServer`, `Cosmos`, or `ServiceBus`). Use the generated local Compose values for development unless an override is required.
 
@@ -476,11 +479,15 @@ After generation, report:
 # From the solution root folder named Avanade.Erp.Sales
 dotnet new coreex --data-provider SqlServer --messaging-provider ServiceBus --refdata-enabled true --outbox-enabled true --rop-enabled true
 
+dotnet new coreex-database   -n Avanade.Erp.Sales.Database   --data-provider SqlServer --refdata-enabled true --outbox-enabled true
+dotnet new coreex-codegen    -n Avanade.Erp.Sales.CodeGen    --data-provider SqlServer --refdata-enabled true
 dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider SqlServer --refdata-enabled true --outbox-enabled true
 dotnet new coreex-relay      -n Avanade.Erp.Sales.Relay      --data-provider SqlServer --messaging-provider ServiceBus
 dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider SqlServer --messaging-provider ServiceBus --refdata-enabled true
 dotnet new coreex-aspire     -n Avanade.Erp.Sales.Aspire     --has-api true --has-relay true --has-subscribe true --data-provider SqlServer --messaging-provider ServiceBus
 
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.Database --solution-folder tools --include-references false
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.CodeGen --solution-folder tools --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Api --solution-folder hosts --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Api --solution-folder tests --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Relay --solution-folder hosts --include-references false
@@ -491,6 +498,10 @@ dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire --include-
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Aspire.MockHost --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add aspire/Avanade.Erp.Sales.Test.Aspire --include-references false
 
+# Generate reference data after the API host exists (from the CodeGen directory), then validate.
+cd tools/Avanade.Erp.Sales.CodeGen
+dotnet run
+cd ../..
 dotnet build Avanade.Erp.Sales.slnx
 dotnet test tests/Avanade.Erp.Sales.Test.Unit
 ```
@@ -509,9 +520,11 @@ dotnet test tests/Avanade.Erp.Sales.Test.Unit
 ### API + Subscriber only (no outbox relay)
 
 ```sh
-dotnet new coreex -n Avanade.Erp.Sales --data-provider SqlServer --messaging-provider ServiceBus --outbox-enabled false
-dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider SqlServer --outbox-enabled false
-dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider SqlServer --messaging-provider ServiceBus
+dotnet new coreex -n Avanade.Erp.Sales --data-provider SqlServer --messaging-provider ServiceBus --outbox-enabled false --refdata-enabled false
+dotnet new coreex-database   -n Avanade.Erp.Sales.Database   --data-provider SqlServer --refdata-enabled false --outbox-enabled false
+dotnet new coreex-api        -n Avanade.Erp.Sales.Api        --data-provider SqlServer --outbox-enabled false --refdata-enabled false
+dotnet new coreex-subscribe -n Avanade.Erp.Sales.Subscribe --data-provider SqlServer --messaging-provider ServiceBus --refdata-enabled false
+dotnet sln Avanade.Erp.Sales.slnx add tools/Avanade.Erp.Sales.Database --solution-folder tools --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Api --solution-folder hosts --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add tests/Avanade.Erp.Sales.Test.Api --solution-folder tests --include-references false
 dotnet sln Avanade.Erp.Sales.slnx add src/Avanade.Erp.Sales.Subscribe --solution-folder hosts --include-references false

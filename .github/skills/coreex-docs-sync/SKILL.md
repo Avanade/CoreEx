@@ -70,6 +70,7 @@ Keeps the template-owned CoreEx assets in `.github/instructions/`, `.github/skil
   tooling.md
   aspire.md
   application-scaffolding-guide.md
+  configuration.md
   messaging.md
   orchestration.md
   database/*.md                          # DbEx configuration and provisioning

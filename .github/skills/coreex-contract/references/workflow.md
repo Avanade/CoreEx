@@ -21,7 +21,7 @@ Resolve the decisions below from the request and existing project before emittin
 | Root or subordinate? | Ask if not explicit | Root = own identity + own endpoint; subordinate = accessed via parent |
 | Identifier type? | `string?` | Confirm before using any other type — never silently choose `Guid` |
 | Needs `IETag`? | Yes (root default) | Omit only on explicit request — default for root contracts |
-| Needs `IChangeLog`? | Ask (root only) | Add when created/updated audit trail is required |
+| Needs `IChangeLog`? | Yes (root default) | Omit only on explicit request; confirm only for a root with no local persistence |
 | Sub-folder? | Flat root | Only create a sub-folder if user explicitly asks |
 | Custom `[Schema]` for events? | None | Only apply on explicit request; default is version `1.0`, name = `Type.Name` |
 
@@ -37,7 +37,7 @@ A root contract owns its own identity and is accessed via its own API endpoint (
 |---|---|
 | `IIdentifier<T>` | Always on root. Default `T` = `string?` — confirm before changing |
 | `IETag` | Always on root (optimistic concurrency) — omit only on explicit request |
-| `IChangeLog` | When created/updated audit trail needed — ask |
+| `IChangeLog` | Always on root (created/updated audit trail, matching the standard audit columns) — omit only on explicit request |
 
 ### A2 — Property type resolution (5-step, process all before asking anything)
 

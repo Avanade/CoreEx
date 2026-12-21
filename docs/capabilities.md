@@ -192,10 +192,10 @@ public interface IChangeLog
 
 public class ChangeLog
 {
-    public DateTime? CreatedDate { get; set; }
-    public string? CreatedBy { get; set; }
-    public DateTime? UpdatedDate { get; set; }
-    public string? UpdatedBy { get; set; }
+    public string? CreatedBy { get; init; }
+    public DateTimeOffset? CreatedOn { get; init; }
+    public string? UpdatedBy { get; init; }
+    public DateTimeOffset? UpdatedOn { get; init; }
 }
 
 // Automatically populated by repository on insert/update

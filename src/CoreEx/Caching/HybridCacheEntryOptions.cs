@@ -32,7 +32,7 @@ public record class HybridCacheEntryOptions
     /// <summary>
     /// Gets or sets the default <see cref="LocalExpiration"/>.
     /// </summary>
-    /// <remarks>Defaults to settings '<c>CoreEx:Caching:DistributedExpiration</c>'; otherwise, five (<c>5</c>) minutes.</remarks>
+    /// <remarks>Defaults to settings '<c>CoreEx:Caching:DefaultDistributedExpiration</c>'; otherwise, five (<c>5</c>) minutes.</remarks>
     public static TimeSpan DefaultDistributedExpiration
     {
         get => _defaultDistributedExpiration ??= Internal.GetConfigurationValue("CoreEx:Caching:DefaultDistributedExpiration", TimeSpan.FromMinutes(5));

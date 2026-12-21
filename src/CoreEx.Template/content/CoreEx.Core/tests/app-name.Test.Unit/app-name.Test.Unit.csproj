@@ -18,4 +18,10 @@
     <ProjectReference Include="..\..\tools\app-name.Database\app-name.Database.csproj" />
     <!--#endif-->
   </ItemGroup>
+  <!--#if (refdata-enabled && implement-none-data)-->
+  <ItemGroup>
+    <!-- Test-owned reference data seed; there is no Database project to supply the canonical seed. -->
+    <EmbeddedResource Include="Data\**\*" />
+  </ItemGroup>
+  <!--#endif-->
 </Project>

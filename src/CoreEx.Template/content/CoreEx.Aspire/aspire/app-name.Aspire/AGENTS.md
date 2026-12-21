@@ -1,7 +1,6 @@
 # domain-name Aspire AppHost -- AI Agent Guide
 
-This is the **.NET Aspire AppHost** for the `domain-name` domain, part of the `solution-name` microservice. It
-orchestrates this solution's own runtime hosts for local development and exposes the Aspire dashboard.
+This is the **.NET Aspire AppHost** for the `domain-name` domain, part of the `solution-name` microservice. It orchestrates this solution's own runtime hosts for local development and exposes the Aspire dashboard.
 
 > **Before answering any CoreEx question:** check whether `.github/docs/coreex/` is populated at the solution root.
 > If empty, run `/coreex-docs-sync` first. `.github/docs/coreex/local-dev.md` and `.github/docs/coreex/aspire.md`
@@ -11,17 +10,7 @@ orchestrates this solution's own runtime hosts for local development and exposes
 
 ## What This Project Does
 
-`AppHost.cs` first declares visible connection-string resources (SQL Server/Postgres/Cosmos DB, Redis, Service Bus -- whichever
-apply per `data-provider`/`messaging-provider`), matching the connection name each host passes to its own Aspire
-client-integration package (e.g. `AddAzureNpgsqlDataSource("Postgres")`). It then calls
-`builder.AddProject<Projects.X>(...)` once per runtime host this solution has, chaining `.WithReference(...)` for
-only the resources that host actually needs (Api: data provider + Redis; Relay: data provider + Service Bus;
-Subscribe: data provider + Redis + Service Bus), then runs the distributed application. It does **not** contain
-business logic or DI registrations for the hosts themselves -- those live in each host's own
-`Program.cs`/`appsettings*.json`. This project only wires hosts and their dependencies together and adds dashboard
-sugar (`AddEndpoints`/`AddCommand`/`AddHostedServiceSupport`, provided by the
-`CoreEx.UnitTesting` package referenced by this project -- see `<Using Include="UnitTestEx" />` in
-`app-name.Aspire.csproj`).
+`AppHost.cs` first declares visible connection-string resources (SQL Server/Postgres/Cosmos DB, Redis, Service Bus, and the Durable Task Scheduler when the Orchestrator host is selected -- whichever apply per `data-provider`/`messaging-provider`/`has-orchestrator`), matching the connection name each host passes to its own Aspire client-integration package (e.g. `AddAzureNpgsqlDataSource("Postgres")`). It then calls `builder.AddProject<Projects.X>(...)` once per runtime host this solution has, chaining `.WithReference(...)` for only the resources that host actually needs (Api: data provider + Redis; Relay: data provider + Service Bus; Subscribe: data provider + Redis + Service Bus; Orchestrator: Durable Task Scheduler), then runs the distributed application. It does **not** contain business logic or DI registrations for the hosts themselves -- those live in each host's own `Program.cs`/`appsettings*.json`. This project only wires hosts and their dependencies together and adds dashboard sugar (`AddEndpoints`/`AddCommand`/`AddHostedServiceSupport`, provided by the `CoreEx.UnitTesting` package referenced by this project -- see `<Using Include="UnitTestEx" />` in `app-name.Aspire.csproj`).
 
 `AddExternalConnectionString` is supplied by `CoreEx.UnitTesting` in the `UnitTestEx` namespace, alongside
 the other Aspire helpers; do not duplicate it locally. It wraps secret parameters from `ConnectionStrings:{name}` in visible `ConnectionStringResource`
@@ -47,6 +36,9 @@ This solution was generated with:
 <!-- #if has-subscribe -->
 - **Subscribe host** included.
 <!-- #endif -->
+<!-- #if has-orchestrator -->
+- **Orchestrator host** included, with the local Durable Task Scheduler connection.
+<!-- #endif -->
 
 ## Sibling Projects
 
@@ -63,9 +55,7 @@ For AppHost wiring, service-bus topology, third-party HTTP (MockHost) versus in-
 
 ## Adding a Host Later
 
-If a new `Api`, `Relay`, or `Subscribe` host is added to this solution *after* this AppHost was generated, do not
-re-run `dotnet new coreex-aspire --force` -- it will overwrite any customisation already made here. Instead, add
-the missing pieces by hand:
+If a new `Api`, `Relay`, `Subscribe`, or `Orchestrator` host is added to this solution *after* this AppHost was generated, do not re-run `dotnet new coreex-aspire --force` -- it will overwrite any customisation already made here. Instead, add the missing pieces by hand:
 
 1. A `<ProjectReference>` to the new host's `.csproj` in `app-name.Aspire.csproj`.
 2. A `builder.AddProject<Projects.X>("...")` call in `AppHost.cs`, chaining `.WithReference(...)` for whichever

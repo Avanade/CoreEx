@@ -1,6 +1,6 @@
 # app-name
 
-This is a CoreEx solution baseline, not a prescribed business-layer architecture. It supplies a solution file, central NuGet versions, build defaults and repository conventions. Add only the hosts and tooling the workload needs.
+This is a CoreEx solution, not a prescribed business-layer architecture. It supplies a solution file, central NuGet versions, build defaults and repository conventions. Add only the hosts and tooling the workload needs.
 
 <!-- #if test-common -->
 `tests\app-name.Test.Common` is a non-packable shared test-support library for authored helpers and embedded resources. It contains no test suite, database provisioning or broker configuration. Test projects reference it; runtime projects do not.

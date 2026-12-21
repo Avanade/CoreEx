@@ -48,7 +48,7 @@ reference data, validation, and data access — into a consistent, composable ba
 
 Azure Functions is an additional host option: one `*.Functions` project per deployment, sharing application libraries or standalone with capability-local handlers. Scaffold the empty host/test pair via `coreex-functions` (`--shared-core false` for standalone); use `/coreex-functions` for native HTTP/Service Bus/Blob/Timer capabilities and meaningful tests. Functions-specific examples are executable framework test hosts, not another Contoso domain.
 
-Standalone consumer repositories use `coreex-solution` for root solution/package/build conventions and lightweight Test.Common by default. The scaffold workflow wires test-to-common references explicitly; package policy is independent of business-layer references. File-only tooling can use the independent `coreex-codegen` console without a database/ref-data/full-domain scaffold. Existing consumers require a reviewed baseline retrofit, never host regeneration.
+Standalone consumer repositories use `coreex-solution` for root solution/package/build conventions and lightweight Test.Common by default. The scaffold workflow wires test-to-common references explicitly; package policy is independent of business-layer references. File-only tooling can use the independent `coreex-codegen` console without a database/ref-data/full-domain scaffold. Full `coreex` solutions emit business layers and tests; add `coreex-database` and `coreex-codegen` separately when needed. Existing consumers require a reviewed baseline retrofit, never host regeneration.
 
 ---
 
@@ -76,7 +76,7 @@ Rules that are easy to violate and cause real breakage or wrong choices:
 
 - **Markdown prose** — keep each paragraph on one physical line; do not insert hard line breaks mid-sentence for visual formatting. Use editor soft wrapping and LF line endings; preserve structural line breaks and code blocks.
 - **XML documentation** — document types and members with `///`, including private nested types, methods, and properties; use `<inheritdoc/>` for implementations and overrides. Private fields and test fixtures/helpers retain their existing exemptions.
-- **`GlobalUsings.cs`** — every project has a single `GlobalUsings.cs` at the project root; all `using` statements go there, never in individual source files. The Roslyn code generator emits no `using` statements and depends on this.
+- **`GlobalUsings.cs`** — every project has a single `GlobalUsings.cs` at the project root; all `using` statements go there, never in individual source files (a host `Program.cs` may keep startup-only imports to avoid project-wide resolution conflicts). The Roslyn code generator emits no `using` statements and depends on this.
 - **`AwesomeAssertions` not FluentAssertions** — tests use the `AwesomeAssertions` NuGet package. Do not reach for FluentAssertions.
 - **Polyglot data** — Products uses PostgreSQL (`CoreEx.Database.Postgres`); Shopping uses SQL Server (`CoreEx.Database.SqlServer`); Customers uses Azure Cosmos DB (`CoreEx.Cosmos`). Do not assume SQL Server when working on Products, do not assume EF Core/DbEx in Cosmos domains, and do not mix outbox/publisher helpers across domains.
 - **No AutoMapper** — do not introduce AutoMapper. All mapping is explicit via `Mapper<>` (application layer) or `BiDirectionMapper<>` (infrastructure layer).

@@ -1,3 +1,4 @@
+global using AwesomeAssertions;
 global using CoreEx;
 // #if (implement-cosmos && outbox-enabled)
 global using CoreEx.Cosmos.Outbox;
@@ -8,7 +9,6 @@ global using CoreEx.Database.Postgres.Outbox;
 // #if (implement-sqlserver && outbox-enabled)
 global using CoreEx.Database.SqlServer.Outbox;
 // #endif
-global using AwesomeAssertions;
 global using NUnit.Framework;
 global using System.Net;
 global using UnitTestEx;

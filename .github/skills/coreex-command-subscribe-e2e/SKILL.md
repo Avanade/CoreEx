@@ -47,7 +47,7 @@ A domain **never** subscribes to another domain's command queue. If the message 
 3. **Interview** — resolve recorded decisions first, then ask only unresolved behavioral/design questions one at a time using the available interaction mechanism. Present one compact plan and wait for approval unless the user's request already authorizes implementation; approval remains valid unless scope changes.
 4. **Execute L1 sequence** (table below).
 5. **Host wiring + topology + tests + Aspire.**
-6. **Validate** — build, Subscribe tests, report.
+6. **Validate** — build and run the Subscribe tests; confirm every applicable success, expected-outcome, validation, duplicate-delivery, and reply behavior in the agreed command contract is asserted. Test-file presence alone is not validation.
 
 For full step-by-step guidance see [`references/workflow.md`](references/workflow.md).
 

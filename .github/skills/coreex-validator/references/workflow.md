@@ -355,7 +355,10 @@ var dv = Validator.Create<MovementRequestProduct>()
 2. Verify the validator is invoked correctly from the service: exception-style (`ValidateAndThrowAsync`) or Result-style (`ValidateWithResultAsync`).
 3. **Generate or update the matching test class** in `*.Test.Unit/Validators/`. The test class must:
    - Use non-generic `Test.Scoped(test => { ... })` with `XxxValidator.Default` (or `new XxxValidator(mockDep)` for injected validators).
-   - Cover **every rule** — both error and success cases.
+   - Include a valid baseline and, when the validator has required rules, a required-fields failure case.
+   - Cover the failure outcome of **every application-owned rule and distinct conditional/business branch**. Also cover successful paths where rules are conditional, optional, or otherwise permit meaningful valid alternatives. Generic “representative coverage” guidance does not permit omitting a rule.
+   - Keep failures focused and assert the exact error set. Combine cases only when that makes the intended rule outcomes clear; `AssertErrors` is an exact match, not a subset.
+   - Do not add dedicated tests for framework-guaranteed length behavior; see the test instructions' validator coverage guidance.
    - Use `(jsonName, "Full expected message.")` tuples in `AssertErrors(...)`.
    - Use camelCase JSON property path; ref-data rules key on the navigation name (`"gender"`, not `"genderCode"`).
    - Use sentence-case labels in expected messages (`"First name is required."` not `"FirstName is required."`).

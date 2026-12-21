@@ -34,7 +34,7 @@ Guides you through adding a complete new event subscriber in one sitting: resolv
 1. **Read Feature Configuration** — resolve `messaging-provider`, `outbox-enabled`, `data-provider` (`SqlServer` / `Postgres` / `Cosmos` / `None`), and `rop-enabled` from the solution-root `AGENTS.md` before asking anything.
 2. **Interview** — resolve recorded decisions first, then ask only unresolved behavioral/design questions one at a time using the available interaction mechanism; identify the subject, scenario, DTO needs, and state-persistence needs. Present one compact plan and wait for approval unless the user's request already authorizes implementation; approval remains valid unless scope changes.
 3. **Execute L1 sequence** — invoke each applicable L1 skill in order, passing context resolved in steps 1–2; no repeated questions.
-4. **Validate** — `dotnet build`; confirm the subscriber is registered and integration tests are present.
+4. **Validate** — `dotnet build`; run the relevant unit and Subscribe tests, and confirm they cover the scenario's successful effect and every in-scope application-owned outcome branch. Test-file presence alone is not validation.
 
 For full step-by-step guidance see [`references/workflow.md`](references/workflow.md).
 

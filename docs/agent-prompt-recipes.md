@@ -134,7 +134,7 @@ Explain why.
 I need to implement this:
 <describe requirement>
 
-Tell me whether I should start with `dotnet new coreex`, add `coreex-api`, `coreex-relay`, or `coreex-subscribe`, or make manual changes to an existing domain.
+Tell me whether I should start with `dotnet new coreex` and compose the required hosts and `coreex-database` / `coreex-codegen` tools, or make targeted changes to an existing domain.
 Explain the tradeoffs using the current repo guidance.
 ```
 
