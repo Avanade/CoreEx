@@ -19,6 +19,7 @@ global using Microsoft.Extensions.DependencyInjection;
 global using NUnit.Framework;
 global using System.Diagnostics;
 global using System.Net;
+global using Contoso.Orders.Test.Common;
 global using TestData = Contoso.Orders.Test.Common.TestData;
 global using UnitTestEx;
 global using UnitTestEx.Azure.Functions.Durable.TestHost;

@@ -11,10 +11,9 @@ public partial class E2ETest
         var basketId = CreateBasket("Olivia", "Ortiz");
         var authorizationId = $"AUTH-{basketId}";
 
-        Test.Checkpoint("Approve this order's payment with its own authorization so the capture can be verified precisely.");
+        Test.Checkpoint("Mock this order's payment lifecycle as a stateful gateway scenario so each transition can be verified precisely.");
 
-        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithJsonBody(new { reference = basketId, amount = 0m }, "amount").Respond.WithJsonAsync(new { id = authorizationId, status = "approved" }).ConfigureAwait(false);
-        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").WithAnyBody().Respond.WithAsync(HttpStatusCode.OK).ConfigureAwait(false);
+        var payment = await Test.HttpMock("mock-host", "http").MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
 
         CheckoutBasket(basketId);
 
@@ -32,6 +31,12 @@ public partial class E2ETest
 
         order.PaymentAuthorizationId.Should().Be(authorizationId);
 
+        Test.Checkpoint("Read the authorization from the gateway twice; a read must preserve the scenario state, otherwise the later capture (valid only from 'authorized') would not match.");
+
+        (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Authorized);
+        (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Authorized);
+        (await payment.GetStateAsync().ConfigureAwait(false)).Should().Be(HttpMockState.Named(PaymentGatewayMock.Authorized));
+
         Test.Checkpoint("The warehouse dispatches the shipment; the deferred reply is published via the Products outbox to the Orders queue and resumes the saga, which captures the payment.");
 
         Test.Http<Shipment>(_productsApi)
@@ -44,9 +49,9 @@ public partial class E2ETest
 
         order.TrackingNumber.Should().Be($"TRK-{basketId}");
 
-        var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-        await Test.EventuallyAsync(_ => RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/capture"), received => received,
-            timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+        await payment.WaitForStateAsync(PaymentGatewayMock.Captured, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+        (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Captured);
+        (await payment.GetStateAsync().ConfigureAwait(false)).Should().Be(HttpMockState.Named(PaymentGatewayMock.Captured));
 
         Test.Checkpoint("The order was dispatched and its payment captured - she'll be right!");
     }
@@ -79,8 +84,7 @@ public partial class E2ETest
 
         await Contoso.Customers.Test.Common.ServiceBus.ReceiveEventsAsync(client, [(basketId, "contoso.orders.order.paymentcapturefailed")]).ConfigureAwait(false);
 
-        var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-        (await RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeTrue();
+        (await Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeTrue();
 
         var order = Test.Http<Contoso.Orders.Contracts.Order>(_ordersApi)
             .Run(HttpMethod.Get, $"/api/orders/{basketId}")
@@ -99,10 +103,9 @@ public partial class E2ETest
         var authorizationId = $"AUTH-{basketId}";
         const string cancellationReason = "Warehouse stock was damaged.";
 
-        Test.Checkpoint("Approve this order's payment with its own authorization so the void can be verified precisely.");
+        Test.Checkpoint("Mock this order's payment lifecycle as a stateful gateway scenario so the void can be verified precisely.");
 
-        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithJsonBody(new { reference = basketId, amount = 0m }, "amount").Respond.WithJsonAsync(new { id = authorizationId, status = "approved" }).ConfigureAwait(false);
-        await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/void").WithNoBody().Respond.WithAsync(HttpStatusCode.OK).ConfigureAwait(false);
+        var payment = await Test.HttpMock("mock-host", "http").MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
 
         CheckoutBasket(basketId);
 
@@ -134,11 +137,9 @@ public partial class E2ETest
 
         order.CancelReason.Should().Be(expectedOrderReason);
 
-        var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-        await Test.EventuallyAsync(_ => RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/void"), received => received,
-            timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
-
-        (await RequestReceivedAsync(api, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeFalse();
+        await payment.WaitForStateAsync(PaymentGatewayMock.Voided, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+        (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Voided);
+        (await Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeFalse();
 
         await Test.EventuallyAsync(_ => IsStockReturnedAsync(basketId), returned => returned,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
@@ -245,11 +246,24 @@ public partial class E2ETest
     }
 
     /// <summary>
-    /// Indicates whether the mock host has received a request for the path.
+    /// Reads the authorization status from the stubbed payment gateway (a provider-side lookup that must not change the scenario state).
     /// </summary>
-    private static async Task<bool> RequestReceivedAsync(WireMock.Client.IWireMockAdminApi api, string path)
+    private async Task<string?> GetPaymentStatusAsync(string authorizationId)
+        => (await Test.Http<PaymentAuthorization>("mock-host", "http").RunAsync(HttpMethod.Get, $"/api/payments/authorizations/{authorizationId}").ConfigureAwait(false)).AssertOK().Value?.Status;
+
+    /// <summary>
+    /// Represents the stubbed payment gateway authorization read model.
+    /// </summary>
+    private sealed class PaymentAuthorization
     {
-        var requests = await api.GetRequestsAsync().ConfigureAwait(false);
-        return requests.Any(r => r.Request?.Path == path);
+        /// <summary>
+        /// Gets or sets the authorization identifier.
+        /// </summary>
+        public string? Id { get; set; }
+
+        /// <summary>
+        /// Gets or sets the lifecycle status.
+        /// </summary>
+        public string? Status { get; set; }
     }
 }

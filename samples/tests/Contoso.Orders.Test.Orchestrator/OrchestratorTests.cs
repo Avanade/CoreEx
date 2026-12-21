@@ -28,8 +28,7 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
     [Test]
     public async Task OrderProcess_Dispatched()
     {
-        var authorize = MockAuthorize("approved", "AUTH-5001");
-        var capture = MockCapture("AUTH-5001", HttpStatusCode.OK);
+        var payment = await _payments.MockPaymentLifecycleAsync("ORD-5001", "AUTH-5001");
 
         await using var run = await StartAsync("ORD-5001");
 
@@ -46,8 +45,7 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
         order.PaymentAuthorizationId.Should().Be("AUTH-5001");
         order.TrackingNumber.Should().Be("TRK-5001");
 
-        authorize.Verify();
-        capture.Verify();
+        (await payment.GetStateAsync()).Should().Be(HttpMockState.Named(PaymentGatewayMock.Captured));
         (await GetOutboxEventTypesAsync("ORD-5001")).Should().BeEquivalentTo(["contoso.orders.order.authorized.v1", "contoso.products.shipment.request.v1", "contoso.orders.order.dispatched.v1"]);
 
         // A redelivered dispatch completion (e.g. the activity re-executes after its commit) is a no-op: no update and no further event.
@@ -78,8 +76,7 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
     [Test]
     public async Task OrderProcess_ShipmentCancelled_Compensates()
     {
-        MockAuthorize("approved", "AUTH-5003");
-        var @void = MockVoid("AUTH-5003");
+        var payment = await _payments.MockPaymentLifecycleAsync("ORD-5003", "AUTH-5003");
         var warehouseReason = new string('x', 600);
 
         await using var run = await StartAsync("ORD-5003");
@@ -97,7 +94,7 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
         order.CancelReason.Should().StartWith("Shipment cancelled by the warehouse: ");
         order.CancelReason!.Length.Should().Be(500);
 
-        @void.Verify();
+        (await payment.GetStateAsync()).Should().Be(HttpMockState.Named(PaymentGatewayMock.Voided));
         (await GetOutboxEventTypesAsync("ORD-5003")).Should().BeEquivalentTo(["contoso.orders.order.authorized.v1", "contoso.products.shipment.request.v1", "contoso.orders.order.cancelled.v1", "contoso.products.stock.return"]);
     }
 
@@ -244,16 +241,6 @@ public class OrchestratorTests : WithApiTester<Contoso.Orders.Orchestrator.Progr
         else
             request.WithAnyBody().Respond.With("{\"title\":\"Capture declined.\",\"status\":400,\"detail\":\"The authorization has expired.\"}", statusCode, "application/problem+json");
 
-        return request;
-    }
-
-    /// <summary>
-    /// Mocks the payment gateway void response.
-    /// </summary>
-    private UnitTestEx.Mocking.MockHttpClientRequest MockVoid(string authorizationId)
-    {
-        var request = _payments.Request(HttpMethod.Post, $"api/payments/authorizations/{authorizationId}/void");
-        request.Respond.With(HttpStatusCode.OK);
         return request;
     }
 

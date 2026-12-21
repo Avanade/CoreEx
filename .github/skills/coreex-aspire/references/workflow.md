@@ -158,21 +158,14 @@ public async Task Checkout_ConfirmsReservation()
         timeout: TimeSpan.FromSeconds(10), interval: TimeSpan.FromSeconds(1));
 
     // Third-party stub only: poll the MockHost's WireMock journal for a call to *this* route addressed to *this* recipient.
-    var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-    await Test.EventuallyAsync(_ => SendReceivedAsync(api, email), received => received,
+    await Test.EventuallyAsync(ct => Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, "/v3/mail/send", email, ct), received => received,
         timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1));
-}
-
-private static async Task<bool> SendReceivedAsync(WireMock.Client.IWireMockAdminApi api, string email)
-{
-    var requests = await api.GetRequestsAsync().ConfigureAwait(false);
-    return requests.Any(r => r.Request?.Path == "/v3/mail/send" && r.Request.Body?.Contains(email, StringComparison.OrdinalIgnoreCase) == true);
 }
 ```
 
 - Prefer `Test.EventuallyAsync(action, condition, timeout, interval)` to handwritten retry loops. Set an explicit finite timeout and interval; the action should return an expected not-ready observation (such as `null` for a 404), while unexpected errors propagate. Its timeout reports the attempt count and last completed observation.
 - `Test.Checkpoint(...)` narrates each step in the output; use it as the sample E2E does.
-- `Test.HttpMock("mock-host", "http").GetAdminApiAsync()` + `GetRequestsAsync()` inspects the WireMock request journal to prove a stubbed third-party route was really called. Match on the request `Path` **and** a body fragment unique to the flow (e.g. the recipient) — path alone proves nothing once other flows hit the same stub. This replaces log scraping (`AssertLogContains`), which is fragile. The test method becomes `async Task`.
+- `Test.HttpMock("mock-host", "http").ReceivedAsync(method, path, bodyContains)` inspects the WireMock request journal to prove a stubbed third-party route was really called (the path is WireMock's decoded path; `bodyContains` is case-sensitive). Match on the path **and** a body fragment unique to the flow (e.g. the recipient) — path alone proves nothing once other flows hit the same stub. Do not hand-roll `GetAdminApiAsync().GetRequestsAsync()` helpers or scrape logs (`AssertLogContains`).
 - Assert the **effect in the consuming host** (via its API), not the broker: the Aspire tester has no peek helper. Broker delivery of a specific message is a `*.Test.Relay` concern.
 - Where the consumer is *outside* the AppHost there is no effect to poll — keep the E2E to publishing health (host ready, relay hosted service healthy) and leave delivery to `Test.Relay`.
 
@@ -182,7 +175,28 @@ For create/delete or provision/deprovision workflows, use one correlation identi
 
 Model the provider as a scenario with explicit states (for example, absent → provisioned → deprovisioned). A create transition must match the expected decoded path, required query values, and payload identifiers; a delete transition must match the same correlation and provider identifiers and only succeed from the provisioned state. Assert the observed payload and query values from the journal, not just that the route was called. `Request.Path` is decoded by WireMock; query values should be matched or asserted as query parameters rather than embedded in a guessed encoded path.
 
-Add a deliberate fallback response that rejects any request not matched by the expected provider contract, then assert that the fallback was never used. Treat broker delivery as at-least-once: repeated create/delete requests for the same correlation must not create duplicate provider resources, and tests should assert the final provider state and uniqueness rather than requiring exactly one delivery. For HTTPS-only downstream clients, keep the MockHost override explicitly `http`; certificate validation is unrelated to that HTTP stub. Cross-platform `Test.Aspire` runs that call HTTPS project endpoints with an untrusted development certificate may use `builder.DisableHttpCertificateValidation()` in the AppHost, guarded by `builder.Environment.IsDevelopment()`. This affects every `HttpClient` created by the AppHost's `IHttpClientFactory`, so treat it strictly as local development/test behavior and never use it in a production host.
+Use the UnitTestEx scenario API (`ScenarioAsync`, in the root `UnitTestEx` namespace): one declaration per transition, a scenario name per correlation so tests cannot share state, and the returned handle to observe it.
+
+```csharp
+var resource = await Test.HttpMock("mock-host", "http").ScenarioAsync($"{provider}-{correlationId}", s =>
+{
+    s.Request(HttpMethod.Post, "/api/resources").WithJsonBodyPartial(new { reference = correlationId })
+        .From(HttpMockState.Initial, "provisioned").To("provisioned").Respond.WithJson(new { id = resourceId }); // Includes an idempotent replay.
+    s.Request(HttpMethod.Get, $"/api/resources/{resourceId}").In("provisioned").Respond.WithJson(new { id = resourceId }); // No To(): state preserved.
+    s.Request(HttpMethod.Delete, $"/api/resources/{resourceId}").From("provisioned", "deprovisioned").To("deprovisioned").Respond.With();
+});
+
+await resource.WaitForStateAsync("deprovisioned", TimeSpan.FromSeconds(30));
+```
+
+- WireMock.Net scenarios start in `HttpMockState.Initial` (`null`), not Java WireMock's `"Started"`, and a matched raw mapping without `SetStateTo` resets the scenario. The scenario API handles both: a transition without `To(...)` keeps its source state; reset explicitly with `To(HttpMockState.Initial)`. Raw `ApplyMappingAsync(MappingModel)` mappings get neither protection.
+- `From`/`In` accept several source states, so at-least-once replays are one declaration. Use `Named(...)` and `Times(...)` with `resource.Transition(name).VerifyAsync()` when call counts matter.
+- Scenario names isolate state, not traffic: keep correlating path or body matchers so overlapping scenarios and default stubs cannot steal each other's requests.
+- Define a provider's lifecycle once as an extension on `IHttpMockClient` in `*.Test.Common`; the same definition then drives Tier 1 (`MockHttpClient`) and Aspire tests. Use `WithJsonBodyPartial(...)` for correlating body matchers in shared definitions: `WithJsonBody` is a partial match in Aspire but an exact match (apart from `pathsToIgnore`) in Tier 1.
+
+An executable example defines the payment lifecycle (authorized → captured or voided) once and uses it from both tiers: [`PaymentGatewayMock.cs`](https://github.com/Avanade/CoreEx/blob/main/samples/tests/Contoso.Orders.Test.Common/PaymentGatewayMock.cs) and [`E2ETest.Orders.cs`](https://github.com/Avanade/CoreEx/blob/main/samples/aspire/Contoso.Test.Aspire/E2ETest.Orders.cs) (CoreEx samples — illustrative, not in your project).
+
+Use `Test.HttpMock("mock-host", "http").AssertNoUnmatchedRequestsAsync()` to prove no request missed the expected provider contract, instead of a hand-rolled catch-all fallback mapping; the journal is shared by every flow since the last reset. Treat broker delivery as at-least-once: repeated create/delete requests for the same correlation must not create duplicate provider resources, and tests should assert the final provider state and uniqueness rather than requiring exactly one delivery. For HTTPS-only downstream clients, keep the MockHost override explicitly `http`; certificate validation is unrelated to that HTTP stub. Cross-platform `Test.Aspire` runs that call HTTPS project endpoints with an untrusted development certificate may use `builder.DisableHttpCertificateValidation()` in the AppHost, guarded by `builder.Environment.IsDevelopment()`. This affects every `HttpClient` created by the AppHost's `IHttpClientFactory`, so treat it strictly as local development/test behavior and never use it in a production host.
 
 ## Phase 6 — Validate
 

@@ -189,8 +189,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         Test.Checkpoint("Poll the stand-in SendGrid endpoint for a mail-send request addressed to the Customer's e-mail.");
 
         var email = customer.Email!;
-        var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-        await Test.EventuallyAsync(_ => SendReceivedAsync(api, email), received => received,
+        await Test.EventuallyAsync(token => Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, "/v3/mail/send", email, token), received => received,
             timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
     }
 
@@ -210,10 +209,4 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         .RunAsync(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{referenceId}'")).ConfigureAwait(false))
         .AssertOK()
         .Value!;
-
-    private static async Task<bool> SendReceivedAsync(WireMock.Client.IWireMockAdminApi api, string email)
-    {
-        var requests = await api.GetRequestsAsync().ConfigureAwait(false);
-        return requests.Any(r => r.Request?.Path == "/v3/mail/send" && r.Request.Body?.Contains(email, StringComparison.OrdinalIgnoreCase) == true);
-    }
 }
