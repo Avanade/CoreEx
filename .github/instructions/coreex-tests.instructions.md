@@ -973,6 +973,18 @@ Basket_Checkout_Success
 Basket_Checkout_Insufficient_Quantity
 ```
 
+## Readable Tests
+
+A multi-step test (seeded or API-orchestrated setup, the real invocation, then eventual assertions) carries its intent in step order and mock wiring, not in any one line. Write it so a reviewer can follow it without reconstructing that intent. Simple tests whose name and assertion already tell the story need no extra comments.
+
+- **State the purpose:** open each non-trivial test with one or two lines on the flow it proves and which boundaries are real versus stubbed.
+- **Narrate the phases:** in integration and Aspire tests, use one `Test.Checkpoint("...")` per phase/step, prefixed with `Arrange:` (establishes preconditions), `Act:` (the invocation under test) or `Assert:` (verifies or waits for an effect). Do not combine an action and its asynchronous wait/assertion in one checkpoint; separate them so the test output shows whether the action ran and whether its effect arrived. Long journey tests repeat act/assert checkpoints. In unit tests, use `// Arrange`, `// Act` and `// Assert` comments when the phases are not obvious.
+- **Explain each setup step:** say what state it produces and why the invocation needs it.
+- **Explain stubs and scenarios:** comment each mapping or transition with the provider behaviour it stands in for, its state change (e.g. `Initial → ACTIVE`) and why it exists (lookup, idempotent replay, read that keeps state).
+- **Explain non-obvious values:** provider identifier formats, per-run unique keys, required query flags or headers.
+- **Say what each wait or assertion proves**, especially when its failure is the real check (e.g. "a create without `activate=true` matches no mapping, so this wait fails").
+- Comment intent and provider contracts, not C# syntax. Separate every comment from preceding code with a blank line.
+
 ## Do Not
 
 - Do not use `UseExpectedSqlServerOutboxPublisher` / `ExpectSqlServerOutboxEvents` in PostgreSQL or Cosmos domain tests — use the provider-correct helpers.

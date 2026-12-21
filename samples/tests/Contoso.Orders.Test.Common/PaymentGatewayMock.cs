@@ -32,15 +32,21 @@ public static class PaymentGatewayMock
     {
         var path = $"api/payments/authorizations/{authorizationId}";
 
+        // One scenario per authorization, so concurrent tests cannot share lifecycle state.
         return client.ScenarioAsync($"payment-{authorizationId}", s =>
         {
+            // Authorize: Initial → authorized, approving with the given authorization id. Matching on the order reference ties the request to this order;
+            // the authorized source state accepts an at-least-once replay without a second authorization.
             s.Request(HttpMethod.Post, "api/payments/authorizations").WithJsonBodyPartial(new { reference = orderId })
                 .From(HttpMockState.Initial, Authorized).To(Authorized).Respond.WithJson(new { id = authorizationId, status = "approved" });
 
+            // Capture: authorized → captured, replay accepted. Not valid before authorization, so an out-of-order capture is unmatched.
             s.Request(HttpMethod.Post, $"{path}/capture").WithAnyBody().From(Authorized, Captured).To(Captured).Respond.With();
 
+            // Void: authorized → voided, replay accepted. Not valid after capture, so voiding a captured payment is unmatched.
             s.Request(HttpMethod.Post, $"{path}/void").WithNoBody().From(Authorized, Voided).To(Voided).Respond.With();
 
+            // Status read in each state: reports the current status without changing it (no To(...)).
             foreach (var state in new[] { Authorized, Captured, Voided })
                 s.Request(HttpMethod.Get, path).In(state).Respond.WithJson(new { id = authorizationId, status = state });
         });

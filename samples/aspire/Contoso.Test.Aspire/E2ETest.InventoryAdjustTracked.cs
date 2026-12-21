@@ -5,7 +5,7 @@ public partial class E2ETest
     [Test]
     public async Task InventoryAdjustTracked_Api_Outbox_Relay_Subscribe_CompletesOperation()
     {
-        Test.Checkpoint("Create and activate a dedicated Product so the inventory assertions are isolated from other tests.");
+        Test.Checkpoint("Arrange: Create and activate a dedicated Product so the inventory assertions are isolated from other tests.");
         var product = Test.Http<Product>(_productsApi)
             .Run(HttpMethod.Post, "/api/products", new Product { Sku = $"TRK-{Runtime.NewId()[..8]}", Text = "Tracked adjustment", Price = 10m, SubCategoryCode = "XC", UnitOfMeasureCode = "EA" }, r => r.WithIdempotencyKey())
             .AssertCreated().Value ?? throw new InvalidOperationException("The Products API returned no product.");
@@ -13,7 +13,7 @@ public partial class E2ETest
         var productId = product.Id ?? throw new InvalidOperationException("The created product has no identifier.");
         Test.Http(_productsApi).Run(HttpMethod.Post, $"/api/products/{productId}/activate").AssertOK();
 
-        Test.Checkpoint("Polling: POST the tracked adjustment; expect 202 + Operation-Location, then poll the operation until the Products Subscribe host completes it.");
+        Test.Checkpoint("Act (polling): POST the tracked adjustment; expect 202 + Operation-Location, then poll the operation until the Products Subscribe host completes it.");
         var request = CreateTrackedRequest(productId, 3);
         var idempotencyKey = Runtime.NewId();
         var accepted = Test.Http(_productsApi)
@@ -25,31 +25,31 @@ public partial class E2ETest
 
         await WaitForOperationStatusAsync(location, "succeeded").ConfigureAwait(false);
 
-        Test.Checkpoint("The /result endpoint returns the movements created by the subscriber.");
+        Test.Checkpoint("Assert: The /result endpoint returns the movements created by the subscriber.");
         var result = await Test.Http(_productsApi).Run(HttpMethod.Get, $"{location}/result").AssertOK().Response.Content.ReadAsStringAsync().ConfigureAwait(false);
         AssertSingleMovement(result, request.Id!, productId, 3m);
 
-        Test.Checkpoint("Idempotency replay: the same Idempotency-Key replays the original 202 and Operation-Location without republishing.");
+        Test.Checkpoint("Act (idempotency replay): the same Idempotency-Key replays the original 202 and Operation-Location without republishing.");
         var replay = Test.Http(_productsApi)
             .Run(HttpMethod.Post, "/api/inventory/adjust/async", request, r => r.WithIdempotencyKey(idempotencyKey))
             .AssertAccepted();
 
         replay.Response.GetOperationLocation()?.ToString().Should().Be(location);
 
-        Test.Checkpoint("Operation key: a new Idempotency-Key with the same request id reconciles to the existing operation.");
+        Test.Checkpoint("Act (operation key): a new Idempotency-Key with the same request id reconciles to the existing operation.");
         var reconciled = Test.Http(_productsApi)
             .Run(HttpMethod.Post, "/api/inventory/adjust/async", request, r => r.WithIdempotencyKey(Runtime.NewId()))
             .AssertAccepted();
 
         reconciled.Response.GetOperationLocation()?.ToString().Should().Be(location);
 
-        Test.Checkpoint("The adjustment was applied exactly once for the request id.");
+        Test.Checkpoint("Assert: The adjustment was applied exactly once for the request id.");
         Test.Http<Movement[]>(_productsApi)
             .Run(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{request.Id}'"))
             .AssertOK()
             .Value.Should().ContainSingle().Which.Quantity.Should().Be(3m);
 
-        Test.Checkpoint("Prefer wait: POST a second adjustment with 'Prefer: wait=10'; completion within the window returns the inline result (200 + Preference-Applied), otherwise the ordinary 202 without it.");
+        Test.Checkpoint("Act (Prefer wait): POST a second adjustment with 'Prefer: wait=10'; completion within the window returns the inline result (200 + Preference-Applied), otherwise the ordinary 202 without it.");
         var waitRequest = CreateTrackedRequest(productId, 2);
         var waited = Test.Http(_productsApi)
             .Run(HttpMethod.Post, "/api/inventory/adjust/async", waitRequest, r => r.WithIdempotencyKey().WithPreferWait(TimeSpan.FromSeconds(10)));
@@ -69,10 +69,10 @@ public partial class E2ETest
             waitResult = await Test.Http(_productsApi).Run(HttpMethod.Get, $"{waitLocation}/result").AssertOK().Response.Content.ReadAsStringAsync().ConfigureAwait(false);
         }
 
-        Test.Checkpoint($"Prefer wait outcome: {(int)waited.Response.StatusCode}.");
+        Test.Checkpoint($"Assert (Prefer wait outcome): {(int)waited.Response.StatusCode}.");
         AssertSingleMovement(waitResult, waitRequest.Id!, productId, 2m);
 
-        Test.Checkpoint("Cancel after completion: 409 'operation-already-terminal'; the operation remains succeeded.");
+        Test.Checkpoint("Act (cancel after completion): 409 'operation-already-terminal'; the operation remains succeeded.");
         var cancel = await Test.Http(_productsApi).Run(HttpMethod.Post, $"{location}/cancel").AssertConflict().Response.Content.ReadAsStringAsync().ConfigureAwait(false);
         using (var problem = JsonDocument.Parse(cancel))
             problem.RootElement.GetProperty("errorCode").GetString().Should().Be("operation-already-terminal");

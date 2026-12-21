@@ -11,13 +11,13 @@ public partial class E2ETest
         var basketId = CreateBasket("Olivia", "Ortiz");
         var authorizationId = $"AUTH-{basketId}";
 
-        Test.Checkpoint("Mock this order's payment lifecycle as a stateful gateway scenario so each transition can be verified precisely.");
+        Test.Checkpoint("Arrange: Mock this order's payment lifecycle as a stateful gateway scenario so each transition can be verified precisely.");
 
         var payment = await Test.HttpMock("mock-host", "http").MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
 
         CheckoutBasket(basketId);
 
-        Test.Checkpoint("The Orders saga places the order from 'basket.checkedout', authorizes the payment and requests the shipment from the Products warehouse (deferring its reply).");
+        Test.Checkpoint("Assert: The Orders saga places the order from 'basket.checkedout', authorizes the payment and requests the shipment from the Products warehouse (deferring its reply).");
 
         var shipment = await Test.EventuallyAsync(_ => TryGetAsync<Shipment>(_productsApi, $"/api/shipments/{basketId}"), s => s?.StatusCode == ShipmentStatus.Pending,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
@@ -31,13 +31,13 @@ public partial class E2ETest
 
         order.PaymentAuthorizationId.Should().Be(authorizationId);
 
-        Test.Checkpoint("Read the authorization from the gateway twice; a read must preserve the scenario state, otherwise the later capture (valid only from 'authorized') would not match.");
+        Test.Checkpoint("Assert: Read the authorization from the gateway twice; a read must preserve the scenario state, otherwise the later capture (valid only from 'authorized') would not match.");
 
         (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Authorized);
         (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Authorized);
         (await payment.GetStateAsync().ConfigureAwait(false)).Should().Be(HttpMockState.Named(PaymentGatewayMock.Authorized));
 
-        Test.Checkpoint("The warehouse dispatches the shipment; the deferred reply is published via the Products outbox to the Orders queue and resumes the saga, which captures the payment.");
+        Test.Checkpoint("Act: The warehouse dispatches the shipment; the deferred reply is published via the Products outbox to the Orders queue and resumes the saga, which captures the payment.");
 
         Test.Http<Shipment>(_productsApi)
             .Run(HttpMethod.Post, $"/api/shipments/{basketId}/dispatch", new ShipmentDispatchRequest { TrackingNumber = $"TRK-{basketId}" })
@@ -53,7 +53,7 @@ public partial class E2ETest
         (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Captured);
         (await payment.GetStateAsync().ConfigureAwait(false)).Should().Be(HttpMockState.Named(PaymentGatewayMock.Captured));
 
-        Test.Checkpoint("The order was dispatched and its payment captured - she'll be right!");
+        Test.Checkpoint("Assert: The order was dispatched and its payment captured - she'll be right!");
     }
 
     [Test]
@@ -63,7 +63,9 @@ public partial class E2ETest
         var authorizationId = $"AUTH-{basketId}";
         var trackingNumber = $"TRK-{basketId}";
 
-        Test.Checkpoint("Approve this order's authorization but reject its capture.");
+        Test.Checkpoint("Arrange: Approve this order's authorization but reject its capture.");
+
+        // Plain stubs, not the lifecycle scenario: this test needs a capture that fails. The authorization matches on this order's reference (amount ignored).
         await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithJsonBody(new { reference = basketId, amount = 0m }, "amount").Respond.WithJsonAsync(new { id = authorizationId, status = "approved" }).ConfigureAwait(false);
         await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").WithAnyBody().Respond.WithAsync(HttpStatusCode.BadRequest).ConfigureAwait(false);
 
@@ -72,7 +74,7 @@ public partial class E2ETest
         await Test.EventuallyAsync(_ => TryGetAsync<Shipment>(_productsApi, $"/api/shipments/{basketId}"), s => s?.StatusCode == ShipmentStatus.Pending,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
 
-        Test.Checkpoint("Dispatch the shipment and observe the capture-failure alert published by Orders.");
+        Test.Checkpoint("Act: Dispatch the shipment and observe the capture-failure alert published by Orders.");
         Test.Http<Shipment>(_productsApi)
             .Run(HttpMethod.Post, $"/api/shipments/{basketId}/dispatch", new ShipmentDispatchRequest { TrackingNumber = trackingNumber })
             .AssertOK();
@@ -84,6 +86,7 @@ public partial class E2ETest
 
         await Contoso.Customers.Test.Common.ServiceBus.ReceiveEventsAsync(client, [(basketId, "contoso.orders.order.paymentcapturefailed")]).ConfigureAwait(false);
 
+        // The alert follows a real capture attempt that the gateway rejected; the order keeps its dispatched state rather than being cancelled.
         (await Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeTrue();
 
         var order = Test.Http<Contoso.Orders.Contracts.Order>(_ordersApi)
@@ -103,13 +106,13 @@ public partial class E2ETest
         var authorizationId = $"AUTH-{basketId}";
         const string cancellationReason = "Warehouse stock was damaged.";
 
-        Test.Checkpoint("Mock this order's payment lifecycle as a stateful gateway scenario so the void can be verified precisely.");
+        Test.Checkpoint("Arrange: Mock this order's payment lifecycle as a stateful gateway scenario so the void can be verified precisely.");
 
         var payment = await Test.HttpMock("mock-host", "http").MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
 
         CheckoutBasket(basketId);
 
-        Test.Checkpoint("Wait until the order is authorized and its warehouse shipment is pending.");
+        Test.Checkpoint("Arrange: Wait until the order is authorized and its warehouse shipment is pending.");
 
         var order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Authorized,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
@@ -123,7 +126,7 @@ public partial class E2ETest
 
         shipment.Items.Should().ContainSingle(i => i.ProductId == 28.ToGuid().ToString());
 
-        Test.Checkpoint("The warehouse cancels the shipment; its deferred failure reply resumes the saga, which voids payment and cancels the order.");
+        Test.Checkpoint("Act: The warehouse cancels the shipment; its deferred failure reply resumes the saga, which voids payment and cancels the order.");
 
         Test.Http<Shipment>(_productsApi)
             .Run(HttpMethod.Post, $"/api/shipments/{basketId}/cancel", new ShipmentCancelRequest { Reason = cancellationReason })
@@ -139,12 +142,14 @@ public partial class E2ETest
 
         await payment.WaitForStateAsync(PaymentGatewayMock.Voided, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1)).ConfigureAwait(false);
         (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Voided);
+
+        // A cancelled shipment must never be charged: no capture was attempted at all.
         (await Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeFalse();
 
         await Test.EventuallyAsync(_ => IsStockReturnedAsync(basketId), returned => returned,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
 
-        Test.Checkpoint("The warehouse cancellation was propagated; payment was voided and stock returned.");
+        Test.Checkpoint("Assert: The warehouse cancellation was propagated; payment was voided and stock returned.");
     }
 
     [Test]
@@ -152,13 +157,14 @@ public partial class E2ETest
     {
         var basketId = CreateBasket("Dennis", "Declined");
 
-        Test.Checkpoint("Decline this order's payment.");
+        Test.Checkpoint("Arrange: Decline this order's payment.");
 
+        // A plain stub, not the lifecycle scenario: a declined authorization returns no id, so there is no lifecycle to model.
         await Test.HttpMock("mock-host", "http").Request(HttpMethod.Post, "/api/payments/authorizations").WithJsonBody(new { reference = basketId, amount = 0m }, "amount").Respond.WithJsonAsync(new { status = "declined", declineReason = "Insufficient funds" }).ConfigureAwait(false);
 
         CheckoutBasket(basketId);
 
-        Test.Checkpoint("The Orders saga cancels the order and sends the 'stock.return' command to the Products warehouse; no shipment is requested.");
+        Test.Checkpoint("Assert: The Orders saga cancels the order and sends the 'stock.return' command to the Products warehouse; no shipment is requested.");
 
         var order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Cancelled,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false)
@@ -172,7 +178,7 @@ public partial class E2ETest
 
         Test.Http(_productsApi).Run(HttpMethod.Get, $"/api/shipments/{basketId}").AssertNotFound();
 
-        Test.Checkpoint("The order was cancelled and the checkout reservation released or reversed.");
+        Test.Checkpoint("Assert: The order was cancelled and the checkout reservation released or reversed.");
     }
 
     /// <summary>
@@ -180,7 +186,7 @@ public partial class E2ETest
     /// </summary>
     private string CreateBasket(string firstName, string lastName)
     {
-        Test.Checkpoint("Create a Customer and a Basket containing a stocked Product.");
+        Test.Checkpoint("Arrange: Create a Customer and a Basket containing a stocked Product.");
 
         var customer = Test.Http<Contoso.Customers.Contracts.Customer>(_customersApi)
             .Run(HttpMethod.Post, "/api/customers", new Contoso.Customers.Contracts.Customer
@@ -212,7 +218,7 @@ public partial class E2ETest
     /// </summary>
     private void CheckoutBasket(string basketId)
     {
-        Test.Checkpoint("Checkout the Basket.");
+        Test.Checkpoint("Act: Checkout the Basket.");
 
         Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basketId}/checkout")

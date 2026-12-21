@@ -80,9 +80,10 @@ protected override async Task OnAfterStartAsync(DistributedApplication app)
 
 - The `WithMockHostEnvironment` key is the configuration path with `__` separators and must match the section the typed client reads (`AddTypedHttpClient<T>("SendGrid")` reads `SendGrid:BaseAddress`).
 - The AppHost-scaffolded `mockhost` line is commented out until a stub is genuinely needed — uncomment it, do not add a second MockHost.
-- Auth material for a third-party client (`ApiKey` etc.) must still resolve to *something* in `appsettings.Development.json`, or the typed-client factory throws before the call reaches the mock.
+- Supply a dummy value for any credentials the stubbed client requires at startup; never send real provider credentials to the MockHost.
 - Never call the real third-party API from Aspire tests. Never stub an intra-AppHost domain — that hides the very integration Aspire exists to verify.
-- Keep HTTP MockHost overrides explicitly on `http`; certificate validation is unrelated to that HTTP stub. For cross-platform `Test.Aspire` runs that call HTTPS project endpoints with an untrusted development certificate, guard `DisableHttpCertificateValidation()` with `builder.Environment.IsDevelopment()`. It affects every `HttpClient` created by the AppHost's `IHttpClientFactory`, so never use it in a production host.
+- **MockHost uses `http` by default.** If a consumer-owned HTTPS-only validator rejects it, propose an explicit Development-only exception for loopback HTTP with dummy credentials; keep the HTTPS requirement everywhere else. Use an HTTPS MockHost only when the developer explicitly requires the caller's HTTPS-only validation to stay unchanged. Keep normal certificate validation and document which certificate the caller must trust on test machines.
+- **AppHost certificate handling is separate.** For `Test.Aspire` calls to HTTPS project endpoints with untrusted development certificates, keep `DisableHttpCertificateValidation()` guarded by `builder.Environment.IsDevelopment()`. It affects the AppHost's `IHttpClientFactory`, not clients in child hosts such as Subscribe, and is unrelated to an HTTP MockHost. Never use it in production.
 - Check provider/topology compatibility before migrations or host startup. Scaffolded connection-string defaults are covered by template validation; consumer-supplied overrides belong in User Secrets and connection failures are surfaced by the provider.
 
 ## Test.Aspire lifecycle
@@ -106,6 +107,7 @@ public class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
 }
 ```
 
+- **Setup is destructive by design.** `OnBeforeStartAsync` reseeds databases, clears Redis and recreates Service Bus entities. Run `Test.Aspire` and the local integration suites (`Test.Api`, `Test.Subscribe`, `Test.Relay`) sequentially against the repo's existing Compose stack. Do not create a second stack by default; discuss isolation if requested or if the existing stack is not safe to reset. If the Service Bus emulator's management port moves from `5300`, pass the matching `adminPort` to `ResetAzureServiceBusAsync`.
 - **Service Bus topology is code**, in a static `ServiceBus` class (`GetQueues()` / `GetTopicsAndSubscriptions()`). A single-domain solution reuses its `Test.Common` `ServiceBus`; a multi-domain AppHost owns one **union** class listing every domain's topic, subscriptions **and command queues**. A queue that is missing here makes the relay fail to send and the command receiver fail to start.
 - **Cosmos test state is also provisioned through code.** Use `app.MigrateCosmosDataAsync(..., DbMigration.ConfigureProvisionArgs)` to create/reset containers and import the named `Data/*.seed.yaml` resources; do not drop containers manually between Aspire tests, because `MigrateCosmosDataAsync` also avoids the stale-client-cache issues that follow an out-of-band reset.
 - Command queues are `RequiresSession = true` (the receivers are session receivers); topic subscriptions likewise.

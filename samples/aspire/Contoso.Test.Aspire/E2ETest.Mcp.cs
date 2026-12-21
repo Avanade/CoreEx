@@ -24,13 +24,13 @@ public partial class E2ETest
         tools.Select(x => x.Name).Should().Contain(expectedToolNames);
         tools.Should().OnlyContain(x => x.ProtocolTool.OutputSchema.HasValue);
 
-        Test.Checkpoint("Read a Product and search the prepared real-model projection through MCP.");
+        Test.Checkpoint("Act: Read a Product and search the prepared real-model projection through MCP.");
         var product = await CallToolAsync(client, "get_product", new Dictionary<string, object?> { ["productId"] = productId }).ConfigureAwait(false);
         product.GetProperty("id").GetString().Should().Be(productId);
         var productSearch = await CallToolAsync(client, "search_products", new Dictionary<string, object?> { ["searchTerm"] = "something to clean mud off my bike", ["take"] = 1 }).ConfigureAwait(false);
         productSearch.EnumerateArray().Should().ContainSingle().Which.GetProperty("sku").GetString().Should().Be("MUCOFF-NANO-CLEANER");
 
-        Test.Checkpoint("Create a Basket for the seeded MCP demo customer, then read and list it through MCP.");
+        Test.Checkpoint("Act: Create a Basket for the seeded MCP demo customer, then read and list it through MCP.");
         var customerId = 16.ToGuid().ToString();
         var basketCreated = await CallToolAsync(client, "create_basket", new Dictionary<string, object?> { ["customerId"] = customerId }).ConfigureAwait(false);
         var basketId = basketCreated.GetProperty("id").GetString() ?? throw new InvalidOperationException("The MCP tool returned a Basket without an ID.");
@@ -39,7 +39,7 @@ public partial class E2ETest
         (await CallToolAsync(client, "list_customer_baskets", new Dictionary<string, object?> { ["customerId"] = customerId }).ConfigureAwait(false))
             .EnumerateArray().Should().Contain(x => x.GetProperty("id").GetString() == basketId);
 
-        Test.Checkpoint("Add a Product, update its quantity, and remove a second item through MCP.");
+        Test.Checkpoint("Act: Add a Product, update its quantity, and remove a second item through MCP.");
         var basketAfterAdd = await CallToolAsync(client, "add_basket_item", new Dictionary<string, object?> { ["basketId"] = basketId, ["productId"] = productId, ["quantity"] = 1m }).ConfigureAwait(false);
         var basketItemId = basketAfterAdd.GetProperty("items")[0].GetProperty("id").GetString() ?? throw new InvalidOperationException("The MCP tool returned a Basket item without an ID.");
 
@@ -53,7 +53,7 @@ public partial class E2ETest
         var basketAfterRemoval = await CallToolAsync(client, "remove_basket_item", new Dictionary<string, object?> { ["basketId"] = basketId, ["basketItemId"] = secondItemId }).ConfigureAwait(false);
         basketAfterRemoval.GetProperty("items").EnumerateArray().Should().NotContain(x => x.GetProperty("productId").GetString() == secondProductId);
 
-        Test.Checkpoint("Apply a coupon, set a shipping address, and check out through MCP.");
+        Test.Checkpoint("Act: Apply a coupon, set a shipping address, and check out through MCP.");
         (await CallToolAsync(client, "apply_basket_discount", new Dictionary<string, object?> { ["basketId"] = basketId, ["couponCode"] = "SAVE10" }).ConfigureAwait(false))
             .GetProperty("pricing").GetProperty("discountPercentage").GetDecimal().Should().Be(10m);
         var basketWithAddress = await CallToolAsync(client, "update_basket_shipping_address", new Dictionary<string, object?>
@@ -66,7 +66,7 @@ public partial class E2ETest
         var checkedOutBasket = await CallToolAsync(client, "checkout_basket", new Dictionary<string, object?> { ["basketId"] = basketId }).ConfigureAwait(false);
         checkedOutBasket.GetProperty("status").GetString().Should().Be("C");
 
-        Test.Checkpoint("Confirm inventory is asynchronously confirmed by the real Products subscriber.");
+        Test.Checkpoint("Assert: Confirm inventory is asynchronously confirmed by the real Products subscriber.");
         await Test.EventuallyAsync(_ => GetMovementsAsync(basketId),
             movements => movements.Any(x => x.StatusCode == MovementStatus.Confirmed),
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
