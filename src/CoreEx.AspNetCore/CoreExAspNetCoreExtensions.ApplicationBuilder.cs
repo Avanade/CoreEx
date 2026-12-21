@@ -91,7 +91,7 @@ public static partial class CoreExAspNetCoreExtensions
             endpoints.MapHealthChecks(path, new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
             {
                 Predicate = check => CheckRegistration(check, tags),
-            });
+            }).AllowAnonymous();
 
             if (options.AreDetailedEndpointsEnabled)
             {

@@ -40,12 +40,14 @@ public class ManagementEndpointAccessTests
         authenticated.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    [Test]
-    public async Task BasicHealthChecks_AlwaysAnonymous()
+    [TestCase("/health/live")]
+    [TestCase("/health/startup")]
+    [TestCase("/health/ready")]
+    public async Task BasicHealthChecks_AlwaysAnonymous_WithFallbackPolicy(string path)
     {
-        await using var app = await StartAsync("Production", allowAnonymous: false, authenticate: true);
+        await using var app = await StartAsync("Production", allowAnonymous: false, authenticate: true, fallbackPolicy: true);
         using var client = app.GetTestClient();
-        using var response = await client.GetAsync("/health/live");
+        using var response = await client.GetAsync(path);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -79,7 +81,7 @@ public class ManagementEndpointAccessTests
     /// <summary>
     /// Builds and starts a test host with the management endpoints mapped.
     /// </summary>
-    private static async Task<WebApplication> StartAsync(string environment, bool allowAnonymous, bool authenticate, bool mapHealth = true, bool mapHostedServices = true, Action<IEndpointConventionBuilder>? configure = null, bool detailedViaConfiguration = false)
+    private static async Task<WebApplication> StartAsync(string environment, bool allowAnonymous, bool authenticate, bool mapHealth = true, bool mapHostedServices = true, Action<IEndpointConventionBuilder>? configure = null, bool detailedViaConfiguration = false, bool fallbackPolicy = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseTestServer();
@@ -94,7 +96,11 @@ public class ManagementEndpointAccessTests
 
         builder.Services.AddExecutionContext().AddHttpWebApi().AddHostedServiceManager();
         builder.Services.AddHealthChecks().AddCheck("test", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy(), [nameof(CoreEx.HealthChecks.HealthCheckTags.Live)]);
-        builder.Services.AddAuthorization();
+        builder.Services.AddAuthorization(options =>
+        {
+            if (fallbackPolicy)
+                options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+        });
         if (authenticate)
             builder.Services.AddAuthentication(TestAuthenticationHandler.SchemeName).AddScheme<AuthenticationSchemeOptions, TestAuthenticationHandler>(TestAuthenticationHandler.SchemeName, null);
 
