@@ -95,6 +95,7 @@ public async Task<Product> GetProductAsync(Guid id)
     var product = await _repository.GetByIdAsync(id);
     if (product == null)
         throw new NotFoundException($"Product '{id}' not found.");
+
     return product;
 }
 
@@ -347,6 +348,7 @@ public class ProductValidator
         var errors = new List<string>();
         if (string.IsNullOrEmpty(p.Sku)) 
             errors.Add("Sku is required.");
+
         if (p.Price < 0)
             errors.Add("Price must be non-negative.");
         

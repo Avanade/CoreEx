@@ -28,8 +28,10 @@ static JsonUnitMapping<Order> CreateMapping() => new JsonUnitMapping<Order>()
 
 var processor = new JsonLinesFileProcessor<Order>(() => new("Order", CreateMapping()),
     validator: orderValidator);
+
 var context = new JsonLinesContext(new FileProcessingIdentity("orders", "1", "store/orders.jsonl", "attempt", "revision"),
     errorMode: FileErrorMode.CollectErrors);
+
 var summary = await processor.ProcessAsync(openReadAsync, context, cancellationToken).ConfigureAwait(false);
 ```
 

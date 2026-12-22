@@ -36,6 +36,7 @@ public class OrderQueryArgsConfig : QueryArgsConfig<OrderQueryArgsConfig>
         WithFilter(f => f
             .AddField<string>(nameof(Order.Status))
             .AddField<DateTimeOffset>(nameof(Order.CreatedOn)));
+
         WithOrderBy(o => o
             .AddField(nameof(Order.CreatedOn), c => c.WithDefault(QueryOrderByDirection.Descending)));
     }
@@ -60,6 +61,7 @@ public async Task<DataResult> DeleteAsync(Guid id, CancellationToken ct = defaul
         var dr = await repo.DeleteAsync(id, ct).ConfigureAwait(false);
         dr.WhereMutated(() =>
             uow.Events.Add(EventData.CreateEvent<Order>(EventAction.Deleted).WithKey(id)));
+
         return dr;
     }).ConfigureAwait(false);
 ```

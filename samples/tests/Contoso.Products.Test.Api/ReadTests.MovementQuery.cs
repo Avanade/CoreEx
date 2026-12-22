@@ -9,9 +9,9 @@ public partial class ReadTests
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/inventory/movements")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(5);
+        r.Should().HaveCount(5);
     }
 
     [Test]

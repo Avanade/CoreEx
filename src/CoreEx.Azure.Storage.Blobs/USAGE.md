@@ -55,6 +55,7 @@ var name = BlobCsvReport.CreateName(definition, version, source.SourceUri.Absolu
 var report = new BlobCsvReport(container.GetAppendBlobClient(name),
     ["row-number", "supplier-code", "supplier-sku", "field", "error-code", "message"],
     CsvFormulaHandling.Reject);
+
 await report.StartAsync(cancellationToken);
 await report.WriteAsync([2, "ACME", "AC-100", "unit-price", "price.invalid", "Price must not be negative."], cancellationToken);
 await report.CompleteAsync("ContentFailed", cancellationToken);

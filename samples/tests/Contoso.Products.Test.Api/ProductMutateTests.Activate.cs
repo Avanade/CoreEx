@@ -22,7 +22,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .ExpectNoPostgresOutboxEvents()
             .Run(HttpMethod.Post, $"/api/products/{id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         p.IsInactive.Should().BeFalse();
     }
@@ -36,14 +36,14 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{id}")
             .AssertOK()
-            .Value!.IsInactive.Should().BeTrue();
+            .RequiredValue.IsInactive.Should().BeTrue();
 
         // Act.
         var p = Test.Http<Product>()
             .ExpectPostgresOutboxEvents(c => c.AssertMetadata("contoso", "contoso.products.product.activated.v1", id))
             .Run(HttpMethod.Post, $"/api/products/{id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         p.IsInactive.Should().BeFalse();
 
@@ -51,13 +51,13 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{id}")
             .AssertOK()
-            .Value!.IsInactive.Should().BeFalse();
+            .RequiredValue.IsInactive.Should().BeFalse();
 
         // Assert idempotent - already active, so no event.
         Test.Http<Product>()
             .ExpectNoPostgresOutboxEvents()
             .Run(HttpMethod.Post, $"/api/products/{id}/activate")
             .AssertOK()
-            .Value!.IsInactive.Should().BeFalse();
+            .RequiredValue.IsInactive.Should().BeFalse();
     }
 }

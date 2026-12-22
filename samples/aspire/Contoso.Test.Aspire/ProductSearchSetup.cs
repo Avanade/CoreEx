@@ -6,6 +6,7 @@ internal static class ProductSearchSetup
     {
         var connectionString = await AspireTesterBase.GetConnectionStringAsync(app, "Postgres").ConfigureAwait(false)
             ?? throw new InvalidOperationException("The Postgres resource has no connection string.");
+
         await RebuildAsync(app.Services.GetRequiredService<IConfiguration>(), connectionString, cancellationToken).ConfigureAwait(false);
     }
 

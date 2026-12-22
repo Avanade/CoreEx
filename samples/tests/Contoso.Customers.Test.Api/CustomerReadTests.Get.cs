@@ -18,7 +18,7 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{id}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         c.Id.Should().Be(id);
         c.FirstName.Should().Be("Frank");

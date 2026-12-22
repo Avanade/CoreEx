@@ -68,6 +68,7 @@ public static class Program
                 webApi.PublishAsync(request, WebApiPublishOptions.Create<ProofCommand>()
                     .WithEventFactory(value => EventData.CreateCommandWith("Proof", value, "submit").WithTitle("proof.command.submit").WithSource(new Uri("urn:proof")).WithKey(value.Id.ToString("D"))),
                     cancellationToken)).WithPublishTracking();
+
             app.MapCoreExOperations();
             app.MapGet("/api/results/{id:guid}", async (Guid id, PostgresDatabase database, CancellationToken cancellationToken) =>
             {

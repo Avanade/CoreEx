@@ -35,23 +35,23 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
     {
         var id = 13.ToGuid().ToString();
 
-        // Arrange.
+        // Arrange: prove the seeded product is visible so the first delete cannot be a no-op on a missing row.
         Test.Http()
             .Run(HttpMethod.Get, $"/api/products/{id}")
             .AssertOK();
 
-        // Act.
+        // Act: deleting an existing product publishes the deleted event for its key.
         Test.Http()
             .ExpectPostgresOutboxEvents(c => c.AssertMetadata("contoso", "contoso.products.product.deleted", id))
             .Run(HttpMethod.Delete, $"/api/products/{id}")
             .AssertNoContent();
 
-        // Assert idempotent.
+        // Assert: retrying the delete succeeds without publishing a duplicate event.
         Test.Http()
             .Run(HttpMethod.Delete, $"/api/products/{id}")
             .AssertNoContent();
 
-        // Assert.
+        // Assert: the deleted product is no longer visible to reads.
         Test.Http()
             .Run(HttpMethod.Get, $"/api/products/{id}")
             .AssertNotFound();

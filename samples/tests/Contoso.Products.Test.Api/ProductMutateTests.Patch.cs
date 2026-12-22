@@ -18,7 +18,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{7.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         p.Text += " Patched";
 
@@ -35,7 +35,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{7.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         p.Text += " Patched";
 
@@ -53,7 +53,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{7.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         p.Text += " Patched";
         p.Description = "A full-suspension carbon mountain bicycle for technical trail riding.";
@@ -64,7 +64,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .Run(HttpMethod.Patch, $"/api/products/{p.Id}", new { text = p.Text, description = p.Description }, requestModifier: r => r.WithIfMatch(p.ETag).WithMergePatchJsonContentType())
             .AssertOK()
             .AssertValue(p, "etag", "changelog")
-            .Value!;
+            .RequiredValue;
 
         u.Text.Should().Be(p.Text);
         u.Description.Should().Be(p.Description);
@@ -83,7 +83,8 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var product = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{30.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
+
         product.Description.Should().NotBeNullOrEmpty();
 
         var updated = Test.Http<Product>()
@@ -94,7 +95,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
                 r.WithIfMatch(product.ETag);
             })
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         updated.Description.Should().BeNull();
         updated.Text.Should().Be(product.Text);
@@ -112,7 +113,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{8.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Act/Assert.
         var u = Test.Http<Product>()
@@ -120,7 +121,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .Run(HttpMethod.Patch, $"/api/products/{p.Id}", new { }, requestModifier: r => r.WithIfMatch(p.ETag).WithMergePatchJsonContentType())
             .AssertOK()
             .AssertValue(p, "etag", "changelog")
-            .Value!;
+            .RequiredValue;
 
         u.Text.Should().Be(p.Text);
         u.ETag.Should().Be(p.ETag);

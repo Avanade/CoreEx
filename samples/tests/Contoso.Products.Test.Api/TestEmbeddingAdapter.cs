@@ -16,8 +16,10 @@ internal sealed class TestEmbeddingAdapter : IProductEmbeddingAdapter
     {
         if (BeforeDocument is not null)
             await BeforeDocument(ct).ConfigureAwait(false);
+
         if (++DocumentCallCount == FailDocumentOnCall)
             throw new HttpRequestException("Controlled embedding failure.");
+
         return await EmbedAsync(text, ct).ConfigureAwait(false);
     }
     public async Task<Result<float[]>> EmbedQueryAsync(string text, CancellationToken ct = default)
@@ -25,6 +27,7 @@ internal sealed class TestEmbeddingAdapter : IProductEmbeddingAdapter
         QueryCallCount++;
         if (BeforeQuery is not null)
             await BeforeQuery(ct).ConfigureAwait(false);
+
         ct.ThrowIfCancellationRequested();
         if (FailQuery)
             throw new HttpRequestException("Controlled query embedding failure.");
@@ -46,6 +49,7 @@ internal sealed class TestEmbeddingAdapter : IProductEmbeddingAdapter
             vector[3] = 1;
         else
             vector[4] = 1;
+
         return Task.FromResult(Result.Ok(vector));
     }
 }

@@ -96,6 +96,7 @@ public class FileProcessingSummaryTests
         Action contentWithExecutionFailure = () => new FileProcessingSummary(validationContext, FileProcessingOutcome.ContentFailed, failedProgress, true, failure);
         Action executionInValidationMode = () => new FileProcessingSummary(validationContext, FileProcessingOutcome.ExecutionFailed,
             new(unitsRead: 1, unitsValidated: 1, unitsAttempted: 1), false, failure);
+
         Action failureOnSuccess = () => new FileProcessingSummary(validationContext, FileProcessingOutcome.Succeeded, new(), true, failure);
         Action noContext = () => new FileProcessingSummary(null!, FileProcessingOutcome.Succeeded, new(), true);
         Action noProgress = () => new FileProcessingSummary(validationContext, FileProcessingOutcome.Succeeded, null!, true);

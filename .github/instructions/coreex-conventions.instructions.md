@@ -109,7 +109,7 @@ if (condition)
 
 ## Blank Lines After Indented Continuations or Bodies
 
-When a new statement returns to a shallower indentation level after a multiline statement or an unbraced control-flow body, insert one empty line before the new statement. Do not insert an empty line before a closing delimiter (`}`, `)`, `]`) or a continuation clause (`else`, `catch`, `finally`, or the `while` in `do`/`while`). Empty lines must contain no whitespace.
+When a statement ends on a line that is more indented than the following new statement, insert one empty line before that statement. This commonly occurs after a multiline statement or an unbraced control-flow body, including `if`, `for`, `foreach`, `while`, and `using` bodies. Do not insert an empty line before a closing delimiter (`}`, `)`, `]`) or a continuation clause (`else`, `catch`, `finally`, or the `while` in `do`/`while`). Empty lines must contain no whitespace.
 
 ```csharp
 var current = await _ef.Employees.GetAsync(value.Id.ThrowIfNullOrEmpty(), cancellationToken).ConfigureAwait(false)

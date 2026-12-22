@@ -7,6 +7,7 @@ public class ClientInstrumentationTests
     {
         var configuration = new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.Development.json").AddEnvironmentVariables().Build();
+
         var connectionString = configuration.GetConnectionString("Cosmos") ?? throw new InvalidOperationException("The Cosmos connection string is missing.");
         var requests = new ConcurrentQueue<(string Path, bool Suppressed)>();
         var spans = new ConcurrentQueue<Activity>();
@@ -14,6 +15,7 @@ public class ClientInstrumentationTests
             .AddHttpClientInstrumentation()
             .AddProcessor(new SimpleActivityExportProcessor(new CapturingExporter(spans)))
             .Build();
+
         var services = new ServiceCollection();
         services.AddSingleton(_ => CosmosDbClientFactory.Create(connectionString, options =>
         {

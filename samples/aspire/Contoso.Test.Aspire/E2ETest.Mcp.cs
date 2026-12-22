@@ -56,6 +56,7 @@ public partial class E2ETest
         Test.Checkpoint("Act: Apply a coupon, set a shipping address, and check out through MCP.");
         (await CallToolAsync(client, "apply_basket_discount", new Dictionary<string, object?> { ["basketId"] = basketId, ["couponCode"] = "SAVE10" }).ConfigureAwait(false))
             .GetProperty("pricing").GetProperty("discountPercentage").GetDecimal().Should().Be(10m);
+
         var basketWithAddress = await CallToolAsync(client, "update_basket_shipping_address", new Dictionary<string, object?>
         {
             ["basketId"] = basketId,

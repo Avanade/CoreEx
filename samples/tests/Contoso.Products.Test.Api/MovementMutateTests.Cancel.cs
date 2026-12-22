@@ -33,7 +33,7 @@ public partial class MovementMutateTests
             .ExpectNoSqlServerOutboxEvents()
             .Run(HttpMethod.Post, $"/api/inventory/reservation/{referenceId}/cancel")
             .AssertNotFound()
-            .Value!.ErrorCode.Should().Be("pending-reservation-not-found");
+            .RequiredValue.ErrorCode.Should().Be("pending-reservation-not-found");
 
         // Assert - on-hand quantities should have been reversed by reserved amounts.
         Test.Http<decimal>()

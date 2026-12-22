@@ -19,6 +19,7 @@ public partial class FileGenerationTests
               properties:
               - { name: Code }
             """);
+
         Func<Task> generate = () => FileGenerationBatch.GenerateAsync(Args());
         await generate.Should().ThrowAsync<CodeGenException>();
         Directory.Exists(Path.Combine(_runtime, "Files")).Should().BeFalse();
@@ -49,6 +50,7 @@ public partial class FileGenerationTests
               - { name: Dates, collection: { type: DateOnly }, format: yyyyMMdd }
               - { name: Instants, collection: { type: DateTimeOffset }, format: "yyyy-MM-dd'T'HH:mm:ssK" }
             """);
+
         Write("dates-csv-file.yaml", """
             name: DatesCsv
             version: '1'
@@ -62,6 +64,7 @@ public partial class FileGenerationTests
               - { name: Instant, type: DateTimeOffset, required: true, options: ['15 March 2026 10:30 +10:00'] }
               - { name: Exact, type: DateOnly, format: yyyyMMdd, required: true }
             """);
+
         Write("collections-file.yaml", """
             name: Collections
             version: '1'
@@ -77,11 +80,13 @@ public partial class FileGenerationTests
               - { name: Many, collection: { type: String, maxItems: 2 } }
               - { name: AtLeastOne, collection: { type: String, cardinality: OneOrMore } }
             """);
+
         System.IO.File.AppendAllText(Path.Combine(_runtime, "GlobalUsing.cs"), """
 
             global using CoreEx.IO.Json;
             global using CoreEx.IO.JsonLines;
             """);
+
         await FileGenerationBatch.GenerateAsync(Args());
         var handler = Path.Combine(_runtime, "Files", "OrdersJsonl", "OrdersJsonlHandler.cs");
         System.IO.File.AppendAllText(handler, "\n// Handwritten ownership sentinel.\n");
@@ -100,6 +105,7 @@ public partial class FileGenerationTests
                 }
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "RoutedExtensions.cs"), """
             namespace CoreEx.IO.Test.Unit.Files.RoutedJsonl;
             public partial class RoutedJsonlHandler
@@ -115,6 +121,7 @@ public partial class FileGenerationTests
                 }
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "ScalarsExtensions.cs"), """
             namespace CoreEx.IO.Test.Unit.Files.Scalars;
             public partial class ScalarsProcessor
@@ -127,12 +134,14 @@ public partial class FileGenerationTests
                 }
             }
             """);
+
         var fixtures = Path.Combine(_repository, "tests", "CoreEx.IO.Test.Unit", "Fixtures");
         System.IO.File.Copy(Path.Combine(fixtures, "valid.jsonl"), Path.Combine(_runtime, "valid.jsonl"));
         System.IO.File.Copy(Path.Combine(fixtures, "routed.jsonl"), Path.Combine(_runtime, "routed.jsonl"));
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Program.cs"), $$"""
             await using var services = new ServiceCollection().AddExecutionContext()
                 .AddDynamicServicesUsing<CoreEx.IO.Test.Unit.Files.OrdersJsonl.OrdersJsonlProcessor>().BuildServiceProvider();
+
             var plain = services.GetRequiredService<CoreEx.IO.Test.Unit.Files.OrdersJsonl.OrdersJsonlProcessor>();
             var routed = services.GetRequiredService<CoreEx.IO.Test.Unit.Files.RoutedJsonl.RoutedJsonlProcessor>();
             foreach (var mode in Enum.GetValues<FileProcessingMode>())
@@ -145,10 +154,12 @@ public partial class FileGenerationTests
                 }, CoreEx.IO.Test.Unit.Files.OrdersJsonl.OrdersJsonlProcessor.CreateContext("immutable/source", "attempt", "revision", mode));
                 if (!summary.IsSuccess || summary.Progress.UnitsValidated != 2 || opens != (mode == FileProcessingMode.ValidateThenExecute ? 2 : 1))
                     throw new Exception("Generated plain lifecycle failed.");
+
                 var context = CoreEx.IO.Test.Unit.Files.RoutedJsonl.RoutedJsonlProcessor.CreateContext("immutable/source", "attempt", "revision", mode);
                 summary = await routed.ProcessAsync(_ => Task.FromResult<Stream>(File.OpenRead({{OnRamp.Utility.CSharpSource.StringLiteral(Path.Combine(_runtime, "routed.jsonl"))}})), context);
                 if (!summary.IsSuccess || summary.Progress.RecordsRead != 4 || summary.Progress.UnitsRead != 2 || context.GetAcceptedTrailerMetadata()?.QuantityTotal != 5)
                     throw new Exception("Generated routing failed.");
+
                 var copy = context.GetAcceptedHeaderMetadata() ?? throw new Exception("Missing accepted metadata.");
                 copy.BatchId = "changed";
                 if (context.GetAcceptedHeaderMetadata()?.BatchId != "B123") throw new Exception("Mutable accepted metadata.");
@@ -157,16 +168,21 @@ public partial class FileGenerationTests
             var scalarText = "{\"a~/b\":\"ok\",\"When\":\"15 March 2026 10:30 +10:00\",\"Local\":\"15 March 2026 10:30\",\"Day\":\"15 March 2026\",\"Dates\":[\"20260315\"],\"Instants\":[\"2026-03-15T10:30:00+10:00\"]}";
             var scalarSummary = await scalars.ProcessAsync(_ => Task.FromResult<Stream>(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(scalarText))),
                 CoreEx.IO.Test.Unit.Files.Scalars.ScalarsProcessor.CreateContext("immutable/source", "attempt", "revision"));
+
             if (!scalarSummary.IsSuccess) throw new Exception("Date bounds/options or scalar-collection conversion failed.");
             scalarSummary = await scalars.ProcessAsync(_ => Task.FromResult<Stream>(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(scalarText.Replace("20260315", "2026-03-15")))),
                 CoreEx.IO.Test.Unit.Files.Scalars.ScalarsProcessor.CreateContext("immutable/source", "attempt", "revision"));
+
             if (scalarSummary.IsSuccess || scalars.Findings.Single().Location?.SourcePath != "/Dates/0")
                 throw new Exception("Explicit JSON date format fell back to standard parsing.");
+
             scalars.Findings.Clear();
             scalarSummary = await scalars.ProcessAsync(_ => Task.FromResult<Stream>(new MemoryStream("{}"u8.ToArray())),
                 CoreEx.IO.Test.Unit.Files.Scalars.ScalarsProcessor.CreateContext("immutable/source", "attempt", "revision"));
+
             if (scalarSummary.IsSuccess || scalars.Findings.Single().Location?.PropertyPath != "Code" || scalars.Findings.Single().Location?.SourcePath != "/a~0~1b")
                 throw new Exception("Escaped source member and CLR property paths were conflated.");
+
             var csv = services.GetRequiredService<CoreEx.IO.Test.Unit.Files.DatesCsv.DatesCsvProcessor>();
             var csvText = "Day,Moment,Instant,Exact\n15 March 2026,15 March 2026 10:30,15 March 2026 10:30 +10:00,20260315\n";
             foreach (var exact in new[] { true, false })
@@ -174,6 +190,7 @@ public partial class FileGenerationTests
                 var input = exact ? csvText : csvText.Replace("20260315", "2026-03-15");
                 var csvSummary = await csv.ProcessAsync(_ => Task.FromResult<Stream>(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(input))),
                     CoreEx.IO.Test.Unit.Files.DatesCsv.DatesCsvProcessor.CreateContext("immutable/source", "attempt", "revision"));
+
                 if (csvSummary.IsSuccess != exact) throw new Exception("Generated CSV standard/exact date conversion failed.");
             }
             var collections = services.GetRequiredService<CoreEx.IO.Test.Unit.Files.Collections.CollectionsProcessor>();
@@ -195,11 +212,13 @@ public partial class FileGenerationTests
             {
                 var result = await collections.ProcessAsync(_ => Task.FromResult<Stream>(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(input))),
                     CoreEx.IO.Test.Unit.Files.Collections.CollectionsProcessor.CreateContext("immutable/source", "attempt", "revision"));
+
                 if (result.IsSuccess != valid || !valid && result.Progress.UnitsValidated != 0)
                     throw new Exception("Generated collection validation failed: " + input);
             }
             Console.WriteLine("Generated JSONL consumers passed.");
             """);
+
         (await RunDotNetAsync("run", "--project", Path.Combine(_runtime, "Runtime.csproj"), "-v:q", "-p:CoreExLocalTargetFramework=net10.0"))
             .Should().Contain("Generated JSONL consumers passed.");
     }
@@ -265,6 +284,7 @@ public partial class FileGenerationTests
               properties:
               - { name: Code, required: true }
             """;
+
         Write("array-file.yaml", definition);
         Write("envelope-file.yaml", """
             name: EnvelopeImport
@@ -287,6 +307,7 @@ public partial class FileGenerationTests
               properties:
               - { name: BatchId, required: true }
             """);
+
         Write("object-file.yaml", """
             name: ObjectImport
             version: '1'
@@ -303,6 +324,7 @@ public partial class FileGenerationTests
               properties:
               - { name: Code, required: true }
             """);
+
         System.IO.File.AppendAllText(Path.Combine(_runtime, "GlobalUsing.cs"), "\nglobal using CoreEx.IO.Json;\n");
         await FileGenerationBatch.GenerateAsync(Args());
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Program.cs"), """
@@ -311,23 +333,29 @@ public partial class FileGenerationTests
             using Consumer.ObjectImport;
             await using var services = new ServiceCollection().AddExecutionContext()
                 .AddDynamicServicesUsing<ArrayImportProcessor, EnvelopeImportProcessor, ObjectImportProcessor>().BuildServiceProvider();
+
             static Func<CancellationToken, Task<Stream>> Source(string text) => _ =>
                 Task.FromResult<Stream>(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)));
+
             var array = services.GetRequiredService<ArrayImportProcessor>();
             var result = await array.ProcessAsync(Source("{\"orders\":[{\"Id\":\"A\",\"Address\":{\"Code\":\"X\"}}]}"),
                 ArrayImportProcessor.CreateContext("array", "attempt"));
+
             if (!result.IsSuccess || result.Progress.UnitsValidated != 1) throw new Exception("Root-array consumer failed.");
             var envelope = services.GetRequiredService<EnvelopeImportProcessor>();
             var envelopeContext = EnvelopeImportProcessor.CreateContext("envelope", "attempt");
             result = await envelope.ProcessAsync(Source("{\"orders\":[{\"Id\":\"B\",\"Address\":{\"Code\":\"Y\"}}],\"batch\":{\"BatchId\":\"batch-1\"}}"), envelopeContext);
             if (!result.IsSuccess || envelopeContext.GetAcceptedBatchMetadata()?.BatchId != "batch-1")
                 throw new Exception("Envelope metadata consumer failed.");
+
             var single = services.GetRequiredService<ObjectImportProcessor>();
             result = await single.ProcessAsync(Source("{\"Id\":\"C\",\"Address\":{\"Code\":\"Z\"}}"),
                 ObjectImportProcessor.CreateContext("object", "attempt"));
+
             if (!result.IsSuccess || result.Progress.UnitsValidated != 1) throw new Exception("Root-object consumer failed.");
             Console.WriteLine("Generated JSON document consumers passed.");
             """);
+
         (await RunDotNetAsync("run", "--project", Path.Combine(_runtime, "Runtime.csproj"), "-v:q", "-p:CoreExLocalTargetFramework=net10.0"))
             .Should().Contain("Generated JSON document consumers passed.");
     }
@@ -351,6 +379,7 @@ public partial class FileGenerationTests
               properties:
               - { name: Id }
             """;
+
         foreach (var invalid in new[]
         {
             source.Replace("/orders", "/orders~2", StringComparison.Ordinal),

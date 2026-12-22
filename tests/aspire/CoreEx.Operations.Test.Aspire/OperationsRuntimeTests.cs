@@ -29,8 +29,10 @@ public sealed class OperationsRuntimeTests : WithAspireTester<Projects.CoreEx_Op
 
         var connectionString = await AspireTesterBase.GetConnectionStringAsync(app, "Postgres").ConfigureAwait(false)
             ?? throw new InvalidOperationException("The proof PostgreSQL connection is missing.");
+
         var serviceBusConnection = await AspireTesterBase.GetConnectionStringAsync(app, "ServiceBus").ConfigureAwait(false)
             ?? throw new InvalidOperationException("The proof Service Bus connection is missing.");
+
         var postgres = new NpgsqlConnectionStringBuilder(connectionString);
         if (!IsLoopback(postgres.Host))
             throw new InvalidOperationException("The proof requires a local PostgreSQL connection.");
@@ -170,6 +172,7 @@ public sealed class OperationsRuntimeTests : WithAspireTester<Projects.CoreEx_Op
     {
         await Test.EventuallyAsync(_ => ScalarAsync($"SELECT COUNT(*)::int FROM \"{Schema}\".\"outbox\" WHERE destination = @Destination AND status = 2", destination),
             completed => completed == 1, timeout: TimeSpan.FromSeconds(10), interval: TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+
         (await ScalarAsync($"SELECT COUNT(*)::int FROM \"{Schema}\".\"outbox\" WHERE destination = @Destination", destination).ConfigureAwait(false)).Should().Be(1);
     }
 

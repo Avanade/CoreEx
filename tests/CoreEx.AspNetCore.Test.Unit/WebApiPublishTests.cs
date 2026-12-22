@@ -79,6 +79,7 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
         var message = CoreEx.Events.EventData.CreateEventWith(new Api.Entities.Person { Id = "123" }, CoreEx.Events.EventAction.Created)
             .WithDomain("warehouse")
             .WithKey("event-key");
+
         var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.CreateWithEventFactory<Api.Entities.Person>((_, _) => Task.FromResult(Result.Ok(message)));
 
         Test.Type<TWebApi>()
@@ -146,6 +147,7 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
         var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.CreateWithEventFactory<Api.Entities.Person>((_, _) => Task.FromResult(Result.Ok(message)))
             .WithDestination(null)
             .WithOperationOptions(new CoreEx.AspNetCore.Publishing.WebApiPublishOperationOptions());
+
         string? key = null;
 
         var response = Test.Type<TWebApi>()
@@ -239,6 +241,7 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
         options.WithValue(new Api.Entities.Person { Id = "123", FirstName = "Changed payload" })
             .WithOperationOptions(new() { Key = CoreEx.Entities.CompositeKey.Create("submission-token"), InactivityTimeout = TimeSpan.FromMinutes(1), TerminalRetention = TimeSpan.FromHours(1) })
             .WithPublisher(_ => throw new InvalidOperationException("Duplicates must not resolve the publisher."));
+
         var duplicate = Test.Type<TWebApi>().Run(w => w.PublishAsync(request, options)).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.Accepted);
         using var duplicateStatus = JsonDocument.Parse(duplicate.GetContent()!);
         duplicateStatus.RootElement.GetProperty("id").GetGuid().Should().Be(id);
@@ -299,6 +302,7 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
                 .WithOperationKey((ro, p) => CoreEx.Entities.CompositeKey.Create(p.FirstName, ro.Request.Headers["X-Submission-Id"].ToString()))
                 .WithOperationOptions(new())
                 .WithPublisher(_ => new RecordingPublisher(_ => count++));
+
             if (!readBody)
                 options.WithValue(value);
 
@@ -435,6 +439,7 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
 
         options.WithValue(new MappedSubmission { Submission = "derived-second", Name = "Changed" })
             .WithPublisher(_ => throw new InvalidOperationException("Duplicates must not resolve the publisher."));
+
         var duplicate = Test.Type<TWebApi>().Run(w => w.PublishAsync(request, options)).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.Accepted);
         using var duplicateStatus = JsonDocument.Parse(duplicate.GetContent()!);
         duplicateStatus.RootElement.GetProperty("id").GetGuid().Should().Be(id);
@@ -457,6 +462,7 @@ public class WebApiPublishTests<TWebApi, TResult> : WithApiTester<Api.Program> w
         var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Api.Entities.Person { Id = "123", FirstName = "Same entity identifier" })
             .WithOperationOptions(new())
             .WithPublisher(_ => new RecordingPublisher(_ => count++));
+
         for (var i = 0; i < 2; i++)
         {
             var response = Test.Type<TWebApi>().Run(w => w.PublishAsync(request, options)).ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.Accepted);

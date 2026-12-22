@@ -12,6 +12,7 @@ public partial class CatalogForwardingHandler([FromKeyedServices(ServiceBusPubli
 
         publisher.Add(CatalogItemUpsert.Queue, new CatalogItemUpsert(id, args.Unit.Sku ?? throw new InvalidOperationException("A validated SKU is required."),
             args.Unit.UnitPrice ?? throw new InvalidOperationException("A validated unit price is required.")).CreateEvent());
+
         await publisher.PublishAsync(cancellationToken).ConfigureAwait(false);
         return Result.Success;
     }

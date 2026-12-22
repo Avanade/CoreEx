@@ -12,6 +12,7 @@ public class EntityRuleTests
         // Path must be "name" — NOT "name.value".
         var pv = Validator.Create<Person>()
             .HasProperty(p => p.Name, c => c.Entity(c => c.WithValidator(v => v.MaximumLength(4))));
+
         var p = new Person { Name = "toolong" };
         pv.ValidateAsError(p, "name", "must not exceed 4 character(s) in length.");
     }
@@ -23,6 +24,7 @@ public class EntityRuleTests
         var av = Validator.Create<Address>().HasProperty(p => p.Street, c => c.Mandatory().MaximumLength(20));
         var pv = Validator.Create<Person>()
             .HasProperty(p => p.Address, c => c.Entity(c => c.WithValidator(av)));
+
         var p = new Person { Address = new Address() };
         pv.ValidateAsError(p, "address.street", "Street is required.");
     }

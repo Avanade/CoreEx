@@ -19,6 +19,7 @@ public class FunctionsServiceBusEntityPathTests
                 ["Subscription"] = "orders",
                 ["Verbatim"] = "%Queue%"
             }).Build()).BuildServiceProvider();
+
         CoreEx.ExecutionContext.TryGetCurrent(out var previous);
         CoreEx.ExecutionContext.Reset();
         CoreEx.ExecutionContext.SetCurrent(new CoreEx.ExecutionContext { ServiceProvider = services });
@@ -70,6 +71,7 @@ public class FunctionsServiceBusEntityPathTests
         using var services = new ServiceCollection()
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Queue"] = value }).Build())
             .BuildServiceProvider();
+
         CoreEx.ExecutionContext.TryGetCurrent(out var previous);
         CoreEx.ExecutionContext.Reset();
         CoreEx.ExecutionContext.SetCurrent(new CoreEx.ExecutionContext { ServiceProvider = services });

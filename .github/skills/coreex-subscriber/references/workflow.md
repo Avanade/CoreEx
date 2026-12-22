@@ -237,6 +237,7 @@ public {Entity}Subscriber(...)
     ErrorHandler = new ErrorHandler()
         .Add<ValidationException>(ErrorHandling.DeadLetter)
         .Add<BusinessException>(ErrorHandling.Retry);
+
     InvalidDataHandling = ErrorHandling.DeadLetter;
 }
 ```

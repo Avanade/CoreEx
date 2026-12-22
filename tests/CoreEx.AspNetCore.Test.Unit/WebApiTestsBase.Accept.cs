@@ -44,6 +44,7 @@ partial class WebApiTestsBase<TWebApi, TResult>
             return Task.FromResult("response");
         })).ToHttpResponseMessageAssertor(request).Assert(expected)
             .AssertContentType(expected == HttpStatusCode.OK ? MediaTypeNames.Application.Json : MediaTypeNames.Application.ProblemJson);
+
         executed.Should().Be(expected == HttpStatusCode.OK);
         request.HttpContext.Response.Headers.Vary.ToString().Should().Be("Accept");
     }
@@ -203,6 +204,7 @@ partial class WebApiTestsBase<TWebApi, TResult>
         request.Headers.Accept = "application/xml";
         Test.Type<TWebApi>().Run(w => w.GetAsync(request, (_, _) => Task.FromResult("response")))
             .ToHttpResponseMessageAssertor(request).AssertOK().AssertContentType(MediaTypeNames.Application.Json);
+
         request.HttpContext.Response.Headers.Vary.Should().BeEmpty();
     }
 

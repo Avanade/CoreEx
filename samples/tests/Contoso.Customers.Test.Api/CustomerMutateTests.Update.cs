@@ -9,7 +9,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{1.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Act/Assert.
         Test.Http()
@@ -24,7 +24,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{4.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         c.LastName += " Updated";
 
@@ -41,7 +41,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{1.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         c.LastName += " Updated";
 
@@ -54,7 +54,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
             .ExpectCosmosDbOutboxEvents(e => e.AssertWithValue("contoso", "contoso.customers.customer.updated.v1"))
             .Run(HttpMethod.Put, $"/api/customers/{c.Id}", c)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.LastName.Should().Be(c.LastName);
         u.ETag.Should().NotBe(c.ETag);

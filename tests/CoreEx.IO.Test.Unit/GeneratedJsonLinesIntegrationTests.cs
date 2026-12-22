@@ -8,6 +8,7 @@ public partial class JsonLinesFileProcessorTests
         var application = new ApplicationDouble();
         await using var services = new ServiceCollection().AddExecutionContext()
             .AddSingleton<IOrderImportApplication>(application).AddDynamicServicesUsing<OrdersJsonlProcessor>().BuildServiceProvider();
+
         var processor = services.GetRequiredService<OrdersJsonlProcessor>();
         var source = Encoding.UTF8.GetBytes(Fixture("valid.jsonl"));
         Task<Stream> OpenRevision(CancellationToken cancellationToken)

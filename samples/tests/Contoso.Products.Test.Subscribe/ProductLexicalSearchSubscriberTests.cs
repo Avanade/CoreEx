@@ -35,6 +35,7 @@ public class ProductLexicalSearchSubscriberTests : WithApiTester<Contoso.Product
         Test.Scoped(test => test.Run(async _ =>
             await test.Services.GetRequiredService<ProductsDbContext>().Database.ExecuteSqlRawAsync(
                 "UPDATE products.product SET is_deleted = true WHERE sku = 'MUCOFF-NANO-CLEANER'").ConfigureAwait(false)).AssertSuccess());
+
         Receive("deleted");
         Receive("updated");
         AssertMatches(0);

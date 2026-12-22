@@ -88,6 +88,7 @@ public class CsvRoutedFileProcessorTests
     {
         var processor = new Processor(definition: () => new(0,
             [key == "alpha" ? AlphaRoute(cardinality: FileCardinality.One) : BetaRoute(cardinality: FileCardinality.One)]), reconcile: false);
+
         var context = Context();
         var summary = await processor.ProcessAsync(new Input(text).OpenAsync, context).ConfigureAwait(false);
         summary.Progress.InvalidRecords.Should().Be(1);
@@ -265,6 +266,7 @@ public class CsvRoutedFileProcessorTests
     {
         var processor = new Processor(definition: () => new(0,
             [AlphaRoute(cardinality: FileCardinality.One), BetaRoute(cardinality: FileCardinality.One)]), reconcile: false);
+
         var summary = await processor.ProcessAsync(new Input("").OpenAsync, Context(errors: fileMode)).ConfigureAwait(false);
         summary.ValidationCompleted.Should().Be(complete);
         processor.Diagnostics.Should().HaveCount(errors);
@@ -351,6 +353,7 @@ public class CsvRoutedFileProcessorTests
         await reuse.Should().ThrowAsync<InvalidOperationException>().ConfigureAwait(false);
         var invalid = new Processor(definition: () => new(0,
             [new CsvRoutedRecord<Alpha, Unit>("alpha", "A", () => new CsvFileMapping<Alpha>().MapProperty("Text", x => x.Text, CsvFieldConverters.String), x => x)]), reconcile: false);
+
         Func<Task> named = () => invalid.ProcessAsync(input.OpenAsync, Context());
         await named.Should().ThrowAsync<InvalidOperationException>().ConfigureAwait(false);
         input.Streams.Should().ContainSingle();
@@ -362,8 +365,10 @@ public class CsvRoutedFileProcessorTests
         await using var environment = new Environment();
         var processor = new CsvRoutedFileProcessor<Unit>(() => new(0, [AlphaRoute(), BetaRoute()]), serviceProvider: environment.Provider,
             handlerFactory: sp => sp.GetRequiredService<ConcurrentHandler>());
+
         var summaries = await Task.WhenAll(Enumerable.Range(0, 20).Select(i =>
             processor.ProcessAsync(new Input(i % 2 == 0 ? "A,one\n" : "B,1\n").OpenAsync, Context(FileProcessingMode.ValidateThenExecute)))).ConfigureAwait(false);
+
         summaries.Should().HaveCount(20).And.OnlyContain(x => x.IsSuccess && x.Progress.UnitsExecuted == 1);
     }
 
@@ -421,6 +426,7 @@ public class CsvRoutedFileProcessorTests
         var validator = new AlphaValidator();
         var processor = new Processor(environment, () => new(0,
             [new CsvRoutedRecord<Alpha, Unit>("alpha", "A", AlphaMapping, x => x, validator)]), reconcile: false);
+
         var summary = await processor.ProcessAsync(new Input("A,one\nA,two\n").OpenAsync, Context(FileProcessingMode.ValidateThenExecute)).ConfigureAwait(false);
         summary.Progress.UnitsExecuted.Should().Be(2);
         validator.Calls.Should().Be(2);
@@ -436,9 +442,11 @@ public class CsvRoutedFileProcessorTests
         Action positions = () => new CsvRoutedDefinition<Unit>(0,
             [new CsvRoutedRecord<Alpha, Unit>("first", "H", AlphaMapping, x => x, cardinality: FileCardinality.One, position: FileRecordPosition.First),
              new CsvRoutedRecord<Alpha, Unit>("other", "O", AlphaMapping, x => x, cardinality: FileCardinality.Optional, position: FileRecordPosition.First)]);
+
         Action metadataRouteSettings = () => new CsvRoutedDefinition<Unit>(0,
             [new CsvRoutedRecord<Alpha, Unit>("header", "H", AlphaMapping, x => x, cardinality: FileCardinality.One, position: FileRecordPosition.First)],
             [new("Header", "header", false, FileRecordPosition.First)]);
+
         Action manyBoundary = () => new CsvRoutedRecord<Alpha, Unit>("header", "H", AlphaMapping, x => x, position: FileRecordPosition.First);
         empty.Should().Throw<ArgumentException>();
         keys.Should().Throw<ArgumentException>();
@@ -450,12 +458,15 @@ public class CsvRoutedFileProcessorTests
 
     private static ContextState Context(FileProcessingMode mode = FileProcessingMode.ValidateOnly, FileErrorMode errors = FileErrorMode.CollectErrors)
         => new(new("mixed", "1", "mixed.csv", "attempt", "revision"), mode, errors);
+
     private static CsvFileMapping<Alpha> AlphaMapping() => new CsvFileMapping<Alpha>().MapProperty("Text", x => x.Text, CsvFieldConverters.String, 1);
     private static CsvFileMapping<Beta> BetaMapping() => new CsvFileMapping<Beta>().MapProperty("Number", x => x.Number, CsvFieldConverters.Nullable<int>(), 1);
     private static CsvRoutedRecord<Unit> AlphaRoute(FileCardinality cardinality = FileCardinality.Many)
         => new CsvRoutedRecord<Alpha, Unit>("alpha", "A", AlphaMapping, x => x, new AlphaValidator(), cardinality);
+
     private static CsvRoutedRecord<Unit> BetaRoute(FileCardinality cardinality = FileCardinality.Many)
         => new CsvRoutedRecord<Beta, Unit>("beta", "B", BetaMapping, x => x, cardinality: cardinality);
+
     private static CsvRoutedDefinition<Unit> Definition(FileCardinality alphaCardinality = FileCardinality.Many) => new(0,
     [
         new CsvRoutedRecord<Alpha, Unit>("header", "H", AlphaMapping, x => x, cardinality: FileCardinality.One, position: FileRecordPosition.First),
@@ -495,12 +506,14 @@ public class CsvRoutedFileProcessorTests
         public Processor(Environment? environment = null, Func<CsvRoutedDefinition<Unit>>? definition = null, CsvFileOptions? options = null, bool reconcile = true)
             : base(definition ?? (() => Definition()), options ?? new() { Comment = '#' }, serviceProvider: environment?.Provider,
                 handlerFactory: environment is null ? null : sp => sp.GetRequiredService<Handler>()) => _reconcile = reconcile;
+
         public List<FileDiagnostic> Diagnostics { get; } = [];
         public List<string> Events { get; } = [];
         public List<ExecutionContext?> Ambient { get; } = [];
         public Func<FileDiagnostic, CancellationToken, Task>? Diagnostic { get; init; }
         protected override FileProcessingContext OnCreateExecutionContext(FileProcessingContext validationContext)
             => new ContextState(validationContext.Identity, validationContext.Mode, validationContext.ErrorMode);
+
         protected override void OnConfigureUnitContext(FileUnitContextArgs<Unit> args)
         {
             args.UnitContext.TenantId = "trusted";

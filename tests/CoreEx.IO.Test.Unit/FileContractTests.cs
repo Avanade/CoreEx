@@ -150,6 +150,7 @@ public class FileContractTests
         var count = (long)int.MaxValue + 10;
         var progress = new FileProcessingProgress(bytesRead: long.MaxValue, recordsRead: count, invalidRecords: 1, unitsRead: count, invalidUnits: 1,
             unitsValidated: count - 2, unitsAttempted: count - 2, unitsExecuted: count - 3, errorCount: 5, warningCount: count, informationCount: count);
+
         progress.BytesRead.Should().Be(long.MaxValue);
         progress.RecordsRead.Should().Be(count);
         progress.InvalidRecords.Should().Be(1);
@@ -184,6 +185,7 @@ public class FileContractTests
         counts[counter] = -1;
         Action action = () => new FileProcessingProgress(bytesRead: counts[0], recordsRead: counts[1], invalidRecords: counts[2], unitsRead: counts[3], invalidUnits: counts[4],
             unitsValidated: counts[5], unitsAttempted: counts[6], unitsExecuted: counts[7], errorCount: counts[8], warningCount: counts[9], informationCount: counts[10]);
+
         var parameters = new[] { "bytesRead", "recordsRead", "invalidRecords", "unitsRead", "invalidUnits", "unitsValidated", "unitsAttempted", "unitsExecuted", "errorCount", "warningCount", "informationCount" };
         action.Should().Throw<ArgumentOutOfRangeException>().Which.ParamName.Should().Be(parameters[counter]);
     }

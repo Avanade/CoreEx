@@ -25,6 +25,7 @@ public partial class FileGenerationTests
             global using System.Text;
             global using System.Text.RegularExpressions;
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Runtime.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -181,6 +182,7 @@ public partial class FileGenerationTests
             .And.NotContain("context.ThrowIfNull();")
             .And.NotContain("IServiceProvider Services")
             .And.NotContain("Services =");
+
         Directory.GetFiles(Path.Combine(_runtime, "Files"), "*ServiceCollectionExtensions.g.cs", SearchOption.AllDirectories).Should().BeEmpty();
         System.IO.File.ReadAllText(Path.Combine(_runtime, "Files", "Flat", "FlatProcessor.g.cs")).Should().Contain("[ScopedService]");
         System.IO.File.ReadAllText(Path.Combine(_runtime, "Files", "Flat", "FlatHandler.cs")).Should().Contain("[ScopedService]");
@@ -188,9 +190,11 @@ public partial class FileGenerationTests
         validator.Should().Contain("Property(x => x.Code).WithText(\"Code\").NotNull().MaximumLength(10);")
             .And.NotContain("Property(x => x.Date)")
             .And.NotContain("Property(x => x.Timestamp)");
+
         var metadataContext = System.IO.File.ReadAllText(Path.Combine(_runtime, "Files", "Nested", "NestedContext.g.cs"));
         metadataContext.Should().Contain("GetHeaderMetadata()").And.Contain("GetAcceptedHeaderMetadata()")
             .And.Contain("GetTrailerMetadata()").And.Contain("GetAcceptedTrailerMetadata()");
+
         var hierarchyProcessor = System.IO.File.ReadAllText(Path.Combine(_runtime, "Files", "Nested", "NestedProcessor.g.cs"));
         hierarchyProcessor.Should().Contain("new CsvMetadataDefinition[]").And.Contain("FileRecordPosition.First").And.Contain("FileRecordPosition.Last");
     }
@@ -204,6 +208,7 @@ public partial class FileGenerationTests
 
         System.IO.File.ReadAllText(Path.Combine(_runtime, "Files", "Flat", "FlatRowMapping.g.cs")).Should()
             .Contain("new CsvFileMapping<FlatRow>(CsvHeaderPolicy.Exact)");
+
         System.IO.File.ReadAllText(Path.Combine(_runtime, "Files", "Flat", "FlatProcessor.g.cs")).Should()
             .Contain("FileProcessingMode mode = FileProcessingMode.ValidateThenExecute");
     }
@@ -228,6 +233,7 @@ public partial class FileGenerationTests
         processor.Should().Contain("new CsvMetadataDefinition[]")
             .And.Contain("new(\"Header\", \"Header\", true, FileRecordPosition.First)")
             .And.Contain("cardinality: FileCardinality.Many, position: FileRecordPosition.Any");
+
         var context = System.IO.File.ReadAllText(Path.Combine(_runtime, "Files", "Unordered", "UnorderedContext.g.cs"));
         context.Should().Contain("GetHeaderMetadata()").And.Contain("GetAcceptedHeaderMetadata()");
     }
@@ -554,6 +560,7 @@ public partial class FileGenerationTests
         Write("flat-file.yaml", Flat().Replace("name: Code, required: true", "name: 'Supplier code', property: Code, referenceData: { type: Consumer.Country }, required: true")
             .Replace("version: '2026-01'", "version: 'rev\"\\\u96ea'")
             + "\n  - { name: Alternate, referenceData: { type: Consumer.Country, allowInactive: true } }\n");
+
         Write("orders-file.yaml", Hierarchy("Orders"));
         Write("returns-file.yaml", Hierarchy("Returns"));
         Write("rules-file.yaml", """
@@ -576,15 +583,18 @@ public partial class FileGenerationTests
               - { name: Empty, csv: { index: 9 }, maxLength: 0, regex: '' }
               - { name: Number, csv: { index: 10 }, type: Integer, max: 10, options: [0, 10] }
             """);
+
         await FileGenerationBatch.GenerateAsync(Args());
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Country.cs"), """
             namespace Consumer;
             public class Country : CoreEx.RefData.ReferenceData<Country> { }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Countries.cs"), """
             namespace Consumer;
             public class Countries() : CoreEx.RefData.ReferenceDataCollection<Country>(codeComparer: StringComparer.OrdinalIgnoreCase) { }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "CountryProvider.cs"), """
             namespace Consumer;
             public class CountryProvider : CoreEx.RefData.IReferenceDataProvider
@@ -598,6 +608,7 @@ public partial class FileGenerationTests
                     });
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "FlatProcessor.cs"), """
             namespace Consumer.Flat;
             public partial class FlatProcessor
@@ -612,12 +623,14 @@ public partial class FileGenerationTests
                 }
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Program.cs"), """
             var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
             Microsoft.Extensions.DependencyInjection.CoreExExtensions.AddExecutionContext(services);
             Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<Consumer.CountryProvider>(services);
             Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<CoreEx.RefData.IReferenceDataCache>(services,
                 new CoreEx.RefData.ReferenceDataHybridCache(new CoreEx.Caching.MemoryOnlyHybridCache()));
+
             services.AddDynamicServicesUsing<Consumer.Flat.FlatProcessor>();
             await using var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(services);
             using var fileScope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(provider);
@@ -703,6 +716,7 @@ public partial class FileGenerationTests
             }
             Console.WriteLine("Generated definitions passed.");
             """);
+
         var result = await RunDotNetAsync("run", "--project", Path.Combine(_runtime, "Runtime.csproj"), "-v:q", "-p:CoreExLocalTargetFramework=net" + Environment.Version.Major + ".0");
         result.Should().Contain("Generated definitions passed.");
     }

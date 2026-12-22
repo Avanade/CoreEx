@@ -12,11 +12,13 @@ public sealed class ProofSubscriber(PostgresDatabase database, IUnitOfWork unitO
 
         var state = await store.GetByIdAsync(Guid.Parse(@event.OperationId.ThrowIfNull()), cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The proof operation disappeared.");
+
         var deliveryAttempt = journal.Add(value.Id, args.AttemptCount, scope.Id, state.Progress);
 
         var runId = configuration["Proof:RunId"].ThrowIfNull();
         await database.Statement($"INSERT INTO \"operation_proof_{runId}\".\"business\" (id) VALUES (@Id)")
             .Param("Id", value.Id, DbType.Guid).NonQueryAsync(cancellationToken).ConfigureAwait(false);
+
         unitOfWork.Events.Add(EventData.CreateEventWith(value, "completed").WithTitle("proof.work.completed").WithSource(new Uri("urn:proof")).WithKey(value.Id.ToString("D")));
 
         if (deliveryAttempt == 1)

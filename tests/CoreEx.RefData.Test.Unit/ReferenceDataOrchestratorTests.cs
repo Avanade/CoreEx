@@ -706,6 +706,7 @@ public partial class ReferenceDataOrchestratorTests
         Func<Task> act = () => orch.PrefetchAsync([typeof(DummyRefData), invalidType]);
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage($"Reference data collection for type '{invalidType.FullName}' does not exist.").ConfigureAwait(false);
+
         await AssertPrefetchCacheEmptyAsync().ConfigureAwait(false);
     }
 

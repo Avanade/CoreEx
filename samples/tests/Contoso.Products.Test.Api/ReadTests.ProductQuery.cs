@@ -17,9 +17,9 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(25);
+        r.Should().HaveCount(25);
         r.Single(x => x.Id == 1.ToGuid().ToString()).QtyOnHand.Should().Be(3);
     }
 
@@ -30,7 +30,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
             .Run(HttpMethod.Get, "/api/products?$skip=5&$take=10&$count=true")
             .AssertOK();
 
-        r.Value.Should().NotBeNull().And.HaveCount(10);
+        r.RequiredValue.Should().HaveCount(10);
         r.Value.Should().HaveCount(10);
 
         r.Response.Headers.Should().ContainKey("X-Paging-Skip").WhoseValue.Should().ContainSingle().Which.Should().Be("5");
@@ -44,10 +44,10 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$filter=startswith(Sku, 'spec')")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull()
-            .And.HaveCount(4)
+        r.Should()
+            .HaveCount(4)
             .And.OnlyContain(p => p.Sku!.StartsWith("SPEC")).And.BeInAscendingOrder(x => x.Sku).And.NotContain(x => x.Sku == "SPEC-EPIC-8-PRO");
     }
 
@@ -67,10 +67,10 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$filter=startswith(Sku, 'spec')&$inactive")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull()
-            .And.HaveCount(5)
+        r.Should()
+            .HaveCount(5)
             .And.OnlyContain(p => p.Sku!.StartsWith("SPEC")).And.BeInAscendingOrder(x => x.Sku).And.Contain(x => x.Sku == "SPEC-EPIC-8-PRO");
     }
 
@@ -80,10 +80,10 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$filter=category eq 'M'")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull()
-            .And.HaveCount(1)
+        r.Should()
+            .HaveCount(1)
             .And.OnlyContain(p => p.Sku == "LABOR");
     }
 
@@ -93,9 +93,9 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$filter=subcategory eq 'XC' and brand in ('YETI', 'CANYON')")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(2);
+        r.Should().HaveCount(2);
     }
 
     [Test]
@@ -104,10 +104,10 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$search=rear derailleur&$take=3")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull()
-            .And.HaveCount(3)
+        r.Should()
+            .HaveCount(3)
             .And.OnlyContain(p => p.Text!.Contains("Rear Derailleur"));
     }
 
@@ -117,10 +117,10 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$search=sram-xx1&$take=1")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull()
-            .And.ContainSingle()
+        r.Should()
+            .ContainSingle()
             .Which.Sku.Should().Be("SRAM-XX1-EAGLE-CASSETTE");
     }
 
@@ -139,9 +139,10 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
             .Run(HttpMethod.Get, "/api/products?$filter=price ge 99 and price lt 130&$count=true")
             .AssertOK();
 
-        result.Value.Should().NotBeNull().And.HaveCount(2)
+        result.RequiredValue.Should().HaveCount(2)
             .And.OnlyContain(p => p.Price >= 99 && p.Price < 130);
-        result.Value!.Select(p => p.Sku).Should().BeEquivalentTo(["SHIMANO-SLX-M7100-CASSETTE", "SHIMANO-XT-M8100-RD"]);
+
+        result.RequiredValue.Select(p => p.Sku).Should().BeEquivalentTo(["SHIMANO-SLX-M7100-CASSETTE", "SHIMANO-XT-M8100-RD"]);
         result.Response.Headers.Should().ContainKey("X-Paging-Total-Count").WhoseValue.Should().ContainSingle().Which.Should().Be("2");
     }
 
@@ -154,7 +155,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var products = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, $"/api/products?$filter={Uri.EscapeDataString(filter)}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         products.Should().ContainSingle().Which.Sku.Should().Be("MUCOFF-NANO-CLEANER");
     }
@@ -165,7 +166,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var products = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$search=cleaner&$filter=price lt 20&$take=1")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         products.Should().ContainSingle().Which.Sku.Should().Be("MUCOFF-NANO-CLEANER");
         products[0].Description.Should().NotBeNullOrEmpty();

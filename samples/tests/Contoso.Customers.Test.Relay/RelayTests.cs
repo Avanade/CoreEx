@@ -12,6 +12,7 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
         // Even Test.Configuration constructs Program and captures its start boundary; provision before accessing the tester.
         var configuration = new ConfigurationBuilder().SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.Development.json").AddJsonFile("appsettings.unittest.json").AddEnvironmentVariables().Build();
+
         var connectionString = configuration.GetConnectionString("Cosmos") ?? throw new InvalidOperationException("The Cosmos connection string is missing.");
         _client = CosmosDbClientFactory.Create(connectionString);
         var args = Contoso.Customers.Database.Program.ConfigureProvisionArgs(new CosmosDbProvisionArgs { DatabaseId = "contoso" });
@@ -106,6 +107,7 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
             {
                 if (watch.Elapsed > TimeSpan.FromSeconds(30))
                     Assert.Fail($"Relay health endpoint '{path}' did not become healthy.");
+
                 await Task.Delay(200).ConfigureAwait(false);
             }
         }
@@ -140,11 +142,13 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
         var watch = Stopwatch.StartNew();
         while (true)
         {
-            var actual = Test.Http<string>().Run(HttpMethod.Get, $"/hosted-services/{service}/status").AssertOK().Value;
+            var actual = Test.Http<string>().Run(HttpMethod.Get, $"/hosted-services/{service}/status").AssertOK().RequiredValue;
             if (actual == status)
                 return;
+
             if (watch.Elapsed > TimeSpan.FromSeconds(30))
                 Assert.Fail($"Relay service '{service}' stayed '{actual}', expected '{status}'.");
+
             await Task.Delay(200).ConfigureAwait(false);
         }
     }
@@ -208,6 +212,7 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
         using var iterator = db.GetContainer(containerId).GetItemLinqQueryable<CosmosDbOutboxEvent>().Where(e => e.Id.StartsWith(CosmosDbOutboxEvent.OutboxKeyPrefix)).ToFeedIterator();
         while (iterator.HasMoreResults)
             documents.AddRange(await iterator.ReadNextAsync().ConfigureAwait(false));
+
         var matching = documents.Where(d => d.Event.GetProperty("subject").GetString() == id).ToArray();
         matching.Should().HaveCount(events.Length);
         return new PublishedEvents(containerId, id, partitionKey, events, matching);
@@ -284,6 +289,7 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
         using var iterator = db.GetContainer("customers").GetItemLinqQueryable<CosmosDbOutboxEvent>().Where(e => e.Id.StartsWith(CosmosDbOutboxEvent.OutboxKeyPrefix)).ToFeedIterator();
         while (iterator.HasMoreResults)
             documents.AddRange(await iterator.ReadNextAsync().ConfigureAwait(false));
+
         documents.Should().NotContain(d => d.Event.GetProperty("subject").GetString() == id);
     }
 
@@ -299,8 +305,10 @@ public class RelayTests : WithApiTester<Contoso.Customers.Relay.Program>
                 using var response = await container.ReadItemStreamAsync(document.Id, partitionKey).ConfigureAwait(false);
                 if (response.StatusCode == (deleted ? HttpStatusCode.NotFound : HttpStatusCode.OK))
                     break;
+
                 if (!deleted || watch.Elapsed > TimeSpan.FromSeconds(30))
                     Assert.Fail($"Outbox document '{document.Id}' returned {response.StatusCode}; expected {(deleted ? "cleanup deletion" : "retention")}.");
+
                 await Task.Delay(100).ConfigureAwait(false);
             }
         }

@@ -63,10 +63,12 @@ CsvRoutedDefinition<ImportRecord> CreateDefinition() => new(0,
 var processor = new CsvRoutedFileProcessor<ImportRecord>(CreateDefinition,
     serviceProvider: serviceProvider,
     handlerFactory: scoped => scoped.GetRequiredService<ImportHandler>());
+
 var context = new CsvRoutedContext(
     new FileProcessingIdentity("imports", "1", "store/import.csv", "attempt", "revision"),
     FileProcessingMode.ValidateThenExecute,
     FileErrorMode.CollectErrors);
+
 var summary = await processor.ProcessAsync(openReadAsync, context, cancellationToken).ConfigureAwait(false);
 ```
 

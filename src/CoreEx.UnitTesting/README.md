@@ -43,6 +43,7 @@ Use the local reset helper only for an isolated Azure Service Bus emulator. It r
 ```csharp
 var connectionString = configuration.GetConnectionString("ServiceBus")
     ?? throw new InvalidOperationException("The ServiceBus connection string is required.");
+
 await UnitTestExExtensions.ResetLocalAzureServiceBusAsync(
     connectionString,
     ServiceBus.GetQueues(),

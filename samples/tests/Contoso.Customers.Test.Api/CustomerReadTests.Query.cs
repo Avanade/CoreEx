@@ -19,9 +19,9 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var r = Test.Http<CustomerLite[]>()
             .Run(HttpMethod.Get, "/api/customers")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(6);
+        r.Should().HaveCount(6);
     }
 
     [Test]
@@ -32,8 +32,8 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
             .Run(HttpMethod.Get, "/api/customers?$skip=2&$take=2&$count=true")
             .AssertOK();
 
-        r.Value.Should().NotBeNull().And.HaveCount(2);
-        r.Value!.Select(c => c.LastName).Should().ContainInOrder("Clarke", "Davis");
+        r.RequiredValue.Should().HaveCount(2);
+        r.RequiredValue.Select(c => c.LastName).Should().ContainInOrder("Clarke", "Davis");
 
         r.Response.Headers.Should().ContainKey("X-Paging-Skip").WhoseValue.Should().ContainSingle().Which.Should().Be("2");
         r.Response.Headers.Should().ContainKey("X-Paging-Take").WhoseValue.Should().ContainSingle().Which.Should().Be("2");
@@ -46,9 +46,9 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var r = Test.Http<CustomerLite[]>()
             .Run(HttpMethod.Get, "/api/customers?$filter=startswith(lastname, 'And')")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(1).And.OnlyContain(c => c.LastName == "Anderson");
+        r.Should().HaveCount(1).And.OnlyContain(c => c.LastName == "Anderson");
     }
 
     [Test]
@@ -66,9 +66,9 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var r = Test.Http<CustomerLite[]>()
             .Run(HttpMethod.Get, "/api/customers?$filter=contains(firstname, 'lice')")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(2)
+        r.Should().HaveCount(2)
             .And.OnlyContain(c => c.FirstName == "Alice")
             .And.BeInAscendingOrder(c => c.LastName);
     }
@@ -79,9 +79,9 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var r = Test.Http<CustomerLite[]>()
             .Run(HttpMethod.Get, "/api/customers?$filter=email eq 'bob.brown@example.com'")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(1).And.OnlyContain(c => c.LastName == "Brown");
+        r.Should().HaveCount(1).And.OnlyContain(c => c.LastName == "Brown");
     }
 
     [Test]
@@ -90,9 +90,9 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var r = Test.Http<CustomerLite[]>()
             .Run(HttpMethod.Get, "/api/customers?$filter=customertype eq 'ORG'")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(2).And.OnlyContain(c => c.CustomerTypeCode == "ORG");
+        r.Should().HaveCount(2).And.OnlyContain(c => c.CustomerTypeCode == "ORG");
     }
 
     [Test]
@@ -109,9 +109,9 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var r = Test.Http<CustomerLite[]>()
             .Run(HttpMethod.Get, "/api/customers?$orderby=lastname desc")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(6).And.BeInDescendingOrder(c => c.LastName);
+        r.Should().HaveCount(6).And.BeInDescendingOrder(c => c.LastName);
     }
 
     [Test]
@@ -121,10 +121,10 @@ public partial class CustomerReadTests : WithApiTester<Contoso.Customers.Api.Pro
         var r = Test.Http<CustomerLite[]>()
             .Run(HttpMethod.Get, "/api/customers?$orderby=firstname")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
-        r.Should().NotBeNull().And.HaveCount(6);
-        r!.Select(c => c.FirstName).Should().ContainInOrder("Alice", "Alice", "Bob", "Charlie", "Diana", "Frank");
+        r.Should().HaveCount(6);
+        r.Select(c => c.FirstName).Should().ContainInOrder("Alice", "Alice", "Bob", "Charlie", "Diana", "Frank");
 
         // Tie-break: the always-included LastName keeps its own (ascending) direction regardless of what FirstName's direction was requested as, so Anderson sorts before Edwards.
         r[0].LastName.Should().Be("Anderson");

@@ -91,6 +91,7 @@ public class FileProcessingTelemetryTests
         await using var provider = services.BuildServiceProvider();
         var processor = new CsvFileProcessor<Row>(() => new CsvFileMapping<Row>().MapProperty("Value", x => x.Value, CsvFieldConverters.Nullable<int>(), 0),
             serviceProvider: provider, handlerFactory: scoped => scoped.GetRequiredService<Handler>());
+
         var context = new FileProcessingContext(new("Telemetry", "1", "source", "attempt"), FileProcessingMode.ValidateThenExecute);
         var summary = await processor.ProcessAsync(_ => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes("1\n"))), context);
         summary.Progress.UnitsAttempted.Should().Be(1);

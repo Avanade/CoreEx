@@ -178,6 +178,7 @@ Consumer tests should cover application-owned rules, mappings, configuration and
 - Every project has a single `GlobalUsing.cs` at the project root. All `using` statements go there — never in individual source files, except startup-only imports in a host `Program.cs` that would otherwise cause project-wide resolution conflicts. The code generator (`*.CodeGen`) emits no `using` statements and depends on this.
 - File-scoped namespace declarations only: `namespace Foo.Bar;` — never block-scoped.
 - Single-line `if` bodies do not need braces: `if (x) return;`
+- When a statement ends on a line that is more indented than the following new statement, separate them with one blank line. This includes multiline statements and braceless control-flow bodies; do not add a blank line before closing delimiters or continuation clauses such as `else`, `catch`, or `finally`.
 - Use expression-bodied syntax (`=>`) when the entire method or property body is a single expression.
 - Private instance fields are always prefixed with `_`.
 - Files end with exactly one trailing newline — never extra blank lines after the last line of content (check the tail of every file you create or edit).

@@ -182,6 +182,7 @@ public class JsonFileProcessor<TUnit> : FileProcessor<TUnit> where TUnit : class
                     var diagnostic = new FileDiagnostic(FileDiagnosticCategory.Mapping, "json.unit.type",
                         "A selected JSON business unit must be an object.", location: new(token.LineNumber, sourcePath: position.Path),
                         recordType: definition.RecordType, unitOrdinal: ordinal);
+
                     await ReportAsync(diagnostic, new(true, ordinal, definition.RecordType, position.Path, token.LineNumber, token.ByteOffset), cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -219,6 +220,7 @@ public class JsonFileProcessor<TUnit> : FileProcessor<TUnit> where TUnit : class
         {
             await ReportAsync(new(FileDiagnosticCategory.Parsing, "json.syntax.invalid", "The JSON document is empty.",
                 location: new(lineNumber: endLine, sourcePath: string.Empty)), null, cancellationToken).ConfigureAwait(false);
+
             return false;
         }
 

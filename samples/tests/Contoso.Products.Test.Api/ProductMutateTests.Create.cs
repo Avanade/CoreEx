@@ -87,7 +87,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .Run(HttpMethod.Post, "/api/products", p)
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"/api/products/{r!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         r.Description.Should().Be(p.Description);
 
@@ -123,7 +123,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"/api/products/{r!.Id}", UriKind.Relative))
             .AssertJsonFromResource("ProductMutateTests.Create_WithTags.res.json", "id", "etag", "changeLog")
-            .Value!;
+            .RequiredValue;
 
         // Assert tags survive a Get round-trip.
         r.Tags.Should().BeEquivalentTo(["cross-country", "carbon", "race"]);
@@ -155,7 +155,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .Run(HttpMethod.Post, "/api/products", p, requestModifier: r => r.WithIdempotencyKey(ik))
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"/api/products/{r!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         // Assert: repeat with same idempotency key; should get back same result & no extra event emitted.
         var v2 = Test.Http<Product>()
@@ -163,7 +163,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .Run(HttpMethod.Post, "/api/products", p, requestModifier: r => r.WithIdempotencyKey(ik))
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"/api/products/{r!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         // Assert: both results are the same.
         ObjectComparer.Assert(v1, v2);

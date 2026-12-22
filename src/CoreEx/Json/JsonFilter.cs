@@ -573,6 +573,7 @@ public static partial class JsonFilter
                 var start = ++i;
                 while (i < path.Length && path[i] != '.' && path[i] != '[')
                     i++;
+
                 segments.Add(PathSegment.ForName(path[start..i]));
             }
             else if (c == '[')
@@ -584,6 +585,7 @@ public static partial class JsonFilter
                     var start = i;
                     while (i < path.Length && path[i] != quote)
                         i++;
+
                     segments.Add(PathSegment.ForName(path[start..i]));
                     if (i < path.Length) i++; // Skip closing quote.
                 }
@@ -592,6 +594,7 @@ public static partial class JsonFilter
                     var start = i;
                     while (i < path.Length && path[i] != ']')
                         i++;
+
                     segments.Add(PathSegment.ForIndex(int.Parse(path[start..i], CultureInfo.InvariantCulture)));
                 }
 
@@ -798,6 +801,7 @@ public static partial class JsonFilter
                     var quote = path[i++];
                     while (i < path.Length && path[i] != quote)
                         i++;
+
                     if (i < path.Length) i++; // skip closing quote
                 }
                 else
@@ -815,6 +819,7 @@ public static partial class JsonFilter
                 var start = i++;
                 while (i < path.Length && path[i] != '.' && path[i] != '[')
                     i++;
+
                 sb.Append(path, start, i - start);
                 yield return sb.ToString();
             }
@@ -823,6 +828,7 @@ public static partial class JsonFilter
                 // Dollar root (or any leading non-dot/non-bracket chars).
                 while (i < path.Length && path[i] != '.' && path[i] != '[')
                     sb.Append(path[i++]);
+
                 yield return sb.ToString();
             }
         }

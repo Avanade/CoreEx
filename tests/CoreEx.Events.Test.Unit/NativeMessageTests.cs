@@ -26,6 +26,7 @@ public class NativeMessageTests
         var formatter = new EventFormatter { SourceBaseUri = new Uri("urn:test") };
         var value = new EventData { MessageType = MessageType.Command, TenantId = "tenant-a", DomainName = "orders" }
             .WithValue(new { Value = 1 }).WithAction("submit").WithKey("partition");
+
         value.OperationId = "operation-1";
         value.OperationName = "webapi-operations";
         value.OperationStartBy = startBy;
@@ -75,6 +76,7 @@ public class NativeMessageTests
         stored.GetProperty(CloudEventExtensionAttributes.NativeName).GetBoolean().Should().BeTrue();
         stored.EnumerateObject().Select(x => x.Name).Where(x => x.StartsWith("coreex", StringComparison.Ordinal)).Should().ContainSingle()
             .Which.Should().Be(CloudEventExtensionAttributes.NativeName);
+
         var restored = formatter.ConvertFromCloudEvent(stored.DecodeToCloudEvent());
         restored.MessageType.Should().Be(MessageType.Event);
         restored.ReplyTo.Should().Be("replies");

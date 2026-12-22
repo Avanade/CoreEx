@@ -14,6 +14,7 @@ public class ServiceBusPublisherFailureTests
         var message = !transient && reason == ServiceBusFailureReason.GeneralError
             ? "The connection was closed by container because it did not have any active links."
             : "Private broker diagnostic.";
+
         var failures = Enumerable.Range(0, 3).Select(i => new ServiceBusException(transient, $"{message} Attempt {i}.", "unit-test", reason)).ToArray();
         var sender = new StubSender((attempt, _) => failures[attempt - 1]);
         var publisher = CreatePublisher(sender);

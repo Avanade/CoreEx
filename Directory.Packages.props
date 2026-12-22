@@ -95,11 +95,11 @@
     <PackageVersion Include="NUnit.Analyzers" Version="4.15.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.2.0" />
     <PackageVersion Include="Spectre.Console" Version="0.57.2" />
-    <PackageVersion Include="UnitTestEx" Version="7.2.1" />
-    <PackageVersion Include="UnitTestEx.Aspire" Version="7.2.1" />
-    <PackageVersion Include="UnitTestEx.Azure.Functions" Version="7.2.1" />
-    <PackageVersion Include="UnitTestEx.Azure.Functions.Durable" Version="7.2.1-preview" />
-    <PackageVersion Include="UnitTestEx.DurableTask" Version="7.2.1-preview" />
+    <PackageVersion Include="UnitTestEx" Version="7.3.0" />
+    <PackageVersion Include="UnitTestEx.Aspire" Version="7.3.0" />
+    <PackageVersion Include="UnitTestEx.Azure.Functions" Version="7.3.0" />
+    <PackageVersion Include="UnitTestEx.Azure.Functions.Durable" Version="7.3.0-preview" />
+    <PackageVersion Include="UnitTestEx.DurableTask" Version="7.3.0-preview" />
     <PackageVersion Include="WireMock.Net" Version="2.36.0" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">

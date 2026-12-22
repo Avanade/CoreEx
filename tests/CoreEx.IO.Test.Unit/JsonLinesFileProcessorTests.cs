@@ -189,6 +189,7 @@ public partial class JsonLinesFileProcessorTests
         var index = text.IndexOf("marker", StringComparison.Ordinal);
         var bytes = Encoding.UTF8.GetBytes(text[..index]).Concat(new byte[] { 0xc3, 0x28 })
             .Concat(Encoding.UTF8.GetBytes(text[(index + "marker".Length)..] + "\n" + valid)).ToArray();
+
         var processor = new Probe(options: new() { Json = new() { UnknownMemberPolicy = JsonUnknownMemberPolicy.Ignore } });
         var context = Context();
         var summary = await processor.ProcessAsync(_ => Task.FromResult<Stream>(new ChunkStream(bytes)), context);

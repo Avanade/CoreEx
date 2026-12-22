@@ -19,9 +19,11 @@ public class ProductSearchOperationTests
         console.Output.Should().Contain($"Searching Products ({expectedMode})").And.Contain($"{expectedMode} · Returned 2 products in ")
             .And.Contain("Rank").And.Contain("SKU").And.Contain("Product (Text)")
             .And.Contain("Price (USD)").And.Contain("1,234.50").And.Contain("9.95").And.Contain("Trail [red]bike[/]").And.Contain(text);
+
         console.Output.IndexOf("Z-FIRST", StringComparison.Ordinal).Should().BeLessThan(console.Output.IndexOf("A-SECOND", StringComparison.Ordinal));
         console.Output.Should().NotContain("total matches").And.NotContain("candidate pool").And.NotContain("HTTP request:")
             .And.NotContain("excludes schema lookup").And.NotContain("Search: ");
+
         console.Output.Split(text).Should().HaveCount(2, "the prompt echoes the input once; results must not repeat it");
     }
 
@@ -36,6 +38,7 @@ public class ProductSearchOperationTests
 
         handler.Requests.Should().Equal("/api/products/$query", "/api/products?$search=nothing&$take=10",
             "/api/products?$search=try%20again&$take=10");
+
         console.Output.Split("No products found.").Should().HaveCount(3);
         console.Output.Should().NotContain("Price (USD)");
     }
@@ -114,6 +117,7 @@ public class ProductSearchOperationTests
                 Content = new StringContent("""{"title":"Model [red]unready[/]","detail":"Install [model] before searching.","status":503}""", null, "application/problem+json")
             }
             : Json("[]"));
+
         using var client = CreateClient(handler);
         using var console = new ScriptConsole("mud", "retry", "/back");
 
@@ -121,6 +125,7 @@ public class ProductSearchOperationTests
 
         console.Output.Should().Contain("Product Search failed: Model [red]unready[/]").And.Contain("Install [model] before searching.")
             .And.Contain("No fallback or rebuild was attempted.").And.Contain("No products found.");
+
         handler.Requests.Should().HaveCount(3);
         handler.Requests.Should().OnlyContain(r => r == "/api/products/$query" || r.EndsWith("&$take=10", StringComparison.Ordinal));
     }
@@ -148,8 +153,10 @@ public class ProductSearchOperationTests
         console.Output.Should().Contain("Product Search failed:").And.NotContain("No products found.");
         if (failure == "timeout")
             console.Output.Should().Contain("Products API request timed out.");
+
         if (failure == "connection")
             console.Output.Should().Contain("API [offline]");
+
         handler.Requests.Should().HaveCount(2);
     }
 
@@ -205,6 +212,7 @@ public class ProductSearchOperationTests
         var assembly = typeof(ProductSearchOperation).Assembly;
         Contoso.E2E.Runner.Scenarios.ScenarioManager.Create(assembly).Scenarios.Values
             .Should().NotContain(s => s.Factory().GetType() == typeof(ProductSearchOperation));
+
         Contoso.E2E.Runner.Scenarios.SetUpManager.Create(assembly).SetUps.Values
             .Should().NotContain(s => s.Factory().GetType() == typeof(ProductSearchOperation));
     }
@@ -224,6 +232,7 @@ public class ProductSearchOperationTests
             Requests.Add(path);
             if (path == "/api/products/$query" && beforeSchema is not null)
                 await beforeSchema(cancellationToken).ConfigureAwait(false);
+
             return path == "/api/products/$query"
                 ? Json(mode == "missing" ? "{}" : JsonSerializer.Serialize(new { search = new { mode, ranked = true } }))
                 : search(cancellationToken);
@@ -244,6 +253,7 @@ public class ProductSearchOperationTests
             {
                 foreach (var character in line)
                     _keys.Enqueue(new ConsoleKeyInfo(character, (ConsoleKey)0, false, false, false));
+
                 _keys.Enqueue(new ConsoleKeyInfo('\r', ConsoleKey.Enter, false, false, false));
             }
         }

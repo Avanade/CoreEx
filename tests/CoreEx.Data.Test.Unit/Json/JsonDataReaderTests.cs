@@ -103,6 +103,7 @@ public class JsonDataReaderTests
               code: ABC
               text: A widget
             """);
+
         var w = jdr.Deserialize<Widget>("widget");
 
         w.Should().NotBeNull();
@@ -118,6 +119,7 @@ public class JsonDataReaderTests
               - $^widget:
                 - ABC: A widget
             """, JsonDataReaderOptions.CreateForReferenceData(JsonPropertyNamingConvention.CamelCase));
+
         var widgets = jdr.Deserialize<List<Widget>>("references.$^widget");
 
         widgets.Should().NotBeNull().And.HaveCount(1);
@@ -133,6 +135,7 @@ public class JsonDataReaderTests
             widget:
               sku: 007
             """);
+
         var w = jdr.Deserialize<Widget>("widget");
 
         w.Should().NotBeNull();
@@ -147,6 +150,7 @@ public class JsonDataReaderTests
               isActive: true
               price: 16.99
             """);
+
         var w = jdr.Deserialize<Widget>("widget");
 
         w.Should().NotBeNull();

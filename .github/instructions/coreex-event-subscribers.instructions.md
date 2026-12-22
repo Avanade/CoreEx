@@ -208,9 +208,11 @@ builder.Services.AddFusionCache()
     .WithRegisteredDistributedCache()
     .WithBackplane(sp => new RedisBackplane(new RedisBackplaneOptions { Configuration = ... }))
     .WithSystemTextJsonSerializer(JsonDefaults.SerializerOptions);
+
 builder.Services
     .AddFusionHybridCache()
     .AddDefaultCacheKeyProvider();
+
 builder.Services
     .AddRedisCoordination()
     .AddIdempotencyProvider();

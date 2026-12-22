@@ -112,6 +112,7 @@ public class WebApiRepresentationHostTests
                 var webApi = keyed ? context.RequestServices.GetRequiredKeyedService<Mvc.WebApi>("specialized") : context.RequestServices.GetRequiredService<Mvc.WebApi>();
                 var result = await webApi.GetAsync(context.Request, (_, _) =>
                     outcome == "error" ? throw new NotFoundException() : Task.FromResult(value), cancellationToken: context.RequestAborted);
+
                 await result.ExecuteResultAsync(new Microsoft.AspNetCore.Mvc.ActionContext(context, new Microsoft.AspNetCore.Routing.RouteData(), new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor()));
             }
             else
@@ -119,6 +120,7 @@ public class WebApiRepresentationHostTests
                 var webApi = keyed ? context.RequestServices.GetRequiredKeyedService<Http.WebApi>("specialized") : context.RequestServices.GetRequiredService<Http.WebApi>();
                 var result = await webApi.GetAsync(context.Request, (_, _) =>
                     outcome == "error" ? throw new NotFoundException() : Task.FromResult(value), cancellationToken: context.RequestAborted);
+
                 await result.ExecuteAsync(context);
             }
         }

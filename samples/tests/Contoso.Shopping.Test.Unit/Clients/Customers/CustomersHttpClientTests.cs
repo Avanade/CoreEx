@@ -72,6 +72,7 @@ public class CustomersHttpClientTests : WithGenericTester<EntryPoint>
             var result = await client.GetAsync("cust-1").ConfigureAwait(false);
             var messages = result.Error.Should().BeOfType<HttpRequestException>().Subject.InnerException.Should()
                 .BeOfType<ValidationException>().Which.Messages;
+
             messages.Should().ContainSingle().Which.Property.Should().Be("email");
             messages.Should().ContainSingle().Which.Text.ToString().Should().Be("Email is required.");
         }).AssertSuccess();

@@ -202,11 +202,13 @@ public class HttpRequestBodyTests
         using var handler = new InspectHandler((_, _) => outcome == "failure"
             ? Task.FromException<HttpResponseMessage>(new HttpRequestException("Failed."))
             : Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)));
+
         using var client = CreateClient(handler);
         var builder = client.Get("/api");
         using var cancellation = new CancellationTokenSource();
         if (outcome == "cancelled")
             cancellation.Cancel();
+
         if (outcome == "configuration")
             builder.Configure(_ => throw new ArgumentException("Failed."));
 

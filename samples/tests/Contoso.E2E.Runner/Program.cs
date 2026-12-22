@@ -13,6 +13,7 @@ if (args.Contains("--demo-catalog-only", StringComparer.Ordinal))
 {
     if (!args.Contains("--accept-demo-reset", StringComparer.Ordinal))
         throw new InvalidOperationException("Demo setup resets the configured Products and Shopping schemas. Stop their writers and explicitly pass --accept-demo-reset after reviewing E2E connection strings.");
+
     try
     {
         await new DemoCatalogOperation().RunAsync(config).ConfigureAwait(false);

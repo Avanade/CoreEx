@@ -51,10 +51,12 @@ public class HttpFunctionsTests
         request.Headers[CoreEx.Http.HttpNames.CorrelationIdHeaderName] = supplied == "duplicate"
             ? new Microsoft.Extensions.Primitives.StringValues(["a", "b"])
             : supplied == "oversized" ? new string('x', 257) : supplied;
+
         test.HttpTrigger<HttpFunctions>()
             .Run(f => f.ReadContext(request, CancellationToken.None))
             .SnapshotHttpResponse(request.HttpContext.Response)
             .AssertBadRequest();
+
         request.HttpContext.Response.Headers.ContainsKey(CoreEx.Http.HttpNames.CorrelationIdHeaderName).Should().BeFalse();
         CoreEx.ExecutionContext.HasCurrent.Should().BeFalse();
     }

@@ -16,7 +16,7 @@ public partial class ReadTests
         var order = Test.Http<Contoso.Orders.Contracts.Order>()
             .Run(HttpMethod.Get, "/api/orders/ORD-1001")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         order.Id.Should().Be("ORD-1001");
         order.CustomerId.Should().Be("CUST-1001");
@@ -49,7 +49,7 @@ public partial class ReadTests
         var orders = Test.Http<OrderLite[]>()
             .Run(HttpMethod.Get, "/api/orders?$filter=status eq 'D'")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         orders.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Id = "ORD-3001", CustomerId = "CUST-3001", StatusCode = OrderStatus.Dispatched, Total = 99m, TrackingNumber = "TRK-3001" });
     }

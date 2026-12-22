@@ -16,6 +16,7 @@ public class Program
             .AddPrecisionTimeProvider()
             .AddExecutionContext()
             .AddReferenceDataOrchestrator();
+
         builder.Services.AddAuthorization();
 
         // Add all the dynamically registered services.

@@ -14,7 +14,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.updated.v1"))
             .Run(HttpMethod.Post, $"/api/baskets/{3003.ToGuid()}/items", item, r => r.WithIdempotencyKey())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         Test.Http<Basket>()
             .Run(HttpMethod.Get, $"/api/baskets/{3003.ToGuid()}")
@@ -34,7 +34,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.updated.v1"))
             .Run(HttpMethod.Post, $"/api/baskets/{3005.ToGuid()}/items", item, r => r.WithIdempotencyKey())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         Test.Http<Basket>()
             .Run(HttpMethod.Get, $"/api/baskets/{3005.ToGuid()}")
@@ -71,7 +71,7 @@ public partial class MutateTests
         var v = Test.Http<Basket>()
             .Run(HttpMethod.Get, $"/api/baskets/{3005.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         var item = new BasketItemUpdateRequest { Quantity = 6m, ETag = v.Items![0].ETag };
 
@@ -82,7 +82,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.updated.v1"))
             .Run(HttpMethod.Put, $"/api/baskets/{3005.ToGuid()}/items/{4008.ToGuid()}", item, r => r.WithIdempotencyKey())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Assert - the item quantity is updated.
         v.Items![0].Quantity.Should().Be(item.Quantity);
@@ -101,7 +101,7 @@ public partial class MutateTests
         var v = Test.Http<Basket>()
             .Run(HttpMethod.Get, $"/api/baskets/{3006.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         v.Items.Should().NotBeNull().And.HaveCount(1);
         v.StatusCode.Should().Be(BasketStatus.Active);
@@ -111,7 +111,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.updated.v1"))
             .Run(HttpMethod.Delete, $"/api/baskets/{3006.ToGuid()}/items/{v.Items![0].Id}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Assert - the item is deleted and the basket is now empty.
         v2.Items.Should().NotBeNull().And.HaveCount(0);

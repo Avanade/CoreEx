@@ -9,6 +9,7 @@ public class CustomerPolicyTests : WithGenericTester<EntryPoint>
     {
         _customerAdapterMock.Setup(x => x.GetAsync("existing-customer-id", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Go(new Customer { Id = "existing-customer-id", FirstName = "Frank", LastName = "Foster", Email = "frank.foster@example.com" }));
+
         _customerAdapterMock.Setup(x => x.GetAsync("nonexistent-customer-id", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.NotFoundError());
     }

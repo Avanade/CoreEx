@@ -310,6 +310,7 @@ public class RedisCoordinationTests
             Encoding.UTF8.GetString(((MemoryStream)otherTenant.Response.Body).ToArray()).Should().Be("response-2");
             operationA.Should().StartWith("CoreEx:coordination:v1:idempotency:domain:orders:tenant:tenant-a:operation:http-idempotency:instance:")
                 .And.NotContain(id).And.NotContain("caller-a");
+
             (await _first.GetDatabase().KeyExistsAsync(operationA)).Should().BeTrue();
             (await _first.GetDatabase().KeyExistsAsync(operationB)).Should().BeTrue();
         }
@@ -338,6 +339,7 @@ public class RedisCoordinationTests
         var key = Key(Guid.NewGuid().ToString());
         await using var services = new ServiceCollection().AddLogging().AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_first)
             .AddSingleton(Settings("orders")).AddRedisCoordination().BuildServiceProvider();
+
         await using var scope = services.CreateAsyncScope();
         var a = scope.ServiceProvider.GetRequiredService<CoreEx.Coordination.ISynchronizer>();
         var store = scope.ServiceProvider.GetRequiredService<CoreEx.Idempotency.IIdempotencyStore>();

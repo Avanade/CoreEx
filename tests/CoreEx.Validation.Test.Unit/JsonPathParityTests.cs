@@ -82,6 +82,7 @@ public class JsonPathParityTests
             .HasProperty(x => x.Values, r => r.Dictionary(w => w.WithValueValidator(v => v.MaximumLength(1))))
             .HasProperty(x => x.NumericAddresses, r => r.Dictionary(w => w.WithValueValidator(
                 Validator.Create<Address>().HasProperty(x => x.Street, r => r.Mandatory()))));
+
         var result = await validator.ValidateAsync(new Person
         {
             Values = new() { ["ETag"] = "too long" },
@@ -99,6 +100,7 @@ public class JsonPathParityTests
         var validator = Validator.Create<Person>()
             .HasProperty(x => x.Addresses, r => r.Collection(w => w.WithItemValidator(addressValidator)))
             .HasProperty(x => x.AddressArray, r => r.Collection(w => w.WithItemValidator(addressValidator)));
+
         var result = await validator.ValidateAsync(new Person { Addresses = [new()], AddressArray = [new()] });
 
         var listPath = ValidationException.Create<Person>(x => x.Addresses[0].Street, "Spooky.").Messages.Should().ContainSingle().Subject.Property;

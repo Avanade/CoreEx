@@ -38,6 +38,7 @@ public class ExtensionsMatchTests
         var ret = result.Match(
             () => { okCalled = true; return Result.Success; },
             e => { failCalled = true; return Result.Fail(e); });
+
         okCalled.Should().BeTrue();
         failCalled.Should().BeFalse();
         ret.IsSuccess.Should().BeTrue();
@@ -53,6 +54,7 @@ public class ExtensionsMatchTests
         var ret = result.Match(
             () => { okCalled = true; return Result.Success; },
             e => { failCalled = true; e.Should().Be(ex); return Result.Fail(e); });
+
         okCalled.Should().BeFalse();
         failCalled.Should().BeTrue();
         ret.IsFailure.Should().BeTrue();
@@ -68,6 +70,7 @@ public class ExtensionsMatchTests
         var ret = result.MatchAs(
             () => { okCalled = true; return Result<int>.Ok(123); },
             e => { failCalled = true; return Result<int>.Fail(e); });
+
         okCalled.Should().BeTrue();
         failCalled.Should().BeFalse();
         ret.IsSuccess.Should().BeTrue();
@@ -84,6 +87,7 @@ public class ExtensionsMatchTests
         var ret = result.MatchAs(
             () => { okCalled = true; return Result<int>.Ok(123); },
             e => { failCalled = true; e.Should().Be(ex); return Result<int>.Fail(e); });
+
         okCalled.Should().BeFalse();
         failCalled.Should().BeTrue();
         ret.IsFailure.Should().BeTrue();
@@ -122,6 +126,7 @@ public class ExtensionsMatchTests
         var ret = result.Match(
             i => new Result<int>(i * 2),
             e => new Result<int>(-1));
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be(20);
     }
@@ -134,6 +139,7 @@ public class ExtensionsMatchTests
         var ret = result.Match(
             i => new Result<int>(i * 2),
             e => { e.Should().Be(ex); return new Result<int>(-1); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be(-1);
     }
@@ -145,6 +151,7 @@ public class ExtensionsMatchTests
         var ret = result.MatchAs<int, string>(
             i => new Result<string>((i * 2).ToString()),
             e => new Result<string>("fail"));
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be("10");
     }
@@ -157,6 +164,7 @@ public class ExtensionsMatchTests
         var ret = result.MatchAs<int, string>(
             i => new Result<string>((i * 2).ToString()),
             e => { e.Should().Be(ex); return new Result<string>("fail"); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be("fail");
     }
@@ -197,6 +205,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().Match(
             () => { okCalled = true; return Result.Success; },
             e => { failCalled = true; return Result.Fail(e); });
+
         okCalled.Should().BeTrue();
         failCalled.Should().BeFalse();
         ret.IsSuccess.Should().BeTrue();
@@ -212,6 +221,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().Match(
             () => { okCalled = true; return Result.Success; },
             e => { failCalled = true; e.Should().Be(ex); return Result.Fail(e); });
+
         okCalled.Should().BeFalse();
         failCalled.Should().BeTrue();
         ret.IsFailure.Should().BeTrue();
@@ -227,6 +237,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().MatchAs(
             () => { okCalled = true; return Result<int>.Ok(123); },
             e => { failCalled = true; return Result<int>.Fail(e); });
+
         okCalled.Should().BeTrue();
         failCalled.Should().BeFalse();
         ret.IsSuccess.Should().BeTrue();
@@ -243,6 +254,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().MatchAs(
             () => { okCalled = true; return Result<int>.Ok(123); },
             e => { failCalled = true; e.Should().Be(ex); return Result<int>.Fail(e); });
+
         okCalled.Should().BeFalse();
         failCalled.Should().BeTrue();
         ret.IsFailure.Should().BeTrue();
@@ -281,6 +293,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().Match(
             i => new Result<int>(i * 2),
             e => new Result<int>(-1));
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be(20);
     }
@@ -293,6 +306,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().Match(
             i => new Result<int>(i * 2),
             e => { e.Should().Be(ex); return new Result<int>(-1); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be(-1);
     }
@@ -304,6 +318,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().MatchAs<int, string>(
             i => new Result<string>((i * 2).ToString()),
             e => new Result<string>("fail"));
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be("10");
     }
@@ -316,6 +331,7 @@ public class ExtensionsMatchTests
         var ret = await result.AsTask().MatchAs<int, string>(
             i => new Result<string>((i * 2).ToString()),
             e => { e.Should().Be(ex); return new Result<string>("fail"); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be("fail");
     }
@@ -331,6 +347,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async () => { okCalled = true; await Task.Yield(); },
             async e => { failCalled = true; await Task.Yield(); });
+
         okCalled.Should().BeTrue();
         failCalled.Should().BeFalse();
         ret.Should().Be(result);
@@ -346,6 +363,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async () => { okCalled = true; await Task.Yield(); },
             async e => { failCalled = true; e.Should().Be(ex); await Task.Yield(); });
+
         okCalled.Should().BeFalse();
         failCalled.Should().BeTrue();
         ret.Should().Be(result);
@@ -360,6 +378,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async () => { okCalled = true; await Task.Yield(); return Result.Success; },
             async e => { failCalled = true; await Task.Yield(); return Result.Fail(e); });
+
         okCalled.Should().BeTrue();
         failCalled.Should().BeFalse();
         ret.IsSuccess.Should().BeTrue();
@@ -375,6 +394,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async () => { okCalled = true; await Task.Yield(); return Result.Success; },
             async e => { failCalled = true; e.Should().Be(ex); await Task.Yield(); return Result.Fail(e); });
+
         okCalled.Should().BeFalse();
         failCalled.Should().BeTrue();
         ret.IsFailure.Should().BeTrue();
@@ -390,6 +410,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsAsync(
             async () => { okCalled = true; await Task.Yield(); return Result<int>.Ok(123); },
             async e => { failCalled = true; await Task.Yield(); return Result<int>.Fail(e); });
+
         okCalled.Should().BeTrue();
         failCalled.Should().BeFalse();
         ret.IsSuccess.Should().BeTrue();
@@ -406,6 +427,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsAsync(
             async () => { okCalled = true; await Task.Yield(); return Result<int>.Ok(123); },
             async e => { failCalled = true; e.Should().Be(ex); await Task.Yield(); return Result<int>.Fail(e); });
+
         okCalled.Should().BeFalse();
         failCalled.Should().BeTrue();
         ret.IsFailure.Should().BeTrue();
@@ -421,6 +443,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async i => { okValue = i; await Task.Yield(); },
             async e => { failEx = e; await Task.Yield(); });
+
         okValue.Should().Be(42);
         failEx.Should().BeNull();
         ret.Should().Be(result);
@@ -436,6 +459,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async i => { okValue = i; await Task.Yield(); },
             async e => { failEx = e; await Task.Yield(); });
+
         okValue.Should().BeNull();
         failEx.Should().Be(ex);
         ret.Should().Be(result);
@@ -448,6 +472,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async i => { await Task.Yield(); return new Result<int>(i * 2); },
             async e => { await Task.Yield(); return new Result<int>(-1); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be(20);
     }
@@ -460,6 +485,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsync(
             async i => { await Task.Yield(); return new Result<int>(i * 2); },
             async e => { e.Should().Be(ex); await Task.Yield(); return new Result<int>(-1); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be(-1);
     }
@@ -471,6 +497,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsAsync<int, string>(
             async i => { await Task.Yield(); return new Result<string>((i * 2).ToString()); },
             async e => { await Task.Yield(); return new Result<string>("fail"); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be("10");
     }
@@ -483,6 +510,7 @@ public class ExtensionsMatchTests
         var ret = await result.MatchAsAsync<int, string>(
             async i => { await Task.Yield(); return new Result<string>((i * 2).ToString()); },
             async e => { e.Should().Be(ex); await Task.Yield(); return new Result<string>("fail"); });
+
         ret.IsSuccess.Should().BeTrue();
         ret.Value.Should().Be("fail");
     }

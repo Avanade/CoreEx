@@ -145,16 +145,20 @@ public class OtherApiTests : WithApiTester<Api.Program>
 
         trackedResponse.GetProperty("content").GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString()
             .Should().EndWith("/OperationStatus");
+
         var statusProperties = doc.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("OperationStatus").GetProperty("properties");
         statusProperties.EnumerateObject().Select(x => x.Name).Should().Contain(["createdOn", "updatedOn", "expiryOn"]);
         statusProperties.EnumerateObject().Select(x => x.Name).Should().NotContain(["createdAt", "lastUpdatedAt", "expiresAt"]);
         trackedResponse.GetProperty("headers").EnumerateObject().Select(x => x.Name)
             .Should().Contain(["Location", "Operation-Location", "Retry-After"]);
+
         trackedResponse.GetProperty("links").GetProperty("getOperation").GetProperty("operationId").GetString()
             .Should().Be("CoreExOperationStatus");
+
         tracked.GetProperty("x-ms-long-running-operation").GetBoolean().Should().BeTrue();
         tracked.GetProperty("x-ms-long-running-operation-options").GetProperty("final-state-via").GetString()
             .Should().Be("operation-location");
+
         tracked.GetProperty("parameters").EnumerateArray().Should().Contain(p => p.GetProperty("name").GetString() == "Prefer" && p.GetProperty("in").GetString() == "header");
         var trackedResponses = tracked.GetProperty("responses");
         trackedResponses.GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _).Should().BeTrue();
@@ -169,6 +173,7 @@ public class OtherApiTests : WithApiTester<Api.Program>
         var minimalTracked = paths.GetProperty("/api/other/minimal-publish-tracked").GetProperty("post");
         minimalTracked.GetProperty("responses").GetProperty("202").GetProperty("content").GetProperty("application/json")
             .GetProperty("schema").GetProperty("$ref").GetString().Should().EndWith("/OperationStatus");
+
         minimalTracked.GetProperty("responses").TryGetProperty("200", out _).Should().BeTrue();
         minimalTracked.GetProperty("responses").TryGetProperty("303", out _).Should().BeTrue();
         minimalTracked.GetProperty("x-ms-long-running-operation").GetBoolean().Should().BeTrue();

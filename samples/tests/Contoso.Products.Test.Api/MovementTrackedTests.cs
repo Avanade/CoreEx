@@ -47,7 +47,7 @@ public class MovementTrackedTests : WithApiTester<Contoso.Products.Api.Program>
             .WithUser("alice")
             .Run(HttpMethod.Get, location)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         status.Id.Should().Be(operationId);
         status.Status.Should().Be("accepted");

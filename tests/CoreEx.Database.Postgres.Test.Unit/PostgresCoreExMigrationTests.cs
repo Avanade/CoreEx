@@ -11,6 +11,7 @@ public class PostgresCoreExMigrationTests : CoreExMigrationTestsBase
     {
         var configured = new ConfigurationBuilder().AddJsonFile("appsettings.unittest.json").Build().GetValue<string>("Aspire:Npgsql:ConnectionString")
             ?? throw new InvalidOperationException("The PostgreSQL test connection string is missing.");
+
         return new NpgsqlConnectionStringBuilder(configured) { Database = databaseName, Pooling = false }.ConnectionString;
     }
 

@@ -626,6 +626,7 @@ public class CsvFileProcessorTests
         var fault = new InvalidOperationException("Broken custom conversion.");
         var processor = new Processor(mappingFactory: () => new CsvFileMapping<Record>().MapProperty<int?>("Id", x => x.Id,
             (ReadOnlySpan<char> _, out int? value) => throw fault));
+
         var input = new Input("Id\n1\n");
         Func<Task> run = () => processor.ProcessAsync(input.OpenAsync, Context(FileProcessingMode.ValidateOnly));
         (await run.Should().ThrowAsync<InvalidOperationException>().ConfigureAwait(false)).Which.Should().BeSameAs(fault);
@@ -652,6 +653,7 @@ public class CsvFileProcessorTests
         var processor = new Processor(environment);
         var summary = await processor.ProcessAsync(new Input("Id,Name,Quantity\n1,A,1\n2,B,2\n").OpenAsync,
             Context(FileProcessingMode.ValidateThenExecute, mode)).ConfigureAwait(false);
+
         summary.Progress.InvalidRecords.Should().Be(records);
         summary.Progress.ErrorCount.Should().Be(records * 2);
         summary.ValidationCompleted.Should().Be(completed);
@@ -728,6 +730,7 @@ public class CsvFileProcessorTests
         var input = new Input("Id,Name,Quantity\n1,A,1\n");
         Task<Stream> OpenAsync(CancellationToken cancellationToken) => ++opened == (replay ? 2 : 1)
             ? Task.FromException<Stream>(fault) : input.OpenAsync(cancellationToken);
+
         Func<Task> run = () => processor.ProcessAsync(OpenAsync, Context());
         (await run.Should().ThrowAsync<IOException>().ConfigureAwait(false)).Which.Should().BeSameAs(fault);
         input.Streams.Should().OnlyContain(x => x.AsyncDisposed);
@@ -931,6 +934,7 @@ public class CsvFileProcessorTests
             Diagnostic?.Invoke(args);
             if (DiagnosticFailure is not null)
                 throw DiagnosticFailure;
+
             return Task.CompletedTask;
         }
 
@@ -940,6 +944,7 @@ public class CsvFileProcessorTests
             Completion = completion;
             if (CompletionFailure is not null)
                 throw CompletionFailure;
+
             return Task.CompletedTask;
         }
     }
@@ -973,6 +978,7 @@ public class CsvFileProcessorTests
             args.Context.Progress.ErrorCount.Should().BeGreaterThanOrEqualTo(args.Diagnostic.IsError ? 1 : 0);
             if (RetainDiagnostics)
                 Diagnostics.Add(args.Diagnostic);
+
             if (DiagnosticCallback is not null)
                 await DiagnosticCallback(args.Diagnostic, cancellationToken).ConfigureAwait(false);
         }
@@ -1127,6 +1133,7 @@ public class CsvFileProcessorTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
+
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             AsyncReadCount++;

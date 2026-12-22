@@ -63,7 +63,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
             .Run(HttpMethod.Post, "/api/customers", c)
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"/api/customers/{r!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         r.HasShopped.Should().BeFalse();
 
@@ -97,7 +97,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
             .Run(HttpMethod.Post, "/api/customers", c)
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"/api/customers/{r!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         r.ShippingAddress.Should().NotBeNull();
         r.ShippingAddress!.City.Should().Be("Springfield");

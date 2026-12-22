@@ -73,6 +73,8 @@ Standalone repositories normally start with `coreex-solution`: root solution/bui
 
 Prefer Aspire client integrations to register underlying Blob Storage, Service Bus, database and cache clients in host composition roots, including Functions; keep CoreEx behavior above those clients. This requires no AppHost. Preserve custom registrations and explicitly align client configuration with native binding settings. See the [host registration table](/.github/instructions/coreex-host-setup.instructions.md#infrastructure-client-registration).
 
+For C# formatting, when a statement ends on a line that is more indented than the following new statement, separate them with one blank line. This includes multiline statements and braceless control-flow bodies; do not add a blank line before closing delimiters or continuation clauses such as `else`, `catch`, or `finally`.
+
 ### Repository-Specific Instructions Take Precedence
 
 CoreEx instructions and skills (`coreex*`) are template-owned defaults. Repository-owned guidance — `.github/copilot-instructions.md`, root `AGENTS.md`/`CLAUDE.md`, and any non-`coreex` instruction file or skill — takes precedence where it conflicts. Never edit `coreex*` assets to apply a local rule; `/coreex-docs-sync` overwrites them. See [Customising CoreEx AI assets](/.github/coreex-ai-workflows.md#customising-coreex-ai-assets).

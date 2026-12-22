@@ -349,10 +349,12 @@ public class CosmosDbOutboxRelayTests : CosmosTestBase
             .AddInvokerAsSource<CosmosDbOutboxRelayInvoker>().AddHttpClientInstrumentation()
             .SetSampler(new AlwaysOnSampler())
             .AddProcessor(new CaptureActivityProcessor(activities)).Build();
+
         CosmosClient client;
         // The client starts its own account-discovery work during construction, outside the relay's lifecycle.
         using (SuppressInstrumentationScope.Begin(!pollingEnabled))
             client = CreateClient(enableTracing: true);
+
         using var ownedClient = client;
         var cosmosDb = new CosmosDb(client, TestDatabase.Id);
         var publisher = new TestEventPublisher();
@@ -360,6 +362,7 @@ public class CosmosDbOutboxRelayTests : CosmosTestBase
             .AddExecutionContext()
             .AddScoped<ICosmosDb>(_ => new CosmosDb(client, TestDatabase.Id))
             .AddSingleton<IEventPublisher>(publisher).BuildServiceProvider();
+
         var processor = new CosmosDbOutboxRelayProcessor(sp, containerId, NullLogger<CosmosDbOutboxRelayProcessor>.Instance)
         {
             IsInstrumentationEnabledForPublishing = publishingEnabled
@@ -397,6 +400,7 @@ public class CosmosDbOutboxRelayTests : CosmosTestBase
             {
                 var created = await cosmosDb.Container<TestItem>(containerId, o => o.WithPartitionKey(m => m.PartitionKey))
                     .CreateAsync(new TestItem { Id = id, PartitionKey = id, Name = "Telemetry" }, ct).ConfigureAwait(false);
+
                 unitOfWork.Events.Add(EventData.CreateEventWith(created.Value, EventAction.Created).WithSource(new Uri("https://unittest/coreex-cosmos")).WithPartitionKey(id));
             }).ConfigureAwait(false);
         }

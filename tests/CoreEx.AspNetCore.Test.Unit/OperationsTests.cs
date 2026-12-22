@@ -96,6 +96,7 @@ public class OperationsTests
         var authorized = 0;
         test.ConfigureServices(services => services.Configure<CoreEx.AspNetCore.Operations.OperationsOptions>(options =>
             options.AddOperation<ResultMessage>("policy-operation", o => o.AuthorizeAsync = (_, _, _) => { authorized++; return Task.FromResult(true); })));
+
         store.State = store.State with { OperationName = "policy-operation" };
 
         test.Http().Run(HttpMethod.Get, Location(store), r => r.Headers.TryAddWithoutValidation("If-None-Match", "\"nonmatching\"")).Assert(expected);
@@ -238,6 +239,7 @@ public class OperationsTests
         using var test = CreateTester(store);
         test.ConfigureServices(services => services.Configure<CoreEx.AspNetCore.Operations.OperationsOptions>(options =>
             options.AddOperation<ResultMessage>("no-cancel", o => o.CancellationEnabled = false)));
+
         store.State = store.State with { Status = CoreEx.Operations.OperationStatus.Cancelled };
         var conflict = test.Http().Run(HttpMethod.Post, $"{Location(store)}/cancel").Assert(HttpStatusCode.Conflict);
         using var problem = JsonDocument.Parse(conflict.GetContent().ThrowIfNull());

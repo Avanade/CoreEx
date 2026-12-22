@@ -19,11 +19,14 @@ public partial class JsonLinesFileProcessorTests
     {
         var mapping = new JsonUnitMapping<OrdersJsonlOrder>().MapString("Id", x => x.Id)
             .MapValues<string>("Tags", x => x.Tags, JsonFieldConverters.String);
+
         var processor = new JsonLinesFileProcessor<OrdersJsonlOrder>(() => new("Order", mapping),
             new() { Json = new() { UnknownMemberPolicy = JsonUnknownMemberPolicy.Ignore } });
+
         var text = "{\"Id\":\"" + new string('x', 1024 * 1024 + 1) + "\",\"Tags\":[" +
             string.Join(',', Enumerable.Repeat("\"a\"", 10_001)) + "]," +
             string.Join(',', Enumerable.Range(0, 1025).Select(x => $"\"extra{x}\":0")) + "}";
+
         var summary = await processor.ProcessAsync(_ => Open(text), Context());
         summary.IsSuccess.Should().BeTrue();
         summary.Progress.UnitsValidated.Should().Be(1);

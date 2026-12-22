@@ -48,6 +48,7 @@ public class DemoCatalogBootstrapTests
             "Migrating/resetting Products and loading catalog", "Migrating/resetting Shopping", "Synchronizing current products to Shopping",
             "Loading Shopping baskets", "Invalidating Products and Shopping reference-data caches", "Rebuilding lexical index", "Loading search documents",
             "Embedding products", "Publishing semantic index", "Verifying lexical/semantic search and query model", "Verifying Products, Shopping and basket integrity");
+
         var embeddings = progress.Where(p => p.Stage == "Embedding products" && !p.IsComplete).ToArray();
         embeddings.Select(p => p.Completed).Should().Equal(Enumerable.Range(0, 174).Select(i => (int?)i));
         embeddings.Should().OnlyContain(p => p.Total == 173);
@@ -58,6 +59,7 @@ public class DemoCatalogBootstrapTests
             var cache = scope.ServiceProvider.GetRequiredService<CoreEx.RefData.IReferenceDataCache>();
             var brands = await cache.GetOrCreateAsync(typeof(BrandCollection),
                 (_, _) => Task.FromResult<CoreEx.RefData.Abstractions.IReferenceDataCollection>(new BrandCollection { new Brand { Id = "NEW-SNAPSHOT", Code = "NEW-SNAPSHOT", Text = "Fresh brand" } })).ConfigureAwait(false);
+
             ((BrandCollection)brands).Single().Code.Should().Be("NEW-SNAPSHOT");
             await cache.RemoveAsync(typeof(BrandCollection)).ConfigureAwait(false);
         }
@@ -81,6 +83,7 @@ public class DemoCatalogBootstrapTests
             labor.Description.Should().Contain("charged by the hour").And.Contain("mountain-bike maintenance and repair");
             labor.Tags.Should().Contain(["bike-service", "bicycle-repair", "workshop-labour", "workshop-labor",
                 "bike-mechanic", "maintenance", "wrench-monkey", "grease-monkey", "bike-whisperer", "spanner-man"]);
+
             rows.Should().NotContain(p => p.Sku == "GIANT-TALON-2");
 
             (await ef.Brands.Query().CountAsync().ConfigureAwait(false)).Should().Be(12);
@@ -199,6 +202,7 @@ public class DemoCatalogBootstrapTests
 
         var brokenConfiguration = new ConfigurationBuilder().AddConfiguration(_configuration)
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Ollama:BaseAddress"] = "http://127.0.0.1:1/" }).Build();
+
         using (var broken = DemoCatalogBootstrap.CreateProductsHost(brokenConfiguration, _productsConnection))
         {
             progress.Clear();

@@ -107,6 +107,7 @@ builder.Services.AddCoreExOperationType<MovementRequest>(MovementController.Adju
 app.UseExecutionContext((http, ec) => ec.User = http.User.Identity is { IsAuthenticated: true, Name: { } name }
     ? new AuthenticationUser { Type = AuthenticationType.AccountUser, Id = name, UserName = name }
     : AuthenticationUser.Anonymous);                 // Operations are owned by the caller; anonymous callers share one owner because of AllowAnonymous(true) (otherwise 401 publish / 404 status).
+
 app.MapCoreExOperations();                           // GET /operations/{id}, GET /operations/{id}/result, POST /operations/{id}/cancel.
 ```
 

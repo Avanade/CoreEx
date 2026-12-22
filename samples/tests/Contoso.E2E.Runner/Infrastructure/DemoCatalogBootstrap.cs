@@ -138,6 +138,7 @@ public static class DemoCatalogBootstrap
 
             foreach (var product in snapshot)
                 (await adapter.ModifyAsync(product, cancellationToken).ConfigureAwait(false)).ThrowOnError();
+
             return snapshot.Count;
         }).ConfigureAwait(false);
     }
@@ -279,6 +280,7 @@ public static class DemoCatalogBootstrap
             var cache = services.GetRequiredService<IReferenceDataCache>();
             foreach (var type in collections)
                 await cache.RemoveAsync(type, cancellationToken).ConfigureAwait(false);
+
             return true;
         });
 
