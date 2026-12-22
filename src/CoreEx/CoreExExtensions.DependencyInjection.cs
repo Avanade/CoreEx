@@ -158,7 +158,25 @@ public static partial class CoreExExtensions
     /// </summary>
     /// <param name="services">The <see cref="IServiceCollection"/>.</param>
     /// <returns>The <see cref="IServiceCollection"/> for fluent-style method-chaining.</returns>
-    public static IServiceCollection AddMemoryOnlyHybridCache(this IServiceCollection services) => services.ThrowIfNull().AddScoped<IHybridCache, MemoryOnlyHybridCache>();
+    /// <remarks>A warning is logged at host start-up as cache entries are process-local; see <see cref="AddInMemoryUsageWarning"/>.</remarks>
+    public static IServiceCollection AddMemoryOnlyHybridCache(this IServiceCollection services) => services.ThrowIfNull()
+        .AddInMemoryUsageWarning(nameof(MemoryOnlyHybridCache), "cache entries (including reference data) are held per process; they are not shared or invalidated across instances/replicas and are lost on restart. Use a distributed hybrid cache (for example CoreEx.Caching.FusionCache with Redis) when more than one instance can run.")
+        .AddScoped<IHybridCache, MemoryOnlyHybridCache>();
+
+    /// <summary>
+    /// Adds an <see cref="InMemoryUsageWarning"/> that is logged at host start-up (by the <see cref="InMemoryUsageWarningHostedService"/>) to make the limitations of a process-local capability explicit.
+    /// </summary>
+    /// <param name="services">The <see cref="IServiceCollection"/>.</param>
+    /// <param name="capability">The capability name (for example the implementation type name).</param>
+    /// <param name="limitation">The explanation of why usage is limited and what to use instead.</param>
+    /// <returns>The <see cref="IServiceCollection"/> for fluent-style method-chaining.</returns>
+    /// <remarks>Each <paramref name="capability"/> is logged once regardless of how many times it is registered.</remarks>
+    public static IServiceCollection AddInMemoryUsageWarning(this IServiceCollection services, string capability, string limitation)
+    {
+        services.ThrowIfNull().AddSingleton(new InMemoryUsageWarning(capability.ThrowIfNullOrEmpty(), limitation.ThrowIfNullOrEmpty()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, InMemoryUsageWarningHostedService>());
+        return services;
+    }
 
     /// <summary>
     /// Adds the <see cref="IdempotencyKeyHandler"/> to the HTTP client pipeline which automatically manages the addition of idempotency keys to requests.
@@ -180,11 +198,12 @@ public static partial class CoreExExtensions
     /// <param name="services">The <see cref="IServiceCollection"/>.</param>
     /// <param name="options">The optional ownership options.</param>
     /// <returns>The <see cref="IServiceCollection"/> for fluent-style method-chaining.</returns>
+    /// <remarks>A warning is logged at host start-up as leases and idempotency records are process-local; see <see cref="AddInMemoryUsageWarning"/>.</remarks>
     public static IServiceCollection AddInMemoryCoordination(this IServiceCollection services, CoreEx.Coordination.CoordinationOptions? options = null)
     {
         options ??= new();
         options.Validate();
-        services.ThrowIfNull();
+        services.ThrowIfNull().AddInMemoryUsageWarning(nameof(CoreEx.Coordination.InMemoryCoordination), "synchronization leases and idempotency records are held per process; they do not prevent concurrent or duplicate execution across instances/replicas (or Functions workers) and are lost on restart. Use a distributed store (for example CoreEx.Redis AddRedisCoordination) when more than one process can run.");
         services.TryAddSingleton<CoreEx.Coordination.InMemoryCoordinationState>();
         services.AddScoped(sp => new CoreEx.Coordination.InMemoryCoordination(sp.GetRequiredService<CoreEx.Coordination.InMemoryCoordinationState>(), sp.GetRequiredService<IHostSettings>(), sp.GetRequiredService<ILogger<CoreEx.Coordination.InMemoryCoordination>>(), options));
         services.AddScoped<ISynchronizer>(sp => sp.GetRequiredService<CoreEx.Coordination.InMemoryCoordination>());

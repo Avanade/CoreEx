@@ -2,6 +2,7 @@ namespace solution-name.Test.Subscribe;
 
 public partial class HostTests : WithApiTester<solution-name.Subscribe.Program>
 {
+// #if (has-data-provider || implement-redis || implement-servicebus)
     [OneTimeSetUp]
     public async Task OneTimeSetUpAsync()
     {
@@ -12,12 +13,15 @@ public partial class HostTests : WithApiTester<solution-name.Subscribe.Program>
 // #elif implement-postgres
         await Test.MigratePostgresDataAsync<TestData>(["no-data.seed.yaml"], DbMigration.ConfigureMigrationArgs).ConfigureAwait(false);
 // #endif
+// #if implement-redis
         await Test.ClearFusionCacheAsync().ConfigureAwait(false);
+// #endif
 // #if implement-servicebus
         await Test.ResetAzureServiceBusAsync(Common.ServiceBus.GetQueues(), Common.ServiceBus.GetTopicsAndSubscriptions()).ConfigureAwait(false);
 // #endif
     }
 
+// #endif
     [TestCase("/health/live")]
     [TestCase("/health/startup")]
     [TestCase("/health/ready")]
@@ -38,7 +42,9 @@ public partial class HostTests : WithApiTester<solution-name.Subscribe.Program>
 // #if refdata-enabled
             "$.entries.reference-data-orchestrator",
 // #endif
+// #if implement-redis
             "$.entries['StackExchange.Redis']",
+// #endif
 // #if implement-sqlserver
             "$.entries.SqlServer",
 // #elif implement-cosmos
@@ -64,12 +70,11 @@ public partial class HostTests : WithApiTester<solution-name.Subscribe.Program>
             json.ContainAll(_paths);
     }
 
+// #if implement-servicebus
     [Test]
     public void HostedService_Pause_And_Resume()
     {
-// #if implement-servicebus
         const string Service = "hosted-subscriber-events";
-// #endif
 
         Test.Http<string>()
             .Run(HttpMethod.Get, $"/hosted-services/{Service}/status")
@@ -93,4 +98,5 @@ public partial class HostTests : WithApiTester<solution-name.Subscribe.Program>
             .Run(HttpMethod.Get, $"/hosted-services/{Service}/status")
             .Value.Should().BeOneOf("Running", "Sleeping");
     }
+// #endif
 }

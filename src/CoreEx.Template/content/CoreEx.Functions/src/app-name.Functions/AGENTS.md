@@ -36,6 +36,8 @@ For HTTP, call `builder.ConfigureFunctionsWebApplication()` immediately after `F
 
 Functions owns triggers, listener lifecycle, binding conversion, retries and scaling. Add native Service Bus/Blob/Timer bindings only when needed; do not start a competing CoreEx receiver in this host. Service Bus functions using CoreEx's `FunctionReceiveAsync` bridge must set `AutoCompleteMessages = false` and choose their poison-message policy explicitly.
 
+Caching, reference-data caching and coordination/idempotency are not wired by the scaffold, so no Redis is required until a capability needs them. When one does, choose deliberately: Redis (`CoreEx.Caching.FusionCache` + `AddRedisCoordination()`) whenever the app can run in more than one process (scale-out instances or multiple workers); `AddMemoryOnlyHybridCache()`/`AddInMemoryCoordination()` only for tests or an intentionally single-instance app. The in-memory registrations log a start-up warning because cache entries, leases and idempotency records are process-local and lost on restart.
+
 ## Configuration and verification
 
 `appsettings.json` configures the worker, not the Functions host's listeners. Binding settings must be available to the Functions host through app settings or `local.settings.json`. Local settings are ignored by Git and never published; keep a credential-free example or document required setting names when adding a real dependency. No storage emulator is assumed by the empty scaffold.

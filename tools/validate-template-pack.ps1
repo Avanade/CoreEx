@@ -836,6 +836,7 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
         )
         TestPath   = "test-subscribe-none-regression"
         Verify     = @{
+            FilesAbsent = @("tests/App.Test.Subscribe/SubscriberTests.cs")
             FileContains = @{
                 "Directory.Packages.props" = 'Include="CoreEx.Redis"'
                 "src/App.Subscribe/App.Subscribe.csproj" = 'Include="CoreEx.Redis"'
@@ -845,10 +846,56 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "src/App.Subscribe/App.Subscribe.csproj" = '<PackageReference Include="Aspire.StackExchange.Redis" />'
                 "src/App.Subscribe/Program.cs" = @("AddRedisClient(`"redis`")", ".Infrastructure.Repositories;")
                 "src/App.Subscribe/appsettings.json" = @('"Outbox"', '"ServiceBus"', "// #if", "// #endif")
+                "tests/App.Test.Subscribe/GlobalUsing.cs" = "CoreEx.Azure.Messaging.ServiceBus"
             }
         }
         Build      = $true
-        BuildTarget = "src/App.Subscribe/App.Subscribe.csproj"
+        BuildTargets = @(
+            "src/App.Subscribe/App.Subscribe.csproj"
+            "tests/App.Test.Subscribe/App.Test.Subscribe.csproj"   # SubscriberTests.cs (Service Bus-only) must be excluded.
+        )
+    },
+    @{
+        Name       = "coreex-inmemory-cache-full-stack"
+        # --cache-provider InMemory: no Redis anywhere (compose, packages, Program.cs, appsettings, Aspire); hosts use the
+        # process-local MemoryOnlyHybridCache + InMemoryCoordination (which log a start-up warning) and must still compile.
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "None"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "rop-enabled" = "false"; "cache-provider" = "InMemory" } }
+            @{ Template = "coreex-api"; Name = "App.Api"; Parameters = @{ "data-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "cache-provider" = "InMemory" } }
+            @{ Template = "coreex-subscribe"; Name = "App.Subscribe"; Parameters = @{ "data-provider" = "None"; "messaging-provider" = "ServiceBus"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "cache-provider" = "InMemory" } }
+            @{ Template = "coreex-aspire"; Name = "App.Aspire"; Parameters = @{ "has-api" = "true"; "has-relay" = "false"; "has-subscribe" = "true"; "data-provider" = "None"; "messaging-provider" = "ServiceBus"; "cache-provider" = "InMemory" } }
+        )
+        TestPath   = "test-inmemory-cache"
+        Verify     = @{
+            FileContains = @{
+                "AGENTS.md" = "**Cache provider:** InMemory"
+                "README.md" = "--cache-provider InMemory"
+                "src/App.Api/Program.cs" = @("AddMemoryOnlyHybridCache()", "AddInMemoryCoordination()", "AddIdempotencyProvider()")
+                "src/App.Subscribe/Program.cs" = @("AddMemoryOnlyHybridCache()", "AddInMemoryCoordination()")
+            }
+            FileNotContains = @{
+                "docker-compose.yml" = "redis"
+                "src/App.Api/Program.cs" = @("AddRedis", "AddFusion", "using StackExchange.Redis", "using ZiggyCreatures")
+                "src/App.Api/App.Api.csproj" = @("CoreEx.Redis", "FusionCache", "StackExchange.Redis")
+                "src/App.Api/appsettings.Development.json" = @("Redis", "ZiggyCreatures", "//#if")
+                "src/App.Subscribe/GlobalUsing.cs" = @("StackExchange.Redis", "ZiggyCreatures")
+                "src/App.Subscribe/App.Subscribe.csproj" = @("CoreEx.Redis", "FusionCache", "StackExchange.Redis")
+                "src/App.Subscribe/appsettings.Development.json" = @("Redis", "ZiggyCreatures", "//#if")
+                "tests/App.Test.Api/HostTests.cs" = @("ClearFusionCacheAsync", "StackExchange.Redis")
+                "tests/App.Test.Subscribe/HostTests.cs" = @("ClearFusionCacheAsync", "StackExchange.Redis")
+                "tests/App.Test.Subscribe/SubscriberTests.cs" = "ClearFusionCacheAsync"
+                "aspire/App.Aspire/AppHost.cs" = "redis"
+                "aspire/App.Aspire/appsettings.Development.json" = "redis"
+                "aspire/App.Test.Aspire/HostTests.cs" = "ClearRedisCacheAsync"
+            }
+        }
+        Build        = $true
+        BuildTargets = @(
+            "aspire/App.Aspire/App.Aspire.csproj"           # transitively builds the Api and Subscribe hosts
+            "aspire/App.Test.Aspire/App.Test.Aspire.csproj"
+            "tests/App.Test.Api/App.Test.Api.csproj"
+            "tests/App.Test.Subscribe/App.Test.Subscribe.csproj"
+        )
     },
     @{
         Name       = "coreex-aspire-full-stack"
@@ -875,7 +922,6 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
             )
             FileContains = @{
                 "aspire/Directory.Build.props"    = "IDE1006"
-                "aspire/App.Aspire/AppHost.cs"    = "builder.Environment.IsDevelopment()"
                 "aspire/App.Aspire/App.Aspire.csproj" = "UserSecretsId"
                 "aspire/App.Aspire/appsettings.Development.json" = "Port=5432"
                 "src/App.Api/appsettings.Development.json" = "Port=5432"
@@ -894,6 +940,8 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
                 "tests/App.Test.Subscribe/GlobalUsing.cs" = "global using AwesomeAssertions;`nglobal using CoreEx;"
                 "tests/App.Test.Common/ServiceBus.cs" = "CreateTopicOptions"
                 "aspire/App.Test.Aspire/HostTests.cs" = "Test.EventuallyAsync"
+                "docker-compose.yml" = "redis-cache:"
+                "aspire/App.Aspire/AppHost.cs" = @("builder.Environment.IsDevelopment()", 'AddExternalConnectionString("redis")')
             }
             FileNotContains = @{
                 "aspire/App.Test.Aspire/HostTests.cs" = "BeOneOf"

@@ -12,7 +12,9 @@ public partial class SubscriberTests : WithApiTester<solution-name.Subscribe.Pro
         // #elif implement-postgres
         await Test.MigratePostgresDataAsync<TestData>(["mutate-data.seed.yaml"], DbMigration.ConfigureMigrationArgs).ConfigureAwait(false);
         // #endif
+        // #if implement-redis
         await Test.ClearFusionCacheAsync().ConfigureAwait(false);
+        // #endif
         // #if implement-servicebus
         await Test.ResetAzureServiceBusAsync(Common.ServiceBus.GetQueues(), Common.ServiceBus.GetTopicsAndSubscriptions()).ConfigureAwait(false);
         // #endif

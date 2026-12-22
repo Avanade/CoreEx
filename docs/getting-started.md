@@ -182,6 +182,7 @@ If your project requires a different shape, the full `coreex` option set is:
 | `--outbox-enabled` | `true` · `false` | `true` | Transactional outbox — commit events atomically with database writes |
 | `--refdata-enabled` | `true` · `false` | `true` | Enables reference-data support; add `coreex-codegen` separately to generate it from `ref-data.yaml` |
 | `--rop-enabled` | `true` · `false` | `false` | Railway-oriented programming — services return `Result`/`Result<T>` |
+| `--cache-provider` | `Redis` · `InMemory` | `Redis` | `InMemory` drops Redis (no `redis-cache` container) and uses process-local caching/coordination with a start-up warning; only for intentionally single-instance hosts. Pass the same value to `coreex-api`, `coreex-subscribe` and `coreex-aspire` |
 
 > **Need a DDD Domain layer?** `coreex` does not scaffold `Domain` directly — run `dotnet new coreex-domain` afterwards to add it as a separate project, wire it into the solution with `dotnet sln <name>.slnx add src/<name>.Domain`, and add a project reference from `Application` to the new `Domain` project: `dotnet add src/<name>.Application/<name>.Application.csproj reference src/<name>.Domain/<name>.Domain.csproj`. Without that last step, Application-layer code cannot use the aggregate types at all. Only add a Domain layer when the entity has real invariants to enforce (state machines, cross-property rules) — most CRUD-style entities don't need it.
 

@@ -1,6 +1,8 @@
 global using AwesomeAssertions;
 global using CoreEx;
+// #if implement-servicebus
 global using CoreEx.Azure.Messaging.ServiceBus;
+// #endif
 global using CoreEx.Events;
 global using CoreEx.Events.Subscribing;
 global using CoreEx.Events.Subscribing.Exceptions;

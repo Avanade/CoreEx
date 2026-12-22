@@ -26,10 +26,12 @@ services:
     command: ["--protocol", "https", "--health-port", "8083"]
     network_mode: host
 #endif
+#if implement-redis
   redis-cache:
     image: docker.io/redis:latest
     ports:
       - "6379:6379"
+#endif
 
   aspire-dashboard:
     image: mcr.microsoft.com/dotnet/nightly/aspire-dashboard:latest

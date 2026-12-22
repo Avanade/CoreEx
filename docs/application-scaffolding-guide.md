@@ -208,7 +208,7 @@ The biggest mistake new teams make is enabling every framework feature up front.
 | **Validation** | The API accepts business input that must be checked consistently before persistence or orchestration. | The host is read-only or input shape is trivial and temporary. |
 | **ETag / optimistic concurrency** | Multiple users or systems can update the same resource and lost updates matter. | Data is append-only or single-writer. |
 | **Idempotency key** | Clients may retry POST requests, especially across unstable networks or user-driven retries. | The endpoint is naturally idempotent already or not externally retried. |
-| **FusionCache + Redis** | Reads are hot, repeated, cross-instance, or expensive; you need hybrid L1/L2 caching and graceful degraded reads. | Data changes too frequently to benefit, or the service is small and latency/load do not justify cache complexity yet. |
+| **FusionCache + Redis** | Reads are hot, repeated, cross-instance, or expensive; you need hybrid L1/L2 caching and graceful degraded reads. | Data changes too frequently to benefit, or the service is small and latency/load do not justify cache complexity yet. For an intentionally single-instance service, scaffold with `--cache-provider InMemory` (no Redis; a start-up warning is logged). |
 | **Reference data orchestration** | The domain uses shared code tables, statuses, categories, units of measure, or other read-heavy lookup sets. | The values are local-only, short-lived, or not managed as reference data. |
 | **Unit-of-work + outbox** | Data writes and integration-event publication must succeed together from a business perspective. | The service has no async integration boundary yet. |
 | **Azure Service Bus integration** | You publish or consume messages across service boundaries and want the repo's standard broker pattern. | The application is strictly synchronous or local-only. |
@@ -307,7 +307,7 @@ For a new greenfield CoreEx service, these defaults are usually worth keeping:
 - A subscriber host when the domain does not actually consume messages yet.
 - Orchestration for simple CRUD plus single-event publication.
 - Rich aggregate patterns for record-centric admin data with no real invariants.
-- Redis/FusionCache before there is either shared-cache need or measurable read pressure.
+- Redis/FusionCache before there is either shared-cache need or measurable read pressure; `--cache-provider InMemory` keeps a single-instance service Redis-free until it scales out.
 - CQRS split for every service when read and write concerns are still simple.
 
 ## Suggested First Questions for a New Domain
@@ -320,8 +320,9 @@ Before scaffolding, answer these:
 4. Does it need shared reference data?
 5. Are updates concurrent enough to require ETags?
 6. Are POST retries likely enough to require idempotency?
-7. Is the core business flow synchronous, eventually consistent, or orchestrated over time?
-8. Does the model behave like true aggregates with invariants, or mostly like CRUD records?
+7. Will any host run as more than one instance (which requires Redis for shared cache and idempotency)?
+8. Is the core business flow synchronous, eventually consistent, or orchestrated over time?
+9. Does the model behave like true aggregates with invariants, or mostly like CRUD records?
 
 Those answers usually determine the host set, package set, and scaffold depth more reliably than entity field lists alone.
 
