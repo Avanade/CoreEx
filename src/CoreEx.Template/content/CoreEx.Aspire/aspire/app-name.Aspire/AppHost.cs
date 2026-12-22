@@ -1,15 +1,13 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-// Test.Aspire reaches HTTPS project endpoints through the AppHost's HttpClientFactory. Linux CI may not trust the ASP.NET Core dev certificate.
-// This is AppHost-only development/test behavior; never use it in a production host.
+// Test.Aspire reaches HTTPS project endpoints through the AppHost's HttpClientFactory. Linux CI may not trust the ASP.NET Core dev certificate. This is AppHost-only development/test behavior; never use it in a production host.
 if (builder.Environment.IsDevelopment())
     builder.DisableHttpCertificateValidation();
 
 // IsRunMode: never surface this test-only resource in a published manifest (per the self-hosted WireMock.Net housekeeping note - see AppHost.cs's header comment).
 //var mockhost = builder.AddMockHostProject<Projects.solution-name-underscore_Aspire_MockHost>("mock-host");
 
-// Compose owns the infrastructure lifecycle; visible connection-string resources expose graph dependencies.
-// Secret parameters retain the existing ConnectionStrings configuration and are not graph nodes.
+// Compose owns the infrastructure lifecycle; visible connection-string resources expose graph dependencies. Secret parameters retain the existing ConnectionStrings configuration and are not graph nodes.
 // #if implement-postgres
 var db = builder.AddExternalConnectionString("Postgres").WithIconName("DatabaseMultiple");
 // #elif implement-cosmos
@@ -24,7 +22,8 @@ var serviceBus = builder.AddExternalConnectionString("ServiceBus").WithIconName(
 // #if has-orchestrator
 var durableTaskScheduler = builder.AddExternalConnectionString("DurableTaskScheduler").WithIconName("Flow");
 // #endif
-// domain-name domain.
+
+// === domain-name domain. ===
 // #if has-api
 
 builder.AddProject<Projects.solution-name-underscore_Api>("domain-name-lower-api")

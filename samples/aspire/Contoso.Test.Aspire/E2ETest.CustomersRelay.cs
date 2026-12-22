@@ -5,7 +5,7 @@ public partial class E2ETest
     [Test]
     public async Task Customers_Api_Outbox_Relay_PublishesEvents()
     {
-        Test.Checkpoint("Create, update and delete a Customer; observe its real Cosmos outbox events on Service Bus.");
+        Test.Checkpoint("Act: Create, update and delete a Customer; observe its real Cosmos outbox events on Service Bus.");
         var customer = Test.Http<Contoso.Customers.Contracts.Customer>(_customersApi)
             .Run(HttpMethod.Post, "/api/customers", new Contoso.Customers.Contracts.Customer
             {
@@ -24,7 +24,7 @@ public partial class E2ETest
             .AssertOK().Value ?? throw new InvalidOperationException("The Customers API returned no updated customer.");
         Test.Http(_customersApi).Run(HttpMethod.Delete, $"/api/customers/{customerId}").AssertNoContent();
 
-        Test.Checkpoint("Create, update, activate, deactivate and delete reference data; its outbox uses the separate ref-data container.");
+        Test.Checkpoint("Act: Create, update, activate, deactivate and delete reference data; its outbox uses the separate ref-data container.");
         const string refDataUrl = "/api/refdata/customer-types";
         var refData = Test.Http<Contoso.Customers.Contracts.CustomerType>(_customersApi)
             .Run(HttpMethod.Post, refDataUrl, new Contoso.Customers.Contracts.CustomerType { Code = $"RELAY-{Runtime.NewId()[..8]}", Text = "Relay E2E" })

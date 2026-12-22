@@ -43,6 +43,10 @@ $VerbosePreference = "Continue"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $templateProjectPath = Join-Path $repoRoot "src/CoreEx.Template"
+[xml]$repoPackages = Get-Content (Join-Path $repoRoot "Directory.Packages.props") -Raw
+$unitTestExFunctionsVersion = $repoPackages.SelectSingleNode("//PackageVersion[@Include='UnitTestEx.Azure.Functions']").Version
+if ([string]::IsNullOrWhiteSpace($unitTestExFunctionsVersion)) { throw "Missing UnitTestEx.Azure.Functions version in Directory.Packages.props." }
+
 # Prefer RUNNER_TEMP (set by GitHub Actions) to stay on a well-known short path in CI.
 # Fall back to the system temp dir for local runs. Both avoid the deep repo worktree path
 # which exceeds Windows MAX_PATH (260 chars) when build output is factored in.
@@ -1347,7 +1351,7 @@ public class ProductFunctionsTests
             )
             FileContains = @{
                 "src/Example.Integration.Catalog.Functions/Example.Integration.Catalog.Functions.csproj" = "ManagePackageVersionsCentrally"
-                "tests/Example.Integration.Catalog.Test.Functions/Example.Integration.Catalog.Test.Functions.csproj" = 'Include="UnitTestEx.Azure.Functions" Version="7.1.0"'
+                "tests/Example.Integration.Catalog.Test.Functions/Example.Integration.Catalog.Test.Functions.csproj" = 'Include="UnitTestEx.Azure.Functions" Version="{0}"' -f $unitTestExFunctionsVersion
                 "src/Example.Integration.Catalog.Functions/AGENTS.md" = "standalone Azure Functions"
             }
             FileNotContains = @{

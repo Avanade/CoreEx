@@ -168,6 +168,7 @@ Source: [tests instructions](/.github/instructions/coreex-tests.instructions.md)
 - **Subscribe:** success effect plus each in-scope outcome branch, and the unsubscribed-subject case ([`coreex-test-subscribe`](../../coreex-test-subscribe/SKILL.md)).
 - **Relay:** delivery proven on the broker; extra assertions only for changed relay behavior ([`coreex-test-relay`](../../coreex-test-relay/SKILL.md)).
 - **Aspire:** asserts the completed cross-host business effect, not readiness ([`coreex-aspire`](../../coreex-aspire/SKILL.md)).
+- **Readable tests:** for non-trivial integration and Aspire tests, check that purpose, phases, setup, scenario mappings, non-obvious values, waits and assertions are understandable from the test, following ["Readable Tests"](/.github/instructions/coreex-tests.instructions.md#readable-tests). In particular, scenario mapping comments should explain their purpose and whether they change or preserve state; do not require extra comments for self-evident tests.
 - **Boundaries:** intra-domain dependencies real, inter-domain mocked; each behavior tested once at its owning layer ("Test Responsibility").
 - **Libraries and naming:** AwesomeAssertions (not FluentAssertions); naming per "Naming Tests".
 - **Expectations:** derived from requirements and seed values, not copied from actual output ("API Tests — Structure & Generation").

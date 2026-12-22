@@ -393,7 +393,7 @@ This uses the existing Relay and Subscribe hosts rather than adding another serv
 
 ## 12. Add Aspire and an end-to-end test
 
-This optional extension builds on the identity-provider integration in step 11. Aspire orchestrates the API, Relay, and Subscribe hosts together, while an end-to-end test verifies employee creation and deletion through to the corresponding identity-provider calls. The database, cache, and message broker remain real local infrastructure managed by Compose; only the external identity provider is stubbed through the Aspire MockHost.
+This optional extension builds on the identity-provider integration in step 11. Aspire orchestrates the API, Relay, and Subscribe hosts together, while an end-to-end test verifies employee creation and deletion through to the corresponding identity-provider calls. The database, cache, and message broker remain real local infrastructure managed by Compose; only the external identity provider is stubbed through the Aspire MockHost. Test setup reseeds the database, clears Redis and recreates Service Bus entities, so run integration suites sequentially.
 
 ### AI-assisted (recommended)
 

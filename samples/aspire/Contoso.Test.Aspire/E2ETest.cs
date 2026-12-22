@@ -56,7 +56,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
     [Test]
     public async Task CreateOrderAndConfirmAsync()
     {
-        Test.Checkpoint("Create and activate a new Product; this should sync to the Shopping domain via the Products domain's outbox and Service Bus.");
+        Test.Checkpoint("Arrange: Create and activate a new Product; this should sync to the Shopping domain via the Products domain's outbox and Service Bus.");
 
         var product = Test.Http<Product>(_productsApi)
             .Run(HttpMethod.Post, "/api/products", new Product { Sku = "YETI-ASR-LR-XO-90", Text = "Yeti ASR LT XO/90", Price = 7900m, SubCategoryCode = "XC", UnitOfMeasureCode = "EA", Tags = ["cross-country", "full-suspension"]}, r => r.WithIdempotencyKey())
@@ -68,7 +68,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
             .AssertOK()
             .Value!;
 
-        Test.Checkpoint("Adjust the quantity-on-hand for the new Product so we can sell it.");
+        Test.Checkpoint("Arrange: Adjust the quantity-on-hand for the new Product so we can sell it.");
 
         Test.Http(_productsApi)
             .Run(HttpMethod.Post, "/api/inventory/adjust", new MovementRequest
@@ -81,7 +81,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
             })
             .AssertOK();
 
-        Test.Checkpoint("Create a new Customer (with a shipping address) in the Customers domain.");
+        Test.Checkpoint("Arrange: Create a new Customer (with a shipping address) in the Customers domain.");
 
         var customer = Test.Http<Contoso.Customers.Contracts.Customer>(_customersApi)
             .Run(HttpMethod.Post, "/api/customers", new Contoso.Customers.Contracts.Customer
@@ -96,7 +96,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
             .AssertCreated()
             .Value!;
 
-        Test.Checkpoint("Create a new Basket for the Customer; the Customer is validated in real-time (via the Customers API) and the shipping address is defaulted from it.");
+        Test.Checkpoint("Act: Create a new Basket for the Customer; the Customer is validated in real-time (via the Customers API) and the shipping address is defaulted from it.");
 
         var basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/customers/{customer.Id}/baskets", r => r.WithIdempotencyKey())
@@ -110,13 +110,13 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         basket.ShippingAddress.State.Should().Be("NSW");
         basket.ShippingAddress.PostCode.Should().Be("2000");
 
-        Test.Checkpoint("Creating a Basket for a Customer that does not exist should fail validation.");
+        Test.Checkpoint("Act: Creating a Basket for a Customer that does not exist should fail validation.");
 
         Test.Http(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/customers/{Runtime.NewGuid()}/baskets", r => r.WithIdempotencyKey())
             .AssertBadRequest();
 
-        Test.Checkpoint("Add two existing Products to the Basket.");
+        Test.Checkpoint("Act: Add two existing Products to the Basket.");
 
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/items", new BasketItemAddRequest { ProductId = 28.ToGuid().ToString(), Quantity = 1m }, r => r.WithIdempotencyKey())
@@ -128,7 +128,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
             .AssertOK()
             .Value!;
 
-        Test.Checkpoint("Apply a discount to the Basket");
+        Test.Checkpoint("Act: Apply a discount to the Basket");
 
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Put, $"/api/baskets/{basket.Id}/apply-discount/SAVE10")
@@ -138,7 +138,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         basket.Pricing.Should().NotBeNull();
         basket.Pricing.DiscountPercentage.Should().Be(10m);
 
-        Test.Checkpoint("Update the Basket's shipping address (overriding the address defaulted from the Customer).");
+        Test.Checkpoint("Act: Update the Basket's shipping address (overriding the address defaulted from the Customer).");
 
         var address = new Address
         {
@@ -156,7 +156,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         basket.ShippingAddress.Should().NotBeNull();
         basket.ShippingAddress.Street1.Should().Be("123 Main St");
 
-        Test.Checkpoint("Wait for the new active Product to replicate to Shopping before adding it to the Basket.");
+        Test.Checkpoint("Arrange: Wait for the new active Product to replicate to Shopping before adding it to the Basket.");
 
         await WaitForShoppingProductAsync(product.Id!).ConfigureAwait(false);
 
@@ -165,7 +165,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
             .AssertOK()
             .Value!;
 
-        Test.Checkpoint("Checkout the Basket.");
+        Test.Checkpoint("Act: Checkout the Basket.");
 
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/checkout")
@@ -174,7 +174,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
 
         basket.StatusCode.Should().Be(BasketStatus.CheckedOut);
 
-        Test.Checkpoint("Confirm that the product was successfully reserved/confirmed.");
+        Test.Checkpoint("Assert: Confirm that the product was successfully reserved/confirmed.");
 
         var movements = await GetMovementsAsync(basket.Id!);
 
@@ -184,13 +184,12 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
             values => values.Single(m => m.ProductId == product.Id).StatusCode == MovementStatus.Confirmed,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
 
-        Test.Checkpoint("The Product's inventory movement was successfully confirmed - you little beauty!");
+        Test.Checkpoint("Assert: The Product's inventory movement was successfully confirmed - you little beauty!");
 
-        Test.Checkpoint("Poll the stand-in SendGrid endpoint for a mail-send request addressed to the Customer's e-mail.");
+        Test.Checkpoint("Assert: Poll the stand-in SendGrid endpoint for a mail-send request addressed to the Customer's e-mail.");
 
         var email = customer.Email!;
-        var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-        await Test.EventuallyAsync(_ => SendReceivedAsync(api, email), received => received,
+        await Test.EventuallyAsync(token => Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, "/v3/mail/send", email, token), received => received,
             timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
     }
 
@@ -210,10 +209,4 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         .RunAsync(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{referenceId}'")).ConfigureAwait(false))
         .AssertOK()
         .Value!;
-
-    private static async Task<bool> SendReceivedAsync(WireMock.Client.IWireMockAdminApi api, string email)
-    {
-        var requests = await api.GetRequestsAsync().ConfigureAwait(false);
-        return requests.Any(r => r.Request?.Path == "/v3/mail/send" && r.Request.Body?.Contains(email, StringComparison.OrdinalIgnoreCase) == true);
-    }
 }

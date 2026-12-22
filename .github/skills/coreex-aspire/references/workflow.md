@@ -97,8 +97,10 @@ No MockHost, no stub — the call is real.
 
 1. Uncomment (or add once) the MockHost resource: `var mockhost = builder.AddMockHostProject<Projects.Acme_Aspire_MockHost>("mock-host");`
 2. On **every** calling host: `.WithMockHostEnvironment("SendGrid__BaseAddress", mockhost, "http")`. The key must equal the configuration path the typed client reads (`"SendGrid"` section → `SendGrid__BaseAddress`).
-3. Confirm any other value the typed client factory reads at startup (API keys, etc.) resolves in the host's `appsettings.Development.json` — a missing key throws before the request reaches the mock.
-4. Stubs are added in Test.Aspire (Phase 5), not in `MockHost/Program.cs` — the MockHost stays the one-liner `WireMockConsole.RunAsync(...)`.
+3. Supply dummy values for any required provider credentials on each mocked caller. Do not reuse real provider credentials.
+4. Add stubs in Test.Aspire (Phase 5), not in `MockHost/Program.cs`; the default host stays the one-liner `WireMockConsole.RunAsync(...)`.
+
+If the caller's own HTTPS-only validator rejects `http`, propose an explicit Development-only exception that permits HTTP only for the loopback MockHost with dummy credentials; preserve HTTPS everywhere else. Use an HTTPS MockHost only if the developer explicitly requires the caller's HTTPS-only validation to stay unchanged. In that case, keep normal certificate validation and document the certificate trust prerequisite for every machine running the test. The AppHost's `DisableHttpCertificateValidation()` is for its own HTTPS clients only and must remain Development-guarded; it cannot change certificate validation inside a child host such as Subscribe.
 
 ## Phase 4 — Service Bus topology
 
@@ -138,6 +140,7 @@ public class E2ETest : WithAspireTester<Projects.Acme_Aspire>
 }
 ```
 
+- Setup is destructive by design: it reseeds databases, clears Redis and recreates Service Bus entities. Run Aspire and other local integration suites sequentially against the repo's existing Compose stack. Do not provision a second stack unless the developer asks for isolation or the existing stack cannot safely be reset; in the latter case, stop and agree on a safe target first. If the Service Bus emulator's management port is not `5300`, pass the matching `adminPort` to `ResetAzureServiceBusAsync`.
 - Hooks, not `[OneTimeSetUp]`. `Test.*` intra-domain helpers do not exist on the Aspire tester; use `app.*`. For Cosmos, always go through `app.MigrateCosmosDataAsync(..., DbMigration.ConfigureProvisionArgs)` rather than resetting containers manually, so the declared container topology and the client state stay aligned.
 - Add `using`/`global using` for `Aspire.Hosting` (`DistributedApplication`) in the project's single `GlobalUsing.cs`.
 - Stubs use `WithAnyBody()` unless the body matters; assert stub usage only when the flow's correctness depends on the request shape.
@@ -150,51 +153,88 @@ Drive the flow from its real entry point over HTTP, then **poll** for the async 
 [Test]
 public async Task Checkout_ConfirmsReservation()
 {
-    Test.Checkpoint("Checkout the basket; the reservation is confirmed asynchronously via the outbox, Service Bus and the Products Subscribe host.");
+    Test.Checkpoint("Act: Checkout the basket; this publishes the reservation request.");
     var basket = Test.Http<Basket>("shopping-api").Run(HttpMethod.Post, $"/api/baskets/{basketId}/checkout").AssertOK().Value!;
 
+    Test.Checkpoint("Assert: Wait for the reservation to be confirmed through the outbox, Service Bus and Products Subscribe host.");
     var movements = await Test.EventuallyAsync(_ => GetMovementsAsync(basket.Id!),
         value => value.Any() && value.All(m => m.Status == MovementStatus.Confirmed),
         timeout: TimeSpan.FromSeconds(10), interval: TimeSpan.FromSeconds(1));
 
-    // Third-party stub only: poll the MockHost's WireMock journal for a call to *this* route addressed to *this* recipient.
-    var api = await Test.HttpMock("mock-host", "http").GetAdminApiAsync().ConfigureAwait(false);
-    await Test.EventuallyAsync(_ => SendReceivedAsync(api, email), received => received,
+    Test.Checkpoint("Assert: Verify this checkout triggered the email notification.");
+    await Test.EventuallyAsync(ct => Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, "/v3/mail/send", email, ct), received => received,
         timeout: TimeSpan.FromSeconds(30), interval: TimeSpan.FromSeconds(1));
-}
-
-private static async Task<bool> SendReceivedAsync(WireMock.Client.IWireMockAdminApi api, string email)
-{
-    var requests = await api.GetRequestsAsync().ConfigureAwait(false);
-    return requests.Any(r => r.Request?.Path == "/v3/mail/send" && r.Request.Body?.Contains(email, StringComparison.OrdinalIgnoreCase) == true);
 }
 ```
 
 - Prefer `Test.EventuallyAsync(action, condition, timeout, interval)` to handwritten retry loops. Set an explicit finite timeout and interval; the action should return an expected not-ready observation (such as `null` for a 404), while unexpected errors propagate. Its timeout reports the attempt count and last completed observation.
-- `Test.Checkpoint(...)` narrates each step in the output; use it as the sample E2E does.
-- `Test.HttpMock("mock-host", "http").GetAdminApiAsync()` + `GetRequestsAsync()` inspects the WireMock request journal to prove a stubbed third-party route was really called. Match on the request `Path` **and** a body fragment unique to the flow (e.g. the recipient) — path alone proves nothing once other flows hit the same stub. This replaces log scraping (`AssertLogContains`), which is fragile. The test method becomes `async Task`.
+- Use one phase per `Test.Checkpoint(...)`, prefixed `Arrange:`, `Act:` or `Assert:`. Split an invocation from its asynchronous wait/assertion into separate checkpoints so test output shows whether the action ran and whether its effect arrived.
+- `Test.HttpMock("mock-host", "http").ReceivedAsync(method, path, bodyContains)` inspects the WireMock request journal to prove a stubbed third-party route was really called (the path is WireMock's decoded path; `bodyContains` is case-sensitive). Match on the path **and** a body fragment unique to the flow (e.g. the recipient) — path alone proves nothing once other flows hit the same stub. Do not hand-roll `GetAdminApiAsync().GetRequestsAsync()` helpers or scrape logs (`AssertLogContains`).
 - Assert the **effect in the consuming host** (via its API), not the broker: the Aspire tester has no peek helper. Broker delivery of a specific message is a `*.Test.Relay` concern.
 - Where the consumer is *outside* the AppHost there is no effect to poll — keep the E2E to publishing health (host ready, relay hosted service healthy) and leave delivery to `Test.Relay`.
 
 ### Stateful provider lifecycle tests
 
-For create/delete or provision/deprovision workflows, use one correlation identifier per test and carry it through the API request, provider request, and journal assertions. Keep the provider-side `EmployeeId`/resource identifier correlated with the local entity identifier so each lifecycle step can prove it is acting on the resource created by that test.
+For create/delete or provision/deprovision workflows, use a unique correlation identifier to tie the API request to the provider request. Match deprovisioning against the same provider resource identifier returned by the provision mapping.
 
-Model the provider as a scenario with explicit states (for example, absent → provisioned → deprovisioned). A create transition must match the expected decoded path, required query values, and payload identifiers; a delete transition must match the same correlation and provider identifiers and only succeed from the provisioned state. Assert the observed payload and query values from the journal, not just that the route was called. `Request.Path` is decoded by WireMock; query values should be matched or asserted as query parameters rather than embedded in a guessed encoded path.
+Model explicit states (for example, absent → provisioned → deprovisioned). Match the decoded path, required query values with `WithQuery(name, value)`, and payload identifiers with `WithJsonBodyPartial(...)`. Allow a delete from the provisioned state and an idempotent replay from the deprovisioned state, never from the initial state. Do not embed query values in the path.
 
-Add a deliberate fallback response that rejects any request not matched by the expected provider contract, then assert that the fallback was never used. Treat broker delivery as at-least-once: repeated create/delete requests for the same correlation must not create duplicate provider resources, and tests should assert the final provider state and uniqueness rather than requiring exactly one delivery. For HTTPS-only downstream clients, keep the MockHost override explicitly `http`; certificate validation is unrelated to that HTTP stub. Cross-platform `Test.Aspire` runs that call HTTPS project endpoints with an untrusted development certificate may use `builder.DisableHttpCertificateValidation()` in the AppHost, guarded by `builder.Environment.IsDevelopment()`. This affects every `HttpClient` created by the AppHost's `IHttpClientFactory`, so treat it strictly as local development/test behavior and never use it in a production host.
+Use the UnitTestEx scenario API (`ScenarioAsync`, in the root `UnitTestEx` namespace): one declaration per transition, a scenario name per correlation so tests cannot share state, and the returned handle to observe it.
+
+```csharp
+Test.Checkpoint("Arrange: Model the provider lifecycle for this test's resource.");
+var mock = Test.HttpMock("mock-host", "http");
+var resource = await mock.ScenarioAsync($"{provider}-{correlationId}", s =>
+{
+    // Provision: Initial → provisioned; the provisioned source state accepts an at-least-once replay.
+    s.Request(HttpMethod.Post, "/api/resources").WithQuery("activate", "true").WithJsonBodyPartial(new { reference = correlationId })
+        .From(HttpMockState.Initial, "provisioned").To("provisioned").Respond.WithJson(new { id = resourceId });
+
+    // Lookup while provisioned: no To(...), so the state is preserved.
+    s.Request(HttpMethod.Get, $"/api/resources/{resourceId}").In("provisioned").Respond.WithJson(new { id = resourceId });
+
+    // Deprovision the same resource returned by provisioning; a replay keeps it deprovisioned.
+    s.Request(HttpMethod.Delete, $"/api/resources/{resourceId}").From("provisioned", "deprovisioned").To("deprovisioned").Respond.With();
+});
+
+Test.Checkpoint("Act: Create the entity through the API.");
+var entityId = await CreateEntityThroughApiAsync(correlationId);
+
+Test.Checkpoint("Assert: Wait for provisioning of the correlated provider resource.");
+await resource.WaitForStateAsync("provisioned", TimeSpan.FromSeconds(30));
+
+Test.Checkpoint("Act: Delete the same entity through the API.");
+await DeleteEntityThroughApiAsync(entityId);
+
+Test.Checkpoint("Assert: Verify the same provider resource was deprovisioned and no calls missed the mock contract.");
+await resource.WaitForStateAsync("deprovisioned", TimeSpan.FromSeconds(30));
+await mock.AssertNoUnmatchedRequestsAsync();
+```
+
+The illustrative API helpers issue real HTTP calls and assert their responses; creation returns the local entity ID used for deletion. See "Readable Tests" in the test instructions for checkpoint and comment conventions.
+
+- WireMock.Net scenarios start in `HttpMockState.Initial` (`null`), not Java WireMock's `"Started"`, and a matched raw mapping without `SetStateTo` resets the scenario. The scenario API handles both: a transition without `To(...)` keeps its source state; reset explicitly with `To(HttpMockState.Initial)`. Raw `ApplyMappingAsync(MappingModel)` mappings get neither protection.
+- `From`/`In` accept several source states, so at-least-once replays are one declaration. Use `Named(...)` and `Times(...)` with `resource.Transition(name).VerifyAsync()` when call counts matter.
+- Scenario names isolate state, not traffic: keep correlating path or body matchers so overlapping scenarios and default stubs cannot steal each other's requests.
+- Define a provider's lifecycle once as an extension on `IHttpMockClient` in `*.Test.Common`; the same definition then drives Tier 1 (`MockHttpClient`) and Aspire tests. Use `WithJsonBodyPartial(...)` for correlating body matchers in shared definitions: `WithJsonBody` is a partial match in Aspire but an exact match (apart from `pathsToIgnore`) in Tier 1.
+
+An executable example defines the payment lifecycle (authorized → captured or voided) once and uses it from both tiers: [`PaymentGatewayMock.cs`](https://github.com/Avanade/CoreEx/blob/main/samples/tests/Contoso.Orders.Test.Common/PaymentGatewayMock.cs) and [`E2ETest.Orders.cs`](https://github.com/Avanade/CoreEx/blob/main/samples/aspire/Contoso.Test.Aspire/E2ETest.Orders.cs) (CoreEx samples — illustrative, not in your project).
+
+Use `AssertNoUnmatchedRequestsAsync()` instead of a catch-all fallback mapping. It checks the shared journal since its last reset, not just this scenario. Treat broker delivery as at-least-once: replays must preserve the same provider identity or terminal state; do not require exactly one delivery.
 
 ## Phase 6 — Validate
 
 1. `dotnet build` the AppHost and `*.Test.Aspire` projects — 0 errors/warnings.
-2. With infrastructure up (`docker compose up -d`) run the relevant `*.Test.Aspire` suite. If infrastructure is unavailable, say so explicitly and report the build result only; do not claim the E2E behavior passed.
+2. With the repo's existing Compose stack up (`docker compose up -d` if needed) and no other local integration suite running against it, run the relevant `*.Test.Aspire` suite. If infrastructure is unavailable, say so explicitly and report the build result only; do not claim the E2E behavior passed.
 3. Confirm each `WithMockHostEnvironment` key has a matching configuration section and stub, and that no in-AppHost domain is stubbed.
 4. Confirm each in-scope cross-host flow starts from its real entry point and asserts its completed business effect; readiness alone does not satisfy the E2E requirement. Do not duplicate intra-domain assertions already owned by the API/Subscribe/Relay tests.
+5. For a stateful provider lifecycle, check that each scenario mapping has a comment explaining its purpose and whether it changes or preserves state; the test waits for both transitions on the same provider identity, accepts idempotent replays from the target states, and calls `AssertNoUnmatchedRequestsAsync()` after observing the final state.
 
 ## Guardrails
 
 - **Never stub an in-AppHost domain.** Aspire exists to run those for real.
-- **Never let a test reach a real third party.** No `WithMockHostEnvironment` + no stub means an outbound internet call.
+- **Never let a test reach a real third party.** Wire every mocked caller to the MockHost and supply its stubs; a missing override can leave the live provider configured.
 - **Every calling host** of a mocked/discovered callee needs the reference/environment — Api *and* Subscribe when both call it.
 - **Queue names are contracts** between publisher config, consumer receiver and the topology class — they must be identical.
 - **One MockHost.** Reuse `mock-host`; add stubs, not hosts.
+- **Keep MockHost wiring plain.** Once a stub is needed, register `AddMockHostProject` and wire `WithMockHostEnvironment` over `http` without adding environment or run-mode gates or test-only routing toggles. Follow [Phase 3](#third-party--out-of-apphost-http-callee) if the caller rejects HTTP.
