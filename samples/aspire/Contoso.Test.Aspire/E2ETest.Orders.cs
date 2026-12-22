@@ -13,7 +13,8 @@ public partial class E2ETest
 
         Test.Checkpoint("Arrange: Mock this order's payment lifecycle as a stateful gateway scenario so each transition can be verified precisely.");
 
-        var payment = await Test.HttpMock("mock-host", "http").MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
+        var mock = Test.HttpMock("mock-host", "http");
+        var payment = await mock.MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
 
         CheckoutBasket(basketId);
 
@@ -53,7 +54,8 @@ public partial class E2ETest
         (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Captured);
         (await payment.GetStateAsync().ConfigureAwait(false)).Should().Be(HttpMockState.Named(PaymentGatewayMock.Captured));
 
-        Test.Checkpoint("Assert: The order was dispatched and its payment captured - she'll be right!");
+        Test.Checkpoint("Assert: The order was dispatched and its payment captured without unmatched mock requests.");
+        await mock.AssertNoUnmatchedRequestsAsync().ConfigureAwait(false);
     }
 
     [Test]
@@ -108,7 +110,8 @@ public partial class E2ETest
 
         Test.Checkpoint("Arrange: Mock this order's payment lifecycle as a stateful gateway scenario so the void can be verified precisely.");
 
-        var payment = await Test.HttpMock("mock-host", "http").MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
+        var mock = Test.HttpMock("mock-host", "http");
+        var payment = await mock.MockPaymentLifecycleAsync(basketId, authorizationId).ConfigureAwait(false);
 
         CheckoutBasket(basketId);
 
@@ -144,12 +147,13 @@ public partial class E2ETest
         (await GetPaymentStatusAsync(authorizationId).ConfigureAwait(false)).Should().Be(PaymentGatewayMock.Voided);
 
         // A cancelled shipment must never be charged: no capture was attempted at all.
-        (await Test.HttpMock("mock-host", "http").ReceivedAsync(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeFalse();
+        (await mock.ReceivedAsync(HttpMethod.Post, $"/api/payments/authorizations/{authorizationId}/capture").ConfigureAwait(false)).Should().BeFalse();
 
         await Test.EventuallyAsync(_ => IsStockReturnedAsync(basketId), returned => returned,
             timeout: TimeSpan.FromSeconds(60), interval: TimeSpan.FromSeconds(1)).ConfigureAwait(false);
 
-        Test.Checkpoint("Assert: The warehouse cancellation was propagated; payment was voided and stock returned.");
+        Test.Checkpoint("Assert: The warehouse cancellation voided payment and returned stock without unmatched mock requests.");
+        await mock.AssertNoUnmatchedRequestsAsync().ConfigureAwait(false);
     }
 
     [Test]
