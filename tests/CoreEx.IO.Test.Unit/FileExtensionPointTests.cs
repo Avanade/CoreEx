@@ -8,6 +8,7 @@ public class FileExtensionPointTests
     {
         var method = typeof(FileProcessor<object>).GetMethod("ProcessCoreAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             ?? throw new InvalidOperationException("The core lifecycle method is missing.");
+
         method.IsPrivate.Should().BeTrue();
     }
 
@@ -172,6 +173,7 @@ public class FileExtensionPointTests
     {
         Type[] types = [typeof(FileUnitArgs<object>), typeof(FileUnitValidationArgs<object>), typeof(FileUnitContextArgs<object>),
             typeof(FileValidationArgs), typeof(FileDiagnosticArgs), typeof(FileSummaryArgs), typeof(FileExecutionFailedArgs)];
+
         foreach (var type in types)
         {
             type.GetConstructors().Should().BeEmpty();

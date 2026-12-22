@@ -93,6 +93,7 @@ public sealed class ProductSearchIndex(ProductsEfDb ef, IProductEmbeddingAdapter
 
                 if (_logger.IsEnabled(LogLevel.Debug))
                     _logger.LogDebug("Removed search projections for deleted or missing product {ProductId}.", id);
+
                 return;
             }
 

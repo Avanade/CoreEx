@@ -22,6 +22,7 @@ public sealed class InventoryImportService(SqlServerDatabase database, SqlServer
             var content = JsonSerializer.Serialize(new { adjustment.Sku, adjustment.Quantity }, JsonDefaults.SerializerOptions);
             var lookup = database.Statement(new SqlStatement(CommandType.Text,
                 "SELECT Content FROM Inventory.Receipts WITH (UPDLOCK, HOLDLOCK) WHERE UnitKey = @key"));
+
             lookup.Parameters.AddParameter("key", key);
             var previous = await lookup.ScalarAsync<string?>(ct).ConfigureAwait(false);
             if (previous is not null)
@@ -29,6 +30,7 @@ public sealed class InventoryImportService(SqlServerDatabase database, SqlServer
 
             var update = database.Statement(new SqlStatement(CommandType.Text,
                 "UPDATE Inventory.Items SET Quantity = Quantity + @quantity WHERE TenantId = @tenant AND Sku = @sku"));
+
             update.Parameters.AddParameter("quantity", adjustment.Quantity.Value);
             update.Parameters.AddParameter("tenant", options.TenantId);
             update.Parameters.AddParameter("sku", adjustment.Sku);
@@ -37,6 +39,7 @@ public sealed class InventoryImportService(SqlServerDatabase database, SqlServer
 
             var receipt = database.Statement(new SqlStatement(CommandType.Text,
                 "INSERT INTO Inventory.Receipts (UnitKey, Content, ScopeId) VALUES (@key, @content, @scope)"));
+
             receipt.Parameters.AddParameter("key", key);
             receipt.Parameters.AddParameter("content", content);
             receipt.Parameters.AddParameter("scope", _scopeId);

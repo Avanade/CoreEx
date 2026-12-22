@@ -122,6 +122,7 @@ public async Task OneTimeSetUpAsync()
     var mcf = MockHttpClientFactory.Create();
     _mockHttpReserveRequest = mcf.CreateClient("ProductsApi")
         .Request(HttpMethod.Post, "api/inventory/reserve");
+
     Test.ReplaceHttpClientFactory(mcf);
 }
 ```
@@ -336,7 +337,7 @@ var created = Test.Http<Product>()
     .Run(HttpMethod.Post, "/api/products", product)
     .AssertCreated()
     .AssertLocationHeader(r => new Uri($"/api/products/{r!.Id}", UriKind.Relative))
-    .Value!;
+    .RequiredValue;
 
 // Verify persistence — re-GET and assert it matches the mutation response, not just the echoed body.
 Test.Http<Product>()
@@ -395,7 +396,7 @@ var created = Test.Http<Product>()
     /* ...expectations... */
     .Run(HttpMethod.Post, "/api/products", product)
     .AssertCreated()
-    .Value!;
+    .RequiredValue;
 
 // Assert the specific property values the test is about.
 created.Sku.Should().Be(product.Sku);
@@ -415,14 +416,15 @@ Send the ETag for concurrency-controlled mutations. **Fetch the current entity f
 ```csharp
 // Arrange: get the current row (the EmployeeId: ^1 seed) to obtain its ETag.
 var val = Test.Http<Product>()
-    .Run(HttpMethod.Get, $"/api/products/{1.ToGuid()}").AssertOK().Value!;
+    .Run(HttpMethod.Get, $"/api/products/{1.ToGuid()}").AssertOK().RequiredValue;
+
 val.Text = "Updated text";
 
 // Act/Assert: PUT with If-Match.
 var updated = Test.Http<Product>()
     .Run(HttpMethod.Put, $"/api/products/{val.Id}", val, requestModifier: r => r.WithIfMatch(val.ETag))
     .AssertOK()
-    .Value!;
+    .RequiredValue;
 
 // Assert the specific property that changed.
 updated.Text.Should().Be(val.Text);
@@ -438,12 +440,12 @@ Test.Http<Product>()
 For **PATCH**, also set the **merge-patch content type** (the request default is plain JSON):
 
 ```csharp
-var p = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{1.ToGuid()}").AssertOK().Value!;
+var p = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{1.ToGuid()}").AssertOK().RequiredValue;
 var patched = Test.Http<Product>()
     .Run(HttpMethod.Patch, $"/api/products/{p.Id}", new { text = "Patched text" },
          requestModifier: r => r.WithIfMatch(p.ETag).WithMergePatchJsonContentType())
     .AssertOK()
-    .Value!;
+    .RequiredValue;
 
 // Assert the specific property that changed.
 patched.Text.Should().Be("Patched text");
@@ -458,7 +460,7 @@ Test.Http<Product>()
 **Concurrency error (stale ETag) → 412.** Supply a **wrong** `If-Match` and assert `AssertPreconditionFailed()`. The `If-Match` **header takes precedence** over any `ETag` in the body, so you do **not** need to clear `val.ETag` — the header value drives the concurrency check:
 
 ```csharp
-var p = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{6.ToGuid()}").AssertOK().Value!;
+var p = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{6.ToGuid()}").AssertOK().RequiredValue;
 p.Text += " Updated";
 Test.Http()
     .ExpectNoSqlServerOutboxEvents()                          // a rejected update commits nothing → emits nothing
@@ -479,7 +481,7 @@ Test.Http()
     .Assert(HttpStatusCode.PreconditionRequired);
 
 // POST with a body — present If-Match (matching the parent's current ETag) → succeeds.
-var booking = Test.Http<Booking>().Run(HttpMethod.Get, $"/api/bookings/{bookingId}").AssertOK().Value!;
+var booking = Test.Http<Booking>().Run(HttpMethod.Get, $"/api/bookings/{bookingId}").AssertOK().RequiredValue;
 Test.Http<Booking>()
     .Run(HttpMethod.Post, $"/api/bookings/{bookingId}/segments", new { Origin = "SYD", Destination = "MEL" }, requestModifier: r => r.WithIfMatch(booking.ETag))
     .AssertOK();
@@ -585,6 +587,8 @@ Test.Http()
 
 A delete of a **non-existent** id behaves like step 4 — 204 No Content with no event. **Never assert `AssertNotFound()` on a `DELETE`.**
 
+When the application also reserves a unique key after logical deletion, a recreate that returns 409 proves a separate invariant: the deleted row is hidden from reads but its key is still reserved. If that check belongs in the same scenario, give it its own labelled block and assert no create event. Do not assume every logical-delete implementation reserves keys.
+
 ### Outbox event assertions — destination & subject
 
 Assert published events with `ExpectXxxOutboxEvents(e => …)` (provider-specific). **Pick the assertor by whether the event carries a value:**
@@ -647,7 +651,16 @@ Use the `Assert*` helper matching the expected status; for anything not listed, 
 
 ### `Test.Http()` vs `Test.Http<T>()`
 
-Use **`Test.Http<T>()`** when you need the deserialized response `.Value` (e.g. to capture the created entity, then re-`Get` and compare). Use the untyped **`Test.Http()`** when you only assert status / `.AssertJsonFromResource(...)` / errors.
+Use **`Test.Http<T>()`** when you need the deserialized response value (e.g. to capture the created entity, then re-`Get` and compare). Use the untyped **`Test.Http()`** when you only assert status / `.AssertJsonFromResource(...)` / errors.
+
+### Getting the response value — `RequiredValue` by default
+
+When a test captures or dereferences the value (`var created = ….AssertCreated().RequiredValue;`, `r.RequiredValue.Select(...)`), use **`RequiredValue`** (UnitTestEx 7.3.0+, on both `HttpResponseMessageAssertor<T>` and `ValueAssertor<T>`). It asserts the value is not `default` and returns it non-nullable, so a missing body fails as an assertion rather than a later `NullReferenceException`. Never use `.Value!` or `.Value ?? throw …`, and do not follow a `RequiredValue` capture with a redundant `.Should().NotBeNull()`.
+
+Keep **`.Value`** when:
+- `T` is a value type whose `default` is a legitimate result — e.g. `Test.Http<decimal>()…Value.Should().Be(0)`; `RequiredValue` would fail on `0`/`false`/`Guid.Empty`.
+- The value feeds straight into an assertion (`.Value.Should().HaveCount(2)`) — the assertion already fails meaningfully on `null`.
+- `null` is a deliberate outcome the test handles (e.g. a try-get helper).
 
 ### Test host configuration — leave appsettings alone
 
@@ -682,12 +695,14 @@ private MockHttpClientRequest _mockHttpReserveRequest = null!;
 var mcf = MockHttpClientFactory.Create();
 _mockHttpReserveRequest = mcf.CreateClient("ProductsApi")
     .Request(HttpMethod.Post, "api/inventory/reserve");
+
 Test.ReplaceHttpClientFactory(mcf);
 
 // In test — success path
 _mockHttpReserveRequest
     .WithJsonResourceBody("Basket_Checkout_Success.products.req.json")
     .Respond.With(HttpStatusCode.OK);
+
 _mockHttpReserveRequest.Verify();
 
 // In test — error path
@@ -696,6 +711,7 @@ _mockHttpReserveRequest.WithAnyBody()
         "Basket_Checkout_Insufficient_Quantity.products.res.json",
         HttpStatusCode.BadRequest,
         System.Net.Mime.MediaTypeNames.Application.ProblemJson);
+
 _mockHttpReserveRequest.Verify();
 ```
 
@@ -983,6 +999,7 @@ A multi-step test (seeded or API-orchestrated setup, the real invocation, then e
 - **Explain stubs and scenarios:** comment each mapping or transition with the provider behaviour it stands in for, its state change (e.g. `Initial → ACTIVE`) and why it exists (lookup, idempotent replay, read that keeps state).
 - **Explain non-obvious values:** provider identifier formats, per-run unique keys, required query flags or headers.
 - **Say what each wait or assertion proves**, especially when its failure is the real check (e.g. "a create without `activate=true` matches no mapping, so this wait fails").
+- **Give each significant request its own block.** In a multi-request test, put the purpose immediately above the request as a comment or `Test.Checkpoint(...)`, and separate blocks with one blank line. Keep each request's expectations, `.Run(...)`, and assertions together; put them on separate lines when the chain includes both an expectation and a status assertion. A combined Arrange/Act/Assert label for the whole scenario is not enough. Do not comment routine locals or repeat the HTTP verb and status code without explaining what the step proves.
 - Comment intent and provider contracts, not C# syntax. Separate every comment from preceding code with a blank line.
 
 ## Do Not
@@ -993,6 +1010,7 @@ A multi-step test (seeded or API-orchestrated setup, the real invocation, then e
 - Do not call `ClearFusionCacheAsync()` in Outbox Relay host tests — relay hosts have no cache.
 - Do not test inter-domain HTTP calls against a real API — always mock with `MockHttpClientFactory`.
 - Do not call `Test.ReplaceHttpClientFactory()` inside individual tests — configure it once in `[OneTimeSetUp]`.
+- Do not use `.Value!` or `.Value ?? throw …` to capture a UnitTestEx assertor value — use `RequiredValue`, which asserts it is not `default`. Keep `.Value` for value types whose `default` is a valid result (e.g. a `0` quantity).
 - Do not use `FluentAssertions` — use `AwesomeAssertions` (the `AwesomeAssertions` NuGet package).
 - Do not omit `.Verify()` after a `MockHttpClientRequest` action — it confirms the mock was actually invoked.
 - Do not set a typed reference-data navigation property (e.g. `Gender`) when arranging a test input — set the `{Name}Code` string (e.g. `GenderCode = "M"`); the typed property depends on the `ReferenceDataOrchestrator`, which is not set during arrange.

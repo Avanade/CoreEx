@@ -56,6 +56,7 @@ public class JsonDocumentFileProcessorTests
         var mapping = new JsonUnitMapping<DatePair>()
             .MapObject("first", x => x.First, new JsonUnitMapping<DateValue>().MapValue<DateOnly>("day", x => x.Day, JsonFieldConverters.DateOnly("yyyyMMdd")))
             .MapObject("second", x => x.Second, new JsonUnitMapping<DateValue>().MapValue<DateOnly>("day", x => x.Day, JsonFieldConverters.DateOnly(conflicting ? "yyyy-MM-dd" : "yyyyMMdd")));
+
         var processor = new JsonFileProcessor<DatePair>(() => new("Pair", mapping));
         const string text = "[{\"first\":{\"day\":\"20261110\"},\"second\":{\"day\":\"20261110\"}}]";
 
@@ -202,6 +203,7 @@ public class JsonDocumentFileProcessorTests
     {
         var processor = new Probe(() => new("Order", new JsonUnitMapping<Order>()
             .MapValue<int>(name, x => x.Quantity, JsonFieldConverters.Integer)));
+
         var text = "[{" + JsonSerializer.Serialize(name) + ":\"bad\"}]";
 
         var summary = await processor.ProcessAsync(Open(text), Context(FileErrorMode.CollectErrors));
@@ -252,6 +254,7 @@ public class JsonDocumentFileProcessorTests
     {
         var processor = new Probe(() => new("Order", new JsonUnitMapping<Order>()
             .MapValues<int>("Values", x => x.Values, JsonFieldConverters.Integer)), validator: new OrderValidator());
+
         var summary = await processor.ProcessAsync(Open("[{\"Values\":" + values + "}]"), Context(FileErrorMode.CollectErrors));
 
         summary.Outcome.Should().Be(FileProcessingOutcome.ContentFailed);
@@ -266,6 +269,7 @@ public class JsonDocumentFileProcessorTests
     {
         var processor = new Probe(() => new("Order", new JsonUnitMapping<Order>().MapString("Id", x => x.Id)
             .MapValue<int>("Quantity", x => x.Quantity, JsonFieldConverters.Integer)));
+
         var summary = await processor.ProcessAsync(Open("[{\"Quantity\":\"bad\",\"Id\":false},{\"Id\":\"valid\",\"Quantity\":1}]"), Context(FileErrorMode.CollectErrors));
 
         summary.Progress.ErrorCount.Should().Be(1);
@@ -298,6 +302,7 @@ public class JsonDocumentFileProcessorTests
     {
         var processor = new Probe(() => new("Order", Mapping().MapValue<int>("Quantity", x => x.Quantity, JsonFieldConverters.Integer)
             .MapValues<int>("Values", x => x.Values, JsonFieldConverters.Integer)));
+
         var summary = await processor.ProcessAsync(Open("[" + text + "]"), Context());
 
         summary.IsSuccess.Should().BeTrue();
@@ -313,6 +318,7 @@ public class JsonDocumentFileProcessorTests
     {
         var processor = new JsonFileProcessor<Order>(() => new("Order", Mapping(), kind: JsonDocumentKind.Object),
             new() { UnknownMemberPolicy = JsonUnknownMemberPolicy.Ignore });
+
         (await processor.ProcessAsync(Open("{\"Id\":\"warmup\"}"), Context())).IsSuccess.Should().BeTrue();
         var source = new GeneratedDocumentStream(65_536);
         source.Baseline = GC.GetTotalMemory(true);

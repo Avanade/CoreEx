@@ -44,6 +44,7 @@ Consult `.github/docs/coreex/agents/CoreEx.AspNetCore.NSwag.md` for NSwag custom
 
 ## Caching
 
+<!-- #if implement-redis -->
 The host wires FusionCache with both in-memory (L1) and Redis distributed (L2) backing. The CoreEx `IHybridCache` abstraction is registered as `AddFusionHybridCache()`.
 
 - Use `IHybridCache` in Application services -- never take direct `IMemoryCache` or `IDistributedCache` dependencies
@@ -52,6 +53,15 @@ The host wires FusionCache with both in-memory (L1) and Redis distributed (L2) b
 
 Consult `.github/docs/coreex/agents/CoreEx.Caching.FusionCache.md` for caching patterns.
 Consult `.github/docs/coreex/agents/CoreEx.Redis.md` for coordination guarantees, migration, and Redis operations.
+<!-- #else -->
+The host was scaffolded with `--cache-provider InMemory`: `AddMemoryOnlyHybridCache()` supplies a process-local `IHybridCache` (including reference data) and `AddInMemoryCoordination()` supplies process-local synchronization and idempotency storage for `AddIdempotencyProvider()`. There is no Redis dependency, and a warning is logged at start-up stating these limits.
+
+- Use `IHybridCache` in Application services -- never take direct `IMemoryCache` or `IDistributedCache` dependencies
+- Only run this host as a single instance: cache entries are not shared or invalidated across replicas, idempotency keys and leases do not suppress duplicates across processes, and all state is lost on restart
+- Before scaling out, switch to Redis: add `CoreEx.Caching.FusionCache`/`CoreEx.Redis` (and the Aspire Redis/FusionCache packages), replace the in-memory registrations with the FusionCache + `AddRedisCoordination()` wiring, add the Redis connection configuration, and record `Cache provider: Redis` in the solution-root `AGENTS.md`
+
+Consult `.github/docs/coreex/agents/CoreEx.Redis.md` for coordination guarantees and the Redis alternative.
+<!-- #endif -->
 
 ---
 
@@ -87,8 +97,10 @@ Consult `.github/docs/coreex/agents/CoreEx.Redis.md` for coordination guarantees
 |---|---|
 | `CoreEx.AspNetCore` | Web API base types, middleware, `WebApiPublisher` |
 | `CoreEx.AspNetCore.NSwag` | NSwag OpenAPI integration |
+<!-- #if implement-redis -->
 | `CoreEx.Caching.FusionCache` | FusionCache `IHybridCache` integration |
 | `CoreEx.Redis` | Redis-backed synchronization and idempotency storage |
+<!-- #endif -->
 <!-- #if implement-sqlserver -->
 | `CoreEx.Database.SqlServer` | SQL Server database access |
 <!-- #endif -->

@@ -12,6 +12,7 @@ public class DemoCatalogProgressTests
         operation.Report(new("Lexical [index]", IsComplete: true));
         for (var i = 0; i <= 23; i++)
             operation.Report(new("Embedding products", i, 23));
+
         operation.Report(new("Embedding products", 23, 23, IsComplete: true));
         operation.Report(new("Publishing semantic index"));
 
@@ -19,6 +20,7 @@ public class DemoCatalogProgressTests
             .And.Contain("Embedding products 1/23").And.Contain("Embedding products 10/23")
             .And.Contain("Embedding products 20/23").And.Contain("Embedding products 23/23")
             .And.NotContain("Embedding products 2/23").And.NotContain("%").And.NotContain("Demo bootstrap complete:");
+
         console.Output.Split('✓').Should().HaveCount(3, "only lexical work and embeddings have completed, not publication");
         console.Output.IndexOf("23/23", StringComparison.Ordinal).Should().BeLessThan(console.Output.IndexOf("Publishing semantic index", StringComparison.Ordinal));
     }

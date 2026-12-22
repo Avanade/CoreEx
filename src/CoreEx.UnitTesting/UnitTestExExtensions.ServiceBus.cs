@@ -220,6 +220,7 @@ public static partial class UnitTestExExtensions
             var eq = parts[i].IndexOf('=');
             if (eq < 0 || !parts[i][..eq].Equals("Endpoint", StringComparison.OrdinalIgnoreCase))
                 continue;
+
             var uri = new Uri(parts[i][(eq + 1)..], UriKind.Absolute);
             parts[i] = $"Endpoint={new UriBuilder(uri) { Port = adminPort }.Uri}";
         }

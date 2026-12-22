@@ -93,7 +93,7 @@ public partial class E2ETest
 
         var order = Test.Http<Contoso.Orders.Contracts.Order>(_ordersApi)
             .Run(HttpMethod.Get, $"/api/orders/{basketId}")
-            .AssertOK().Value ?? throw new InvalidOperationException($"Order '{basketId}' was not returned.");
+            .AssertOK().RequiredValue;
 
         order.StatusCode.Should().Be(Contoso.Orders.Contracts.OrderStatus.Dispatched);
         order.TrackingNumber.Should().Be(trackingNumber);
@@ -134,7 +134,7 @@ public partial class E2ETest
         Test.Http<Shipment>(_productsApi)
             .Run(HttpMethod.Post, $"/api/shipments/{basketId}/cancel", new ShipmentCancelRequest { Reason = cancellationReason })
             .AssertOK()
-            .Value!.StatusCode.Should().Be(ShipmentStatus.Cancelled);
+            .RequiredValue.StatusCode.Should().Be(ShipmentStatus.Cancelled);
 
         var expectedOrderReason = $"Shipment cancelled by the warehouse: {cancellationReason}";
         order = await Test.EventuallyAsync(_ => TryGetAsync<Contoso.Orders.Contracts.Order>(_ordersApi, $"/api/orders/{basketId}"), o => o?.StatusCode == Contoso.Orders.Contracts.OrderStatus.Cancelled,
@@ -203,12 +203,12 @@ public partial class E2ETest
                 ShippingAddress = new Contoso.Customers.Contracts.Address { Street1 = "1 Queen St", City = "Auckland", State = "AUK", PostCode = "1010" }
             }, r => r.WithIdempotencyKey())
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         var basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/customers/{customer.Id}/baskets", r => r.WithIdempotencyKey())
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/items", new BasketItemAddRequest { ProductId = 28.ToGuid().ToString(), Quantity = 1m }, r => r.WithIdempotencyKey())
@@ -227,7 +227,7 @@ public partial class E2ETest
         Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basketId}/checkout")
             .AssertOK()
-            .Value!.StatusCode.Should().Be(BasketStatus.CheckedOut);
+            .RequiredValue.StatusCode.Should().Be(BasketStatus.CheckedOut);
     }
 
     /// <summary>
@@ -259,7 +259,7 @@ public partial class E2ETest
     /// Reads the authorization status from the stubbed payment gateway (a provider-side lookup that must not change the scenario state).
     /// </summary>
     private async Task<string?> GetPaymentStatusAsync(string authorizationId)
-        => (await Test.Http<PaymentAuthorization>("mock-host", "http").RunAsync(HttpMethod.Get, $"/api/payments/authorizations/{authorizationId}").ConfigureAwait(false)).AssertOK().Value?.Status;
+        => (await Test.Http<PaymentAuthorization>("mock-host", "http").RunAsync(HttpMethod.Get, $"/api/payments/authorizations/{authorizationId}").ConfigureAwait(false)).AssertOK().RequiredValue.Status;
 
     /// <summary>
     /// Represents the stubbed payment gateway authorization read model.

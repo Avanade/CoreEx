@@ -206,6 +206,7 @@ public class CompositeKeyTests
         CompositeKey.Create(new DateTime(2025, 1, 1)).ToCanonicalString().Should().Be("2025-01-01T00:00:00.0000000");
         CompositeKey.Create(new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero)).ToCanonicalString().Should()
             .Be("2025-01-01T00:00:00.0000000+00:00");
+
         CompositeKey.Create(TimeSpan.Zero).ToCanonicalString().Should().Be("00:00:00");
         CompositeKey.Create(new DateOnly(2025, 1, 1)).ToCanonicalString().Should().Be("2025-01-01");
         CompositeKey.Create(TimeOnly.MinValue).ToCanonicalString().Should().Be("00:00:00.0000000");
@@ -340,14 +341,19 @@ public class CompositeKeyTests
 
         key.ToCanonicalHashString(CompositeKeyHashEncoding.Hex)
             .Should().Be("39c805aa094f07aaf5b376d70fbb1fcc20367943bcee3433399be7d85188d536");
+
         key.ToCanonicalHashString(CompositeKeyHashEncoding.Base64Url)
             .Should().Be("OcgFqglPB6r1s3bXD7sfzCA2eUO87jQzOZvn2FGI1TY");
+
         key.ToCanonicalHashString(CompositeKeyHashEncoding.Base58)
             .Should().Be("4tZ95nivAGa2kU8dveMc2AGqaDiEoQkitNQCZRvu56Vj");
+
         key.ToCanonicalHashString(CompositeKeyHashEncoding.Base58, 16)
             .Should().Be("88qRrS4mDMFz5nkWSpB571");
+
         key.ToCanonicalHashString(CompositeKeyHashEncoding.Hex, 16)
             .Should().Be("39c805aa094f07aaf5b376d70fbb1fcc");
+
         FluentActions.Invoking(() => key.ToCanonicalHashString((CompositeKeyHashEncoding)99)).Should().Throw<ArgumentOutOfRangeException>();
     }
 

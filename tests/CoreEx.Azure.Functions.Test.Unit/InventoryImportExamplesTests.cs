@@ -58,6 +58,7 @@ public partial class InventoryImportTests
         var invalid = content.Replace(",3\n", ",0\n", StringComparison.Ordinal)
             .Replace("\"Quantity\": 3", "\"Quantity\": 0", StringComparison.Ordinal)
             .Replace("\"Quantity\":3", "\"Quantity\":0", StringComparison.Ordinal);
+
         invalid.Should().NotBe(content);
         var service = new RecordingService();
         var transport = new RecordingReportTransport();
@@ -88,6 +89,7 @@ public partial class InventoryImportTests
         var invalid = wrongCount
             ? content.Replace("T,2,5", "T,3,5", StringComparison.Ordinal).Replace("\"AdjustmentCount\": 2", "\"AdjustmentCount\": 3", StringComparison.Ordinal).Replace("\"AdjustmentCount\":2", "\"AdjustmentCount\":3", StringComparison.Ordinal)
             : content.Replace("T,2,5", "T,2,6", StringComparison.Ordinal).Replace("\"QuantityTotal\": 5", "\"QuantityTotal\": 6", StringComparison.Ordinal).Replace("\"QuantityTotal\":5", "\"QuantityTotal\":6", StringComparison.Ordinal);
+
         invalid.Should().NotBe(content);
         var service = new RecordingService();
         var transport = new RecordingReportTransport();
@@ -95,6 +97,7 @@ public partial class InventoryImportTests
         await using var scope = provider.CreateAsyncScope();
         var summary = await scope.ServiceProvider.GetRequiredService<InventoryImportRunner>().RunAsync(
             _ => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(invalid))), new(definition, "1", "source", "attempt", "revision"));
+
         summary.Outcome.Should().Be(FileProcessingOutcome.ContentFailed);
         summary.Progress.UnitsValidated.Should().Be(2);
         summary.Progress.UnitsAttempted.Should().Be(0);
@@ -137,6 +140,7 @@ public partial class InventoryImportTests
             await using var scope = provider.CreateAsyncScope();
             var summary = await scope.ServiceProvider.GetRequiredService<InventoryImportRunner>().RunAsync(
                 _ => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(input))), new(definition, "1", "source", "attempt", "revision"));
+
             summary.Outcome.Should().Be(FileProcessingOutcome.ContentFailed);
             service.Calls.Should().Be(0);
         }
@@ -150,12 +154,14 @@ public partial class InventoryImportTests
         var content = (await ReadExampleAsync(example)).Replace(",1\n", ",2147483647\n", StringComparison.Ordinal)
             .Replace("\"Quantity\": 1", "\"Quantity\": 2147483647", StringComparison.Ordinal)
             .Replace("\"Quantity\":1", "\"Quantity\":2147483647", StringComparison.Ordinal);
+
         var service = new RecordingService();
         var transport = new RecordingReportTransport();
         await using var provider = CreateProvider(transport, service);
         await using var scope = provider.CreateAsyncScope();
         var summary = await scope.ServiceProvider.GetRequiredService<InventoryImportRunner>().RunAsync(
             _ => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(content))), new(definition, "1", "source", "attempt", "revision"));
+
         summary.Outcome.Should().Be(FileProcessingOutcome.ContentFailed);
         summary.Progress.UnitsAttempted.Should().Be(0);
         service.Calls.Should().Be(0);
@@ -166,6 +172,7 @@ public partial class InventoryImportTests
     {
         await using var stream = typeof(InventoryProcessor).Assembly.GetManifestResourceStream("CoreEx.Azure.Functions.TestApp.InventoryImports." + name)
             ?? throw new InvalidOperationException("The checked-in inventory example is missing.");
+
         using var reader = new StreamReader(stream);
         return (await reader.ReadToEndAsync(cancellationToken)).Replace("\r\n", "\n", StringComparison.Ordinal);
     }

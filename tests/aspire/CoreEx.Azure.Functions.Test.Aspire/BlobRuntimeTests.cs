@@ -12,12 +12,14 @@ public partial class BlobRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_F
     {
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Should().NotContain(endpoint =>
             new[] { 7099, 5682, 5310, 10000, 10001, 10002, 14335 }.Contains(endpoint.Port), "the fixture owns its host and emulators");
+
         try
         {
             Test.EnableHostDiagnostics();
             await Test.WaitForResourceAsync("functions", TimeSpan.FromMinutes(4));
             await Test.WaitForFunctionsAsync("functions",
                 ["ImportBlob", "ImportCatalog", "ImportInventoryFile", "ImportInventoryJson", "ImportInventoryJsonl", "ImportInventoryCsvBatch", "ImportInventoryJsonBatch", "ImportInventoryJsonlBatch"], TimeSpan.FromSeconds(90));
+
             var storage = new BlobServiceClient("UseDevelopmentStorage=true");
             _inputs = storage.GetBlobContainerClient("imports");
             _reports = storage.GetBlobContainerClient("import-results");
@@ -118,6 +120,7 @@ public partial class BlobRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_F
     {
         var notification = EventGridExtensionMethods.CreateBlobCreatedEvent(_inputs.Name, blob.Name, blob.Uri,
             properties.ETag.ToString(), properties.ContentType, properties.ContentLength);
+
         using var response = await Test.FunctionsWebhook("functions").PostBlobCreatedAsync("Host.Functions.ImportBlob", notification);
         response.IsSuccessStatusCode.Should().BeTrue("the webhook returned {0}: {1}", response.StatusCode, await response.Content.ReadAsStringAsync());
     }

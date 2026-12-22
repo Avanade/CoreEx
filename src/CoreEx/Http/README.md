@@ -108,6 +108,7 @@ For direct response inspection, `SendAsync` returns the raw `HttpResponseMessage
 ```csharp
 using var response = await client.SendAsync(HttpMethod.Get, "api/products",
     r => r.WithQuery("startswith(sku, 'ABC')").WithPaging(take: 10), cancellationToken).ConfigureAwait(false);
+
 await response.ThrowOnErrorAsync(cancellationToken).ConfigureAwait(false);
 ```
 

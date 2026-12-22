@@ -95,7 +95,7 @@ Pass: for relational providers, the table name (provider-appropriate casing) plu
 
 Invoke [`coreex-repository`](../../coreex-repository/SKILL.md).
 
-Pass: entity name, operations list (determines which CRUD delegates — GetAsync, QueryAsync, CreateAsync, UpdateAsync, DeleteAsync — to scaffold).
+Pass: entity name, operations list (determines which CRUD delegates — GetAsync, QueryAsync, CreateAsync, UpdateAsync, DeleteAsync — to scaffold). Preserve CoreEx's default database-exception translation; do not add database-exception catches or constraint-name-specific mappings unless a distinct client-facing error contract was explicitly requested.
 
 ---
 

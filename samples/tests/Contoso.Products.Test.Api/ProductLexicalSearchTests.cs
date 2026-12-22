@@ -46,7 +46,8 @@ public class ProductLexicalSearchTests : WithApiTester<Contoso.Products.Api.Prog
         all.Should().HaveCount(4);
         var page = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$search=derailleur&$skip=1&$take=2&$count=true").AssertOK();
-        page.Value!.Select(p => p.Id).Should().Equal(all.Skip(1).Take(2).Select(p => p.Id));
+
+        page.RequiredValue.Select(p => p.Id).Should().Equal(all.Skip(1).Take(2).Select(p => p.Id));
         page.Response.Headers.Should().ContainKey("X-Paging-Total-Count").WhoseValue.Should().ContainSingle().Which.Should().Be("4");
         Search("derailleur", "&$filter=brand eq 'SRAM' and price lt 160").Should().ContainSingle().Which.Sku.Should().Be("SRAM-GX-EAGLE-RD");
         Search("SHIMANO-XT-M8100-RD", "&$filter=price lt 0").Should().BeEmpty();
@@ -94,12 +95,13 @@ public class ProductLexicalSearchTests : WithApiTester<Contoso.Products.Api.Prog
     [Test]
     public void SchemaAndGraphQL_AdvertiseAndExecuteSelectedMode()
     {
-        var schema = Test.Http<JsonElement>().Run(HttpMethod.Get, "/api/products/$query").AssertOK().Value;
+        var schema = Test.Http<JsonElement>().Run(HttpMethod.Get, "/api/products/$query").AssertOK().RequiredValue;
         schema.GetProperty("search").GetProperty("mode").GetString().Should().Be("fulltext");
         schema.GetProperty("search").GetProperty("description").GetString().Should().Contain("English");
         Test.Http().Run(HttpMethod.Get, "/api/products?$search=derailleur&$orderby=sku").AssertBadRequest();
         var graphql = Test.Http<JsonElement>().Run(HttpMethod.Post, "/api/query",
-            new { query = "{ products(search: \"MUCOFF-NANO-CLEANER\", first: 1) { edges { node { sku } } } }" }).AssertOK().Value;
+            new { query = "{ products(search: \"MUCOFF-NANO-CLEANER\", first: 1) { edges { node { sku } } } }" }).AssertOK().RequiredValue;
+
         graphql.TryGetProperty("errors", out _).Should().BeFalse();
         graphql.GetProperty("data").GetProperty("products").GetProperty("edges")[0].GetProperty("node").GetProperty("sku").GetString().Should().Be("MUCOFF-NANO-CLEANER");
     }
@@ -228,6 +230,7 @@ public class ProductLexicalSearchTests : WithApiTester<Contoso.Products.Api.Prog
             var parent = uow.Database.CurrentTransaction;
             var page = await test.Services.GetRequiredService<IProductQueryRepository>().QueryAsync(
                 new QueryArgs { Search = "derailleur" }, PagingArgs.CreateWithCount(take: 1), token).ConfigureAwait(false);
+
             page.Items.Should().ContainSingle();
             page.Paging!.TotalCount.Should().Be(4);
             uow.Database.CurrentTransaction.Should().BeSameAs(parent);
@@ -254,7 +257,7 @@ public class ProductLexicalSearchTests : WithApiTester<Contoso.Products.Api.Prog
     }).AssertSuccess());
 
     private ProductLite[] Search(string query, string suffix = "")
-        => Test.Http<ProductLite[]>().Run(HttpMethod.Get, $"/api/products?$search={Uri.EscapeDataString(query)}&$take=50{suffix}").AssertOK().Value!;
+        => Test.Http<ProductLite[]>().Run(HttpMethod.Get, $"/api/products?$search={Uri.EscapeDataString(query)}&$take=50{suffix}").AssertOK().RequiredValue;
 
     private void SearchUnavailable() => Test.Http().Run(HttpMethod.Get, "/api/products?$search=cleaner").Assert(HttpStatusCode.ServiceUnavailable);
 

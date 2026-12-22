@@ -21,7 +21,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents()
             .Run(HttpMethod.Post, _url, new CustomerType { Code = code, Text = $"Customer type {code}" })
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
     /// <summary>
     /// Creates a new customer type with the specified <paramref name="code"/> and activates it.
@@ -33,14 +33,14 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents()
             .Run(HttpMethod.Post, $"{_url}/{b.Id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
     }
 
     private CustomerType[] GetCustomerTypes(bool includeInactive = false)
         => Test.Http<CustomerType[]>()
             .Run(HttpMethod.Get, includeInactive ? $"{_url}?$inactive=true" : _url)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
     #region Get
 
@@ -120,7 +120,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .Run(HttpMethod.Post, _url, new CustomerType { Code = "CREATE-OK", Text = "Create OK", SortOrder = 5 })
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"{_url}/{r!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         b.Code.Should().Be("CREATE-OK");
         b.Text.Should().Be("Create OK");
@@ -149,14 +149,14 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents()
             .Run(HttpMethod.Post, _url, b, requestModifier: r => r.WithIdempotencyKey(ik))
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         // Assert - repeat with the same idempotency key; same result and no further event emitted.
         var v2 = Test.Http<CustomerType>()
             .ExpectNoCosmosDbOutboxEvents()
             .Run(HttpMethod.Post, _url, b, requestModifier: r => r.WithIdempotencyKey(ik))
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         ObjectComparer.Assert(v1, v2);
     }
@@ -204,7 +204,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents(e => e.AssertWithValue("contoso", "contoso.customers.customertype.updated.v1"))
             .Run(HttpMethod.Patch, $"{_url}/{b.Id}", new { text = "Patched Text", sortOrder = 9 }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Id.Should().Be(b.Id);
         u.Code.Should().Be(b.Code);
@@ -230,7 +230,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents()
             .Run(HttpMethod.Patch, $"{_url}/{b.Id}", new { code = "PATCH-CODE-CHANGED", text = "Code Retained" }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Code.Should().Be("PATCH-CODE");
         u.Text.Should().Be("Code Retained");
@@ -246,7 +246,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents()
             .Run(HttpMethod.Patch, $"{_url}/{b.Id}", new { isInactive = false, text = "Still Inactive" }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.IsInactive.Should().BeTrue();
         u.Text.Should().Be("Still Inactive");
@@ -262,7 +262,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectNoCosmosDbOutboxEvents()
             .Run(HttpMethod.Patch, $"{_url}/{b.Id}", new { }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.ETag.Should().Be(b.ETag);
         u.Text.Should().Be(b.Text);
@@ -319,7 +319,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents(e => e.AssertWithValue("contoso", "contoso.customers.customertype.updated.v1"))
             .Run(HttpMethod.Put, $"{_url}/{b.Id}", new { code = b.Code, text = "Put Text", sortOrder = 9 }, requestModifier: r => r.WithIfMatch(b.ETag))
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Id.Should().Be(b.Id);
         u.Code.Should().Be(b.Code);
@@ -345,7 +345,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents()
             .Run(HttpMethod.Put, $"{_url}/{b.Id}", new { code = "PUT-IGNORED-CHANGED", text = "Retained", isInactive = false }, requestModifier: r => r.WithIfMatch(b.ETag))
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Code.Should().Be("PUT-IGNORED");
         u.IsInactive.Should().BeTrue();
@@ -362,7 +362,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectNoCosmosDbOutboxEvents()
             .Run(HttpMethod.Put, $"{_url}/{b.Id}", new { code = b.Code, text = b.Text, sortOrder = b.SortOrder }, requestModifier: r => r.WithIfMatch(b.ETag))
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.ETag.Should().Be(b.ETag);
     }
@@ -389,7 +389,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents(e => e.AssertWithValue("contoso", "contoso.customers.customertype.activated.v1"))
             .Run(HttpMethod.Post, $"{_url}/{b.Id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         a.IsInactive.Should().BeFalse();
         a.ETag.Should().NotBe(b.ETag);
@@ -408,7 +408,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectNoCosmosDbOutboxEvents()
             .Run(HttpMethod.Post, $"{_url}/{b.Id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         a.IsInactive.Should().BeFalse();
         a.ETag.Should().Be(b.ETag);
@@ -437,7 +437,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectCosmosDbOutboxEvents(e => e.AssertWithValue("contoso", "contoso.customers.customertype.deactivated.v1"))
             .Run(HttpMethod.Post, $"{_url}/{b.Id}/deactivate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         d.IsInactive.Should().BeTrue();
         d.ETag.Should().NotBe(b.ETag);
@@ -457,7 +457,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Customers.Api.Program>
             .ExpectNoCosmosDbOutboxEvents()
             .Run(HttpMethod.Post, $"{_url}/{b.Id}/deactivate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         d.IsInactive.Should().BeTrue();
         d.ETag.Should().Be(b.ETag);

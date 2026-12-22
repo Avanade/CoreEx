@@ -73,6 +73,7 @@ public class EventPublisherDecoratorTests
         test.ConfigureServices(services => services
             .AddEventPublisher("capture", sp => new RecordingPublisher(sent, sp.GetRequiredService<CoreEx.Events.IEventFormatter>()))
             .UseExpectedEventPublisher("capture", bypassPassThrough: true));
+
         using var scope = test.Services.CreateScope();
         var publisher = scope.ServiceProvider.GetRequiredKeyedService<IEventPublisher>("capture");
         publisher.Add("commands", EventData.CreateEvent("item", "created").WithPartitionKey("item"));

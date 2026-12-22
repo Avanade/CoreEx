@@ -46,6 +46,7 @@ public class DatabaseOutboxRelayHostedServiceBaseTests
                 new("CoreEx:Host:Services:OutboxRelay:PerWorkerPartitionCount", "1")
             ])
             .Build();
+
         var sc = new ServiceCollection();
         sc.AddSingleton<IConfiguration>(configuration);
         sc.AddExecutionContext();
@@ -76,6 +77,7 @@ public class DatabaseOutboxRelayHostedServiceBaseTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection([new("CoreEx:Host:Services:OutboxRelay:PartitionSize", "2")])
             .Build();
+
         var sc = new ServiceCollection();
         sc.AddSingleton<IConfiguration>(configuration);
         sc.AddExecutionContext();
@@ -96,6 +98,7 @@ public class DatabaseOutboxRelayHostedServiceBaseTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection([new(DatabaseOutboxConfiguration.PartitionSizeConfigurationKey, "3")])
             .Build();
+
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();
@@ -122,6 +125,7 @@ public class DatabaseOutboxRelayHostedServiceBaseTests
                 new("CoreEx:Host:Services:OutboxRelay:PerWorkerPartitionCount", "1")
             ])
             .Build();
+
         sc.AddSingleton<IConfiguration>(configuration);
         sc.AddExecutionContext();
         using var sp = sc.BuildServiceProvider();

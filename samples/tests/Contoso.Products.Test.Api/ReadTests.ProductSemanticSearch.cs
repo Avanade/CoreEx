@@ -36,6 +36,7 @@ public partial class ReadTests
             Func<Task> search = () => repository.QueryAsync(new QueryArgs { Search = "cleaner" }, null, token);
             await search.Should().ThrowAsync<InvalidOperationException>()
                 .WithMessage("Semantic product search requires a RepeatableRead or Serializable parent transaction.").ConfigureAwait(false);
+
             _embeddings.QueryCallCount.Should().Be(queries);
             uow.Database.CurrentTransaction.Should().BeSameAs(parent);
             (await repository.QueryAsync(null, PagingArgs.Create(take: 1), token).ConfigureAwait(false)).Items.Should().ContainSingle();
@@ -51,7 +52,7 @@ public partial class ReadTests
             .Run(HttpMethod.Get, "/api/products?$search=a component for changing gears&$skip=1&$take=2&$count=true")
             .AssertOK();
 
-        result.Value!.Select(p => p.Id).Should().Equal(22.ToGuid().ToString(), 23.ToGuid().ToString());
+        result.RequiredValue.Select(p => p.Id).Should().Equal(22.ToGuid().ToString(), 23.ToGuid().ToString());
         result.Response.Headers.Should().ContainKey("X-Paging-Total-Count").WhoseValue.Should().ContainSingle().Which.Should().Be("29");
     }
 
@@ -72,7 +73,7 @@ public partial class ReadTests
         var result = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$search=mountain bike&$inactive&$take=50")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         result.Should().HaveCount(31).And.Contain(p => p.Sku == "SPEC-EPIC-8-PRO");
         result.Should().NotContain(p => p.Id == 18.ToGuid().ToString());
@@ -93,13 +94,14 @@ public partial class ReadTests
         var graphql = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query = "{ products(search: \"a component for changing gears\", where: {price: {lt: 130}}, first: 2) { edges { node { id sku } } } }" })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         graphql.TryGetProperty("errors", out _).Should().BeFalse();
         var rest = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$search=a component for changing gears&$filter=price lt 130&$take=2")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
+
         graphql.GetProperty("data").GetProperty("products").GetProperty("edges").EnumerateArray()
             .Select(edge => edge.GetProperty("node").GetProperty("id").GetString()).Should().Equal(rest.Select(p => p.Id));
     }
@@ -116,6 +118,7 @@ public partial class ReadTests
             Test.Http()
                 .Run(HttpMethod.Get, "/api/products?$search=cleaner")
                 .Assert(HttpStatusCode.ServiceUnavailable);
+
             _embeddings.QueryCallCount.Should().Be(queries);
             Test.Http<ProductLite[]>()
                 .Run(HttpMethod.Get, "/api/products?$take=1")
@@ -137,6 +140,7 @@ public partial class ReadTests
         _embeddings.QueryVector = new float[shape == "wrongDimensions" ? 767 : 768];
         if (shape != "zero")
             _embeddings.QueryVector[0] = shape == "nonFinite" ? float.NaN : 1;
+
         try
         {
             Test.Http().Run(HttpMethod.Get, "/api/products?$search=cleaner").Assert(HttpStatusCode.InternalServerError);
@@ -192,6 +196,7 @@ public partial class ReadTests
             ExecuteSearchSql($"UPDATE products.product SET {column} = true WHERE sku = 'MUCOFF-NANO-CLEANER'");
             Test.Http<ProductLite[]>().Run(HttpMethod.Get, "/api/products?$search=cleaner&$filter=sku eq 'MUCOFF-NANO-CLEANER'")
                 .AssertOK().Value.Should().BeEmpty();
+
             if (column == "is_inactive")
                 Test.Http<ProductLite[]>().Run(HttpMethod.Get, "/api/products?$search=cleaner&$inactive&$filter=sku eq 'MUCOFF-NANO-CLEANER'")
                     .AssertOK().Value.Should().ContainSingle();
@@ -234,6 +239,7 @@ public partial class ReadTests
         Test.Scoped(test => test.Run(async _ =>
             ids = await test.Services.GetRequiredService<ProductsDbContext>().Database
                 .SqlQuery<string>($"SELECT product_id AS \"Value\" FROM products.product WHERE NOT is_deleted").ToArrayAsync().ConfigureAwait(false)).AssertSuccess());
+
         try
         {
             ExecuteSearchSql("UPDATE products.product SET is_deleted = true WHERE NOT is_deleted");
@@ -251,6 +257,7 @@ public partial class ReadTests
             Test.Scoped(test => test.Run(async _ =>
                 await test.Services.GetRequiredService<ProductsDbContext>().Database.ExecuteSqlInterpolatedAsync(
                     $"UPDATE products.product SET is_deleted = false WHERE product_id = ANY ({ids})").ConfigureAwait(false)).AssertSuccess());
+
             RebuildSearch();
         }
     }
@@ -258,7 +265,7 @@ public partial class ReadTests
     [Test]
     public void Product_Search_DescriptionEditReturnsLiveContentWhileIndexLags()
     {
-        var product = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{29.ToGuid()}").AssertOK().Value!;
+        var product = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{29.ToGuid()}").AssertOK().RequiredValue;
         try
         {
             ExecuteSearchSql("UPDATE products.product SET description = 'Changed searchable meaning.' WHERE sku = 'MUCOFF-NANO-CLEANER'");
@@ -270,6 +277,7 @@ public partial class ReadTests
             Test.Scoped(test => test.Run(async _ =>
                 await test.Services.GetRequiredService<ProductsDbContext>().Database.ExecuteSqlInterpolatedAsync(
                     $"UPDATE products.product SET description = {product.Description} WHERE sku = 'MUCOFF-NANO-CLEANER'").ConfigureAwait(false)).AssertSuccess());
+
             RebuildSearch();
         }
     }
@@ -283,6 +291,7 @@ public partial class ReadTests
             Test.Http<ProductLite[]>()
                 .Run(HttpMethod.Get, "/api/products?$search=cleaner&$filter=sku eq 'MUCOFF-NANO-CLEANER'")
                 .AssertOK().Value.Should().ContainSingle().Which.Price.Should().Be(99);
+
             Test.Http<ProductLite[]>()
                 .Run(HttpMethod.Get, "/api/products?$search=cleaner&$filter=sku eq 'MUCOFF-NANO-CLEANER' and price lt 20")
                 .AssertOK().Value.Should().BeEmpty();
@@ -302,6 +311,7 @@ public partial class ReadTests
         {
             Test.Scoped(test => test.Run(async _ =>
                 await test.Services.GetRequiredService<ProductSearchIndex>().RebuildAsync().ConfigureAwait(false)).AssertException<TransientException>());
+
             Test.Http<ProductLite[]>().Run(HttpMethod.Get, "/api/products?$search=changing gears&$take=3").AssertOK()
                 .Value.Should().HaveCount(3).And.OnlyContain(p => p.Text!.Contains("Rear Derailleur"));
         }
@@ -314,7 +324,7 @@ public partial class ReadTests
     [Test]
     public void Product_Search_ConcurrentCatalogEditRejectsRebuild()
     {
-        var product = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{29.ToGuid()}").AssertOK().Value!;
+        var product = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{29.ToGuid()}").AssertOK().RequiredValue;
         try
         {
             Test.Scoped(test => test.Run(async _ =>

@@ -397,6 +397,7 @@ Policies are instantiated with constructor arguments from the service's injected
 // In a service method — _adapter already injected:
 var pr = await new {Name}Policy(_adapter).EnsureExistsAsync(item.{Id}!, cancellationToken)
     .ConfigureAwait(false);
+
 if (pr.IsFailure)
     return pr.AsResult();
 

@@ -14,6 +14,7 @@ public class FunctionsHttpIdempotencyTests
         request.Headers["Idempotency-Key"] = id;
         var invocation = test.HttpTrigger<IdempotencyFunctions>()
             .Run(f => f.CreateIdempotent(request, id, CancellationToken.None));
+
         var position = body.Position;
         for (var attempt = 0; attempt < 2; attempt++)
         {
@@ -21,6 +22,7 @@ public class FunctionsHttpIdempotencyTests
                 .AssertCreated()
                 .AssertNamedHeader("Location", $"/api/idempotency/{id}")
                 .AssertValue(new IdempotencyResponse(id, "example", 1));
+
             request.HttpContext.Response.Body.Should().BeSameAs(body);
             body.CanRead.Should().BeTrue();
             body.Position.Should().Be(position);
@@ -71,6 +73,7 @@ public class FunctionsHttpIdempotencyTests
             var request = CreateRequest(services);
             await webApi.FunctionWithIdempotencyAsync(request, _ =>
                 Task.FromResult<IActionResult>(new ContentResult { Content = (++calls).ToString(), StatusCode = 200 }));
+
             return request;
         }
 

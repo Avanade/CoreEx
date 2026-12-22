@@ -85,6 +85,7 @@ Recommend these defaults when the workspace does not already prove the answer:
 | Reference data | `No` |
 | Domain layer | `No` |
 | Result/ROP style | `No` |
+| Scale-out and Redis | `Yes` (Redis) |
 | Aspire AppHost | `No` |
 
 Derive `outbox-enabled` after the interview. Default it to `false` unless the user chose owned persistence and reliable publishing.
@@ -297,7 +298,27 @@ Interpretation:
 
 Default: `No`.
 
-### 11. Aspire AppHost
+### 11. Scale-out and Redis
+
+Ask this only if an API or Subscribe host was chosen. When neither is chosen (for example a Functions-only, Relay-only or Orchestrator-only solution), do not ask: pass `--cache-provider InMemory` to `coreex` so no unused `redis-cache` container is emitted. A later capability that needs Redis (for example Functions idempotency across instances) switches the recording to Redis and adds the container.
+
+Ask:
+
+> Could any API or subscriber host run as more than one instance (scale-out, multiple replicas)? If not, I can avoid Redis entirely and use in-memory caching instead.
+
+Recommended options:
+
+- `Yes, or not sure — use Redis`
+- `No, always single-instance — no Redis`
+
+Interpretation:
+
+- `Yes, or not sure` maps to `--cache-provider Redis` (the template default; flag may be omitted).
+- `No` maps to `--cache-provider InMemory` on `coreex`, `coreex-api`, `coreex-subscribe` and `coreex-aspire`. Caching (including reference data), coordination and HTTP idempotency become process-local, no `redis-cache` container is added, and the hosts log a start-up warning. Tell the user that switching to Redis is required before scaling out.
+
+Default: `Yes, or not sure — use Redis`.
+
+### 12. Aspire AppHost
 
 Ask this only after the HTTP API / publishing / consumption questions above are answered, so the required hosts are already known.
 
@@ -332,10 +353,11 @@ Build a structured decision summary before any command is run.
 | Cosmos | `--data-provider Cosmos` |
 | No local database | `--data-provider None` |
 | Azure Service Bus | `--messaging-provider ServiceBus` |
+| Single-instance hosts, or no API/Subscribe host | `--cache-provider InMemory` |
 | Reference data needed | `--refdata-enabled true` |
 | Domain layer needed | `dotnet new coreex-domain -n Company.Product.Books.Domain` + `dotnet sln Company.Product.Books.slnx add src/Company.Product.Books.Domain` + `dotnet add src/Company.Product.Books.Application/Company.Product.Books.Application.csproj reference src/Company.Product.Books.Domain/Company.Product.Books.Domain.csproj` (Application must reference Domain directly -- nothing else wires this) |
 | Result/ROP style needed | `--rop-enabled true` |
-| Aspire AppHost needed | `dotnet new coreex-aspire -n Company.Product.Books.Aspire --has-api <bool> --has-relay <bool> --has-subscribe <bool> --data-provider <SqlServer\|Postgres\|Cosmos\|None> --messaging-provider <ServiceBus\|None>`, where each `--has-*` flag mirrors whether that host was chosen in questions 3-5 and the provider flags mirror questions 6-7 -- run this last, after every chosen host template |
+| Aspire AppHost needed | `dotnet new coreex-aspire -n Company.Product.Books.Aspire --has-api <bool> --has-relay <bool> --has-subscribe <bool> --data-provider <SqlServer\|Postgres\|Cosmos\|None> --messaging-provider <ServiceBus\|None> --cache-provider <Redis\|InMemory>`, where each `--has-*` flag mirrors whether that host was chosen in questions 3-5 and the provider flags mirror questions 6, 7 and 11 -- run this last, after every chosen host template |
 
 If the user is retrofitting an existing solution, only include flags that are required for missing projects or that the user explicitly asked to change.
 

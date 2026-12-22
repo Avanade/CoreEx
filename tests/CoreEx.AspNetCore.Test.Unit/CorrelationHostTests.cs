@@ -56,6 +56,7 @@ public class CorrelationHostTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "/");
         request.Headers.TryAddWithoutValidation(CoreEx.Http.HttpNames.CorrelationIdHeaderName,
             supplied == "duplicate" ? ["a", "b"] : [supplied == "oversized" ? new string('x', 257) : supplied]);
+
         using var response = await client.SendAsync(request);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         ReadCorrelation(response).Should().BeNull();

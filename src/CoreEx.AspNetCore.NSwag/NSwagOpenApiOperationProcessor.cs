@@ -377,6 +377,7 @@ internal sealed class NSwagOpenApiOperationProcessor(OpenApiOptions options) : I
             property.Properties.Clear();
             foreach (var innerProperty in innerSchema.Properties)
                 property.Properties.Add(innerProperty.Key, innerProperty.Value);
+
             property.RequiredProperties.Clear();
             foreach (var requiredProperty in innerSchema.RequiredProperties)
                 property.RequiredProperties.Add(requiredProperty);

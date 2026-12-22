@@ -130,6 +130,7 @@ public partial class ValidationExceptionCreateTests
         var text = new LText("SpookyName", "Name {0} is spooky.", "Casper");
         ValidationException.Create<Person>(x => x.Name, text).Messages.Should().ContainSingle().Which.Text.Should()
             .Be(ValidationException.Create("name", text).Messages.Should().ContainSingle().Subject.Text);
+
         ValidationException.Create<Person>(x => x.Name, text).Messages.Should().ContainSingle().Which.Text.ToString().Should().Be("Name Casper is spooky.");
         ValidationException.Create<Person>(x => x.Name, null, text).Messages.Should().ContainSingle().Which.Property.Should().Be("name");
     }
@@ -163,6 +164,7 @@ public partial class ValidationExceptionCreateTests
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseUpper, DictionaryKeyPolicy = JsonNamingPolicy.SnakeCaseUpper };
         ValidationException.Create<Person>(x => x.AddressesByType[key].Street, options, "Spooky.")
             .Messages.Should().ContainSingle().Which.Property.Should().Be($"ADDRESSES_BY_TYPE.{options.DictionaryKeyPolicy.ConvertName(key)}.STREET");
+
         RuntimeMetadata.GetJsonPath<Person>(x => x.AddressDictionary[key].Street, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })
             .Should().Be($"addressDictionary.{key}.street");
     }

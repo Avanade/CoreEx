@@ -21,6 +21,7 @@ public class WebApiExceptionRepresentationTests<TWebApi, TResult> : WithApiTeste
             result.ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.InternalServerError)
                 .AssertContentType(RepresentationProbe.MediaType)
                 .GetContent().Should().NotContain("private diagnostic");
+
             webApi.Probe.Exception.Should().BeSameAs(exception);
             webApi.Probe.Context.Should().BeSameAs(request.HttpContext);
             webApi.Probe.RenderCount.Should().Be(1);
@@ -45,6 +46,7 @@ public class WebApiExceptionRepresentationTests<TWebApi, TResult> : WithApiTeste
             returned ? Task.FromResult(Result.Fail(exception)) : throw exception))
             .ToHttpResponseMessageAssertor(request).Assert(HttpStatusCode.ServiceUnavailable)
             .AssertContentType(RepresentationProbe.MediaType).AssertNamedHeader("Retry-After", "7");
+
         webApi.Probe.ExtendedException.Should().BeSameAs(exception);
         webApi.Probe.LoggedExceptions.Should().ContainSingle();
         webApi.Probe.RenderCount.Should().Be(1);
@@ -61,6 +63,7 @@ public class WebApiExceptionRepresentationTests<TWebApi, TResult> : WithApiTeste
         Test.Type<TWebApi>().Run(_ => webApi.GetAsync<string>(request, (_, _) => throw exception))
             .ToHttpResponseMessageAssertor(request).Assert(validation ? HttpStatusCode.BadRequest : HttpStatusCode.NotFound)
             .AssertContentType(RepresentationProbe.MediaType);
+
         webApi.Probe.Exception.Should().BeSameAs(exception);
         webApi.Probe.LoggedExceptions.Should().BeEmpty();
         if (validation)
@@ -77,6 +80,7 @@ public class WebApiExceptionRepresentationTests<TWebApi, TResult> : WithApiTeste
         Test.Type<TWebApi>().Run(_ => webApi.PostWithResultAsync(Test.CreateHttpRequest(HttpMethod.Post), (_, _) =>
             returned ? Task.FromResult(Result.Fail(exception)) : throw exception, cancellationToken: source.Token))
             .AssertException<OperationCanceledException>();
+
         webApi.Probe.RenderCount.Should().Be(0);
         webApi.Probe.LoggedExceptions.Should().BeEmpty();
     }
@@ -90,6 +94,7 @@ public class WebApiExceptionRepresentationTests<TWebApi, TResult> : WithApiTeste
         Test.Type<TWebApi>().Run(_ => webApi.PostAsync(Test.CreateHttpRequest(HttpMethod.Post),
             (_, _) => throw new OperationCanceledException(unrelated.Token), cancellationToken: source.Token))
             .ToHttpResponseMessageAssertor().Assert(HttpStatusCode.InternalServerError);
+
         webApi.Probe.RenderCount.Should().Be(1);
         webApi.Probe.LoggedExceptions.Should().ContainSingle();
     }
@@ -103,6 +108,7 @@ public class WebApiExceptionRepresentationTests<TWebApi, TResult> : WithApiTeste
         Test.Type<TWebApi>().Run(_ => webApi.PostWithResultAsync(Test.CreateHttpRequest(HttpMethod.Post),
             (_, _) => returned ? Task.FromResult(Result.Fail(new NotFoundException())) : throw new NotFoundException()))
             .AssertException<InvalidOperationException>();
+
         webApi.Probe.RenderCount.Should().Be(1);
         webApi.Probe.LoggedExceptions.Should().BeEmpty();
     }

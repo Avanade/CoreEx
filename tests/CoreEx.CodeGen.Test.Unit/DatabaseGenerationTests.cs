@@ -183,6 +183,7 @@ public class DatabaseGenerationTests
             - Database.yaml
             generators: []
             """);
+
         Write(Path.Combine("Templates", provider == "SqlServer" ? "SpOutboxEnqueue_sql.hbs" : "FnOutboxEnqueue_pgsql.hbs"), "-- local override\n");
         using var migrator = Migrator(provider);
 
@@ -200,6 +201,7 @@ public class DatabaseGenerationTests
             configType: CoreEx.CodeGen.Database.Config.CodeGenConfig, CoreEx.CodeGen
             generators: []
             """);
+
         using var migrator = Migrator("SqlServer");
 
         (await Run(migrator)).Should().BeTrue(_logger.Output.ToString());
@@ -217,6 +219,7 @@ public class DatabaseGenerationTests
         (await Run(migrator)).Should().BeTrue(_logger.Output.ToString());
         _artefacts.Should().ContainSingle(a => a.FullPath.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
             && a.FullPath != legacyPath && a.Outcome == CodeGenOutcome.Created);
+
         File.ReadAllText(legacyPath).Should().Be("-- existing consumer migration\n");
     }
 

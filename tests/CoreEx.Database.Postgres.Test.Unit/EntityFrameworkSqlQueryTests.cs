@@ -49,6 +49,7 @@ public class EntityFrameworkSqlQueryTests : DatabaseTestBase
                 .Param("Text", "Visible before commit", dbType: DbType.String)
                 .Param("Id", 1.ToGuid(), dbType: DbType.Guid)
                 .NonQueryAsync(ct).ConfigureAwait(false);
+
             (await query.SingleAsync(ct).ConfigureAwait(false)).Should().Be("Visible before commit");
             var transaction = ef.DbContext.Database.CurrentTransaction ?? throw new InvalidOperationException("Missing shared transaction.");
             transaction.GetDbTransaction().Should().BeSameAs(uow.Database.CurrentTransaction);

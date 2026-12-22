@@ -15,7 +15,7 @@ public partial class E2ETest
                 SubCategoryCode = "CL",
                 UnitOfMeasureCode = "EA"
             }, r => r.WithIdempotencyKey())
-            .AssertCreated().Value!;
+            .AssertCreated().RequiredValue;
 
         await using var source = Npgsql.NpgsqlDataSource.Create(_productsConnectionString);
         await WaitForDocumentAsync(source, product.Id!, product.Description).ConfigureAwait(false);
@@ -23,7 +23,7 @@ public partial class E2ETest
         SearchProduct(product.Sku!, includeInactive: true).Should().ContainSingle();
 
         product.Description = "A citrus degreaser for oily bicycle drivetrains.";
-        product = Test.Http<Product>(_productsApi).Run(HttpMethod.Put, $"/api/products/{product.Id}", product).AssertOK().Value!;
+        product = Test.Http<Product>(_productsApi).Run(HttpMethod.Put, $"/api/products/{product.Id}", product).AssertOK().RequiredValue;
         await WaitForDocumentAsync(source, product.Id!, product.Description).ConfigureAwait(false);
 
         // Delete while inactive: logical deletion must clean the derived table without a physical cascade.
@@ -42,7 +42,8 @@ public partial class E2ETest
                 SubCategoryCode = "XC",
                 UnitOfMeasureCode = "EA"
             }, r => r.WithIdempotencyKey())
-            .AssertCreated().Value!;
+            .AssertCreated().RequiredValue;
+
         Test.Http<Product>(_productsApi).Run(HttpMethod.Post, $"/api/products/{active.Id}/activate").AssertOK();
         await WaitForDocumentAsync(source, active.Id!, active.Description).ConfigureAwait(false);
         SearchProduct(active.Sku!, includeInactive: false).Should().ContainSingle().Which.IsInactive.Should().BeFalse();
@@ -50,7 +51,7 @@ public partial class E2ETest
 
     private ProductLite[] SearchProduct(string sku, bool includeInactive) => Test.Http<ProductLite[]>(_productsApi)
         .Run(HttpMethod.Get, $"/api/products?$search=bicycle&$filter=sku eq '{sku}'{(includeInactive ? "&$inactive" : "")}")
-        .AssertOK().Value!;
+        .AssertOK().RequiredValue;
 
     private async Task WaitForDocumentAsync(Npgsql.NpgsqlDataSource source, string id, string? expected, CancellationToken cancellationToken = default)
     {

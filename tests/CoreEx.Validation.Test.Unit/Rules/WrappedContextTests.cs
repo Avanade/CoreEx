@@ -19,6 +19,7 @@ public class WrappedContextTests
             .HasProperty(x => x.Text, rule => rule.Unwrap().String(3)
                 .CompareValues(["ABC"], StringComparer.OrdinalIgnoreCase, overrideValueWhereMatched: true)
                 .CompareValues(["ABC"]));
+
         var request = new Request { Text = "abc" };
 
         validator.ValidateAsSuccess(new Request());
@@ -60,6 +61,7 @@ public class WrappedContextTests
         var childValidator = Validator.Create<Child>().HasProperty(x => x.Name, rule => rule.Mandatory());
         var collectionValidator = Validator.Create<Request>()
             .HasProperty(x => x.Children, rule => rule.Unwrap().Collection(with => with.WithItemValidator(childValidator)));
+
         var dictionaryValidator = Validator.Create<Request>()
             .HasProperty(x => x.ChildrenByName, rule => rule.Unwrap().Dictionary(with => with.WithValueValidator(childValidator)));
 
@@ -77,6 +79,7 @@ public class WrappedContextTests
         var validator = Validator.Create<Request>()
             .HasProperty(x => x.NullableText, rule => rule.Unwrap()
                 .CompareValues(["ABC"], StringComparer.OrdinalIgnoreCase, overrideValueWhereMatched: true).CompareValues(["ABC"]));
+
         var request = new Request { NullableText = "abc" };
         var nullRequest = new Request { NullableText = CoreEx.Entities.Optional<string?>.Specified(null) };
 
@@ -177,6 +180,7 @@ public class WrappedContextTests
         var validator = Validator.Create<Request>()
             .HasProperty(x => x.Code, rule => rule.Common(common).CompareValues(["ABC"]))
             .HasProperty(x => x.Text, rule => rule.Unwrap().Common(common).CompareValues(["ABC"]));
+
         var request = new Request { Code = "abc", Text = "abc" };
 
         validator.ValidateAsSuccess(request);
@@ -256,6 +260,7 @@ public class WrappedContextTests
                 total.Should().Be(11000 * value.GetValueOrDefault());
                 return Task.CompletedTask;
             });
+
         var common = Validator.CreateCommon<int>(rule => rule.Common(inner).Between(0, 3));
         var validator = Validator.Create<Request>();
         if (wrapped)
@@ -314,6 +319,7 @@ public class WrappedContextTests
 
         var validator = Validator.Create<Request>()
             .HasProperty(x => x.Text, rule => rule.Unwrap().Common(common).CompareValues(["DEF"]));
+
         var request = new Request { Text = "abc" };
 
         validator.ValidateAsSuccess(request);

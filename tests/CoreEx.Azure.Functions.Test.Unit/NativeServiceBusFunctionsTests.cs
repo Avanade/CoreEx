@@ -14,6 +14,7 @@ public class NativeServiceBusFunctionsTests
         var actions = new RecordingServiceBusMessageActions();
         test.Trigger<NativeServiceBusFunctions>()
             .Run(f => f.ProcessNativeMessage(message, actions, CancellationToken.None)).AssertSuccess();
+
         actions.Settlements.Should().Equal(settlement);
         actions.Message.Should().BeSameAs(message);
         message.Subject.Should().BeNull();
@@ -30,6 +31,7 @@ public class NativeServiceBusFunctionsTests
         test.Trigger<NativeServiceBusFunctions>()
             .Run(f => f.ProcessNativeMessage(ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString(body)), actions, CancellationToken.None))
             .AssertSuccess();
+
         actions.Settlements.Should().Equal("dead-letter");
         actions.DeadLetterDescription.Should().BeNull();
     }
@@ -42,6 +44,7 @@ public class NativeServiceBusFunctionsTests
         test.Trigger<NativeServiceBusFunctions>()
             .Run(f => f.ProcessNativeMessage(ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{\"outcome\":\"unexpected\"}")), actions, CancellationToken.None))
             .AssertException<EventSubscriberUnhandledException>();
+
         actions.Settlements.Should().BeEmpty();
     }
 
@@ -53,6 +56,7 @@ public class NativeServiceBusFunctionsTests
         test.Trigger<NativeServiceBusFunctions>()
             .Run(f => f.ProcessNativeMessage(ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{\"outcome\":\"catastrophic\"}")), actions, CancellationToken.None))
             .AssertException<EventSubscriberCatastrophicException>();
+
         actions.Settlements.Should().BeEmpty();
     }
 }

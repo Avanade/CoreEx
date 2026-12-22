@@ -34,8 +34,10 @@ public class CorrelationEventTests
     {
         var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["CoreEx:Correlation:Enabled"] = "false" }).Build();
+
         using var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
             .AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration).BuildServiceProvider();
+
         using var ec = new CoreEx.ExecutionContext { CorrelationId = "ambient", ServiceProvider = services };
         CoreEx.ExecutionContext.SetCurrent(ec);
         var @event = EventData.CreateEvent("Order", "Created");

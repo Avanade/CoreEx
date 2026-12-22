@@ -54,7 +54,7 @@ An Aspire AppHost coordinates local processes, not durable business workflows. A
 - Resolve recorded decisions and inspect the existing solution before asking.
 - Ask only unresolved behavioral or design questions, one question per interaction, using the available interaction mechanism (for example, `ask_user`). Never rely on an unavailable confirmation-card tool.
 - Ask short, plain-English questions. Do not ask the user to supply template flag names.
-- The canonical interview order is: base solution name, new vs retrofit, HTTP API, reliable event publishing, event consumption, data storage, messaging provider when needed, reference data, domain layer, and ROP.
+- The canonical interview order is: base solution name, new vs retrofit, HTTP API, reliable event publishing, event consumption, data storage, messaging provider when needed, reference data, domain layer, ROP, scale-out/Redis when an API or Subscribe host is chosen, and Aspire.
 - Prefer either/or or small-choice questions before any extra freeform follow-up.
 - For conventional solution templates, if the user gives a partial or non-canonical name, stop and help them reach `[Company].[Product].[Domain]` before any template command. Functions has the deployment-name exception below; do not impose a new domain/root scaffold on standalone apps.
 - If the workspace already proves a choice, restate it in the implementation plan instead of asking again.
@@ -80,6 +80,7 @@ When the workspace does not already prove a value, recommend the safest default 
 | Reference data | `No` |
 | Domain layer | `No` |
 | Result/ROP style | `No` |
+| Scale-out and Redis | `Yes` (Redis) |
 | Aspire AppHost | `No` |
 
 Set outbox to `true` only when the user chose owned persistence and reliable publishing. Otherwise keep it `false`.

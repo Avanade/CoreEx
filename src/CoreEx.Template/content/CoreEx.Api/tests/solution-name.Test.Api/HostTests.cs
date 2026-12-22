@@ -2,6 +2,7 @@ namespace solution-name.Test.Api;
 
 public partial class HostTests : WithApiTester<solution-name.Api.Program>
 {
+// #if (has-data-provider || implement-redis)
     [OneTimeSetUp]
     public async Task OneTimeSetUpAsync()
     {
@@ -12,9 +13,12 @@ public partial class HostTests : WithApiTester<solution-name.Api.Program>
 // #elif implement-postgres
         await Test.MigratePostgresDataAsync<TestData>(["no-data.seed.yaml"], DbMigration.ConfigureMigrationArgs).ConfigureAwait(false);
 // #endif
+// #if implement-redis
         await Test.ClearFusionCacheAsync().ConfigureAwait(false);
+// #endif
     }
 
+// #endif
     [Test]
     public void Swagger_UI()
     {
@@ -63,7 +67,9 @@ public partial class HostTests : WithApiTester<solution-name.Api.Program>
 // #if refdata-enabled
             "$.entries.reference-data-orchestrator",
 // #endif
+// #if implement-redis
             "$.entries['StackExchange.Redis']",
+// #endif
 // #if implement-sqlserver
             "$.entries.SqlServer"
 // #elif implement-cosmos

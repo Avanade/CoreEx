@@ -13,8 +13,10 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
     {
         _serviceBusConnectionString = await AspireTesterBase.GetConnectionStringAsync(app, "ServiceBus").ConfigureAwait(false)
             ?? throw new InvalidOperationException("The ServiceBus resource has no connection string.");
+
         _productsConnectionString = await AspireTesterBase.GetConnectionStringAsync(app, "Postgres").ConfigureAwait(false)
             ?? throw new InvalidOperationException("The Postgres resource has no connection string.");
+
         _shoppingConnectionString = await AspireTesterBase.GetConnectionStringAsync(app, "SqlServer").ConfigureAwait(false)
             ?? throw new InvalidOperationException("The SqlServer resource has no connection string.");
 
@@ -61,12 +63,12 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         var product = Test.Http<Product>(_productsApi)
             .Run(HttpMethod.Post, "/api/products", new Product { Sku = "YETI-ASR-LR-XO-90", Text = "Yeti ASR LT XO/90", Price = 7900m, SubCategoryCode = "XC", UnitOfMeasureCode = "EA", Tags = ["cross-country", "full-suspension"]}, r => r.WithIdempotencyKey())
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         product = Test.Http<Product>(_productsApi)
             .Run(HttpMethod.Post, $"/api/products/{product.Id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         Test.Checkpoint("Arrange: Adjust the quantity-on-hand for the new Product so we can sell it.");
 
@@ -94,14 +96,14 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
                 ShippingAddress = new Contoso.Customers.Contracts.Address { Street1 = "42 Wallaby Way", City = "Sydney", State = "NSW", PostCode = "2000" }
             }, r => r.WithIdempotencyKey())
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         Test.Checkpoint("Act: Create a new Basket for the Customer; the Customer is validated in real-time (via the Customers API) and the shipping address is defaulted from it.");
 
         var basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/customers/{customer.Id}/baskets", r => r.WithIdempotencyKey())
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         basket.CustomerId.Should().Be(customer.Id);
         basket.ShippingAddress.Should().NotBeNull();
@@ -121,19 +123,19 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/items", new BasketItemAddRequest { ProductId = 28.ToGuid().ToString(), Quantity = 1m }, r => r.WithIdempotencyKey())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/items", new BasketItemAddRequest { ProductId = 32.ToGuid().ToString(), Quantity = 1.5m }, r => r.WithIdempotencyKey())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         Test.Checkpoint("Act: Apply a discount to the Basket");
 
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Put, $"/api/baskets/{basket.Id}/apply-discount/SAVE10")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         basket.Pricing.Should().NotBeNull();
         basket.Pricing.DiscountPercentage.Should().Be(10m);
@@ -151,7 +153,7 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Put, $"/api/baskets/{basket.Id}/shipping-address", address)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         basket.ShippingAddress.Should().NotBeNull();
         basket.ShippingAddress.Street1.Should().Be("123 Main St");
@@ -163,14 +165,14 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/items", new BasketItemAddRequest { ProductId = product.Id, Quantity = 1m }, r => r.WithIdempotencyKey())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         Test.Checkpoint("Act: Checkout the Basket.");
 
         basket = Test.Http<Basket>(_shoppingApi)
             .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/checkout")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         basket.StatusCode.Should().Be(BasketStatus.CheckedOut);
 
@@ -208,5 +210,5 @@ public partial class E2ETest : WithAspireTester<Projects.Contoso_Aspire>
     private async Task<Movement[]> GetMovementsAsync(string referenceId) => (await Test.Http<Movement[]>(_productsApi)
         .RunAsync(HttpMethod.Get, "/api/inventory/movements", r => r.WithQuery($"referenceid eq '{referenceId}'")).ConfigureAwait(false))
         .AssertOK()
-        .Value!;
+        .RequiredValue;
 }

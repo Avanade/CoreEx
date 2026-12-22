@@ -267,6 +267,7 @@ public class CollectionRuleTests
         // Path must be "tags[2]" — NOT "tags[2].value".
         var pv = Validator.Create<PersonWithTags>()
             .HasProperty(p => p.Tags, c => c.Collection(c => c.WithItemValidator(v => v.MaximumLength(4))));
+
         var p = new PersonWithTags { Tags = ["ok", "fine", "toolong"] };
         pv.ValidateAsError(p, "tags[2]", "must not exceed 4 character(s) in length.");
     }
@@ -278,6 +279,7 @@ public class CollectionRuleTests
         var av = Validator.Create<Address>().HasProperty(p => p.Street, c => c.Mandatory().MaximumLength(20));
         var pv = Validator.Create<Person>()
             .HasProperty(p => p.Addresses, c => c.Collection(c => c.WithItemValidator(av)));
+
         var p = new Person
         {
             Id = "1",

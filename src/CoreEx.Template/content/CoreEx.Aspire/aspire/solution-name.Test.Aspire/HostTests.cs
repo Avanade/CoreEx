@@ -12,8 +12,10 @@ public class HostTests : WithAspireTester<Projects.solution-name-underscore_Aspi
         await app.MigratePostgresDataAsync<TestData>("Postgres", ["no-data.seed.yaml"], DbMigration.ConfigureMigrationArgs);
 // #endif
 
+// #if implement-redis
         // Clear the Redis cache.
         await app.ClearRedisCacheAsync("redis");
+// #endif
 
 // #if implement-servicebus
         // Reset the Azure Service Bus queues and topics/subscriptions to an initial state (see the Test.Common ServiceBus).

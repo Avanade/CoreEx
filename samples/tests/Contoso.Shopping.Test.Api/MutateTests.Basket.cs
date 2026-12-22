@@ -18,7 +18,7 @@ public partial class MutateTests
             .Run(HttpMethod.Post, $"/api/customers/{CustomerWithAddressId}/baskets", requestModifier: r => r.WithCorrelationId(Guid.NewGuid().ToString()))
             .AssertCreated()
             .AssertLocationHeader(b => new Uri($"/api/baskets/{b!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         _mockHttpCustomerWithAddress.Verify();
 
@@ -40,7 +40,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.created.v1"))
             .Run(HttpMethod.Post, $"/api/customers/{CustomerNoAddressId}/baskets")
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         _mockHttpCustomerNoAddress.Verify();
 
@@ -117,7 +117,7 @@ public partial class MutateTests
         var v = Test.Http<Basket>()
             .Run(HttpMethod.Get, $"/api/baskets/{3006.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         v.Pricing.Should().NotBeNull();
         v.Pricing.DiscountCouponCode.Should().BeNull();
@@ -129,7 +129,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.updated.v1"))
             .Run(HttpMethod.Put, $"/api/baskets/{v.Id}/apply-discount/SAVE10")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         v.Pricing.Should().NotBeNull();
         v.Pricing.DiscountCouponCode.Should().Be("SAVE10");
@@ -151,7 +151,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents()
             .Run(HttpMethod.Post, $"/api/customers/{CustomerNoAddressId}/baskets")
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         v.ShippingAddress.Should().BeNull();
 
@@ -168,7 +168,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.updated.v1"))
             .Run(HttpMethod.Put, $"/api/baskets/{v.Id}/shipping-address", address)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         v.ShippingAddress.Should().NotBeNull();
         v.ShippingAddress.Should().BeEquivalentTo(address);
@@ -184,7 +184,7 @@ public partial class MutateTests
             .ExpectSqlServerOutboxEvents(e => e.AssertWithValue("contoso", "contoso.shopping.basket.updated.v1"))
             .Run(HttpMethod.Put, $"/api/baskets/{v.Id}/shipping-address")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         v.ShippingAddress.Should().BeNull();
     }
@@ -209,7 +209,7 @@ public partial class MutateTests
         var v = Test.Http<Basket>()
             .Run(HttpMethod.Get, $"/api/baskets/{3007.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         v.StatusCode.Should().Be(BasketStatus.Active);
 
@@ -223,7 +223,7 @@ public partial class MutateTests
                                                .AssertMetadata("contoso-products", "contoso.products.reservation.confirm", v.Id))
             .Run(HttpMethod.Post, $"/api/baskets/{v.Id}/checkout", requestModifier: r => r.WithCorrelationId(Guid.NewGuid().ToString()))
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Assert - the inventory reservation endpoint should have been called with the expected request body.
         _mockHttpReserveRequest.Verify();
@@ -294,7 +294,7 @@ public partial class MutateTests
         var v = Test.Http<Basket>()
             .Run(HttpMethod.Get, $"/api/baskets/{id}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         v.StatusCode.Should().Be(BasketStatus.Active);
     }

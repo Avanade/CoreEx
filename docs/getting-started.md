@@ -127,7 +127,7 @@ Make sure Podman (or Docker) is running, then paste the following. `/coreex-boot
 ```
 /coreex-bootstrap
 
-Base name Avanade.Hr.People. New domain: PostgreSQL, Azure Service Bus with the transactional outbox, reference data enabled, no Domain layer, no ROP. Do not add any hosts yet; they come later.
+Base name Avanade.Hr.People. New domain: PostgreSQL, Redis, Azure Service Bus with the transactional outbox, reference data enabled, no Domain layer, no ROP. Do not add any hosts yet; they come later.
 
 Podman is already running. Start the docker-compose infrastructure, apply the database and run CodeGen, then build the solution.
 ```
@@ -182,6 +182,7 @@ If your project requires a different shape, the full `coreex` option set is:
 | `--outbox-enabled` | `true` · `false` | `true` | Transactional outbox — commit events atomically with database writes |
 | `--refdata-enabled` | `true` · `false` | `true` | Enables reference-data support; add `coreex-codegen` separately to generate it from `ref-data.yaml` |
 | `--rop-enabled` | `true` · `false` | `false` | Railway-oriented programming — services return `Result`/`Result<T>` |
+| `--cache-provider` | `Redis` · `InMemory` | `Redis` | `InMemory` drops Redis (no `redis-cache` container) and uses process-local caching/coordination with a start-up warning; only for intentionally single-instance hosts. Pass the same value to `coreex-api`, `coreex-subscribe` and `coreex-aspire` |
 
 > **Need a DDD Domain layer?** `coreex` does not scaffold `Domain` directly — run `dotnet new coreex-domain` afterwards to add it as a separate project, wire it into the solution with `dotnet sln <name>.slnx add src/<name>.Domain`, and add a project reference from `Application` to the new `Domain` project: `dotnet add src/<name>.Application/<name>.Application.csproj reference src/<name>.Domain/<name>.Domain.csproj`. Without that last step, Application-layer code cannot use the aggregate types at all. Only add a Domain layer when the entity has real invariants to enforce (state machines, cross-property rules) — most CRUD-style entities don't need it.
 
@@ -211,11 +212,11 @@ Add an API host to the solution — it does not exist yet.
 
 Use the coreex-api-e2e skill to add a new Employee entity end-to-end with the following properties:
   - FirstName (string)
-  - NickName (string) - optional
+  - NickName (string) - optional.
   - LastName (string)
-  - Email (string) - required, unique (lowercase), must be a valid email address, immutbale once set.
+  - Email (string) - required, unique (lowercase), must be a valid email address, immutable once set.
   - Gender (reference data)
-  - Salary (decimal)
+  - Salary (decimal) - greater than zero.
   - DateOfBirth (DateOnly) - must be at least 16 years of age.
 
 Operations needed: Get, Create, Update (and Patch), Delete (logical delete).

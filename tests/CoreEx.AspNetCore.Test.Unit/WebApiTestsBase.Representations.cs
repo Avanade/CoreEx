@@ -131,6 +131,7 @@ partial class WebApiTestsBase<TWebApi, TResult>
         object explicitResult = typeof(TResult) == typeof(Microsoft.AspNetCore.Mvc.IActionResult)
             ? new Microsoft.AspNetCore.Mvc.ContentResult { Content = "explicit", ContentType = "text/example" }
             : Microsoft.AspNetCore.Http.Results.Content("explicit", "text/example");
+
         using var services = new ServiceCollection().BuildServiceProvider();
         var webApi = ActivatorUtilities.CreateInstance<TWebApi>(services);
         webApi.DefaultJsonMediaType = _specializedMediaType;

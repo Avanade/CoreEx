@@ -150,6 +150,7 @@ public class ServiceBusTracingTests
         using var activity = new Activity("host").Start();
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(messageId: "message", correlationId: "business-correlation",
             subject: "subject", sessionId: "session", deliveryCount: 2, enqueuedTime: new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+
         message.EnrichReceiveActivity();
         activity.GetTagItem("messaging.message.id").Should().Be("message");
         activity.GetTagItem("messaging.message.conversation_id").Should().Be("business-correlation");

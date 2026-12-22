@@ -21,7 +21,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents()
             .Run(HttpMethod.Post, _brandsUrl, new Brand { Code = code, Text = $"Brand {code}" })
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
     /// <summary>
     /// Creates a new brand with the specified <paramref name="code"/> and activates it.
@@ -33,14 +33,14 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents()
             .Run(HttpMethod.Post, $"{_brandsUrl}/{b.Id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
     }
 
     private Brand[] GetBrands(bool includeInactive = false)
         => Test.Http<Brand[]>()
             .Run(HttpMethod.Get, includeInactive ? $"{_brandsUrl}?$inactive=true" : _brandsUrl)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
     #region Get
 
@@ -120,7 +120,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .Run(HttpMethod.Post, _brandsUrl, new Brand { Code = "CREATE-OK", Text = "Create OK", SortOrder = 5 })
             .AssertCreated()
             .AssertLocationHeader(r => new Uri($"{_brandsUrl}/{r!.Id}", UriKind.Relative))
-            .Value!;
+            .RequiredValue;
 
         b.Code.Should().Be("CREATE-OK");
         b.Text.Should().Be("Create OK");
@@ -149,14 +149,14 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents()
             .Run(HttpMethod.Post, _brandsUrl, b, requestModifier: r => r.WithIdempotencyKey(ik))
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         // Assert - repeat with the same idempotency key; same result and no further event emitted.
         var v2 = Test.Http<Brand>()
             .ExpectNoPostgresOutboxEvents()
             .Run(HttpMethod.Post, _brandsUrl, b, requestModifier: r => r.WithIdempotencyKey(ik))
             .AssertCreated()
-            .Value!;
+            .RequiredValue;
 
         ObjectComparer.Assert(v1, v2);
     }
@@ -215,7 +215,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents(e => e.AssertWithValue("contoso", "contoso.products.brand.updated.v1"))
             .Run(HttpMethod.Patch, $"{_brandsUrl}/{b.Id}", new { text = "Patched Text", sortOrder = 9 }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Id.Should().Be(b.Id);
         u.Code.Should().Be(b.Code);
@@ -279,7 +279,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents()
             .Run(HttpMethod.Patch, $"{_brandsUrl}/{b.Id}", new { code = "PATCH-CODE-CHANGED", text = "Code Retained" }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Code.Should().Be("PATCH-CODE");
         u.Text.Should().Be("Code Retained");
@@ -295,7 +295,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents()
             .Run(HttpMethod.Patch, $"{_brandsUrl}/{b.Id}", new { isInactive = false, text = "Still Inactive" }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.IsInactive.Should().BeTrue();
         u.Text.Should().Be("Still Inactive");
@@ -311,7 +311,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectNoPostgresOutboxEvents()
             .Run(HttpMethod.Patch, $"{_brandsUrl}/{b.Id}", new { }, requestModifier: r => r.WithIfMatch(b.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.ETag.Should().Be(b.ETag);
         u.Text.Should().Be(b.Text);
@@ -368,7 +368,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents(e => e.AssertWithValue("contoso", "contoso.products.brand.updated.v1"))
             .Run(HttpMethod.Put, $"{_brandsUrl}/{b.Id}", new { code = b.Code, text = "Put Text", sortOrder = 9 }, requestModifier: r => r.WithIfMatch(b.ETag))
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Id.Should().Be(b.Id);
         u.Code.Should().Be(b.Code);
@@ -394,7 +394,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents()
             .Run(HttpMethod.Put, $"{_brandsUrl}/{b.Id}", new { code = "PUT-IGNORED-CHANGED", text = "Retained", isInactive = false }, requestModifier: r => r.WithIfMatch(b.ETag))
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Code.Should().Be("PUT-IGNORED");
         u.IsInactive.Should().BeTrue();
@@ -411,7 +411,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectNoPostgresOutboxEvents()
             .Run(HttpMethod.Put, $"{_brandsUrl}/{b.Id}", new { code = b.Code, text = b.Text, sortOrder = b.SortOrder }, requestModifier: r => r.WithIfMatch(b.ETag))
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.ETag.Should().Be(b.ETag);
     }
@@ -438,7 +438,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents(e => e.AssertWithValue("contoso", "contoso.products.brand.activated.v1"))
             .Run(HttpMethod.Post, $"{_brandsUrl}/{b.Id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         a.IsInactive.Should().BeFalse();
         a.ETag.Should().NotBe(b.ETag);
@@ -457,7 +457,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectNoPostgresOutboxEvents()
             .Run(HttpMethod.Post, $"{_brandsUrl}/{b.Id}/activate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         a.IsInactive.Should().BeFalse();
         a.ETag.Should().Be(b.ETag);
@@ -486,7 +486,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectPostgresOutboxEvents(e => e.AssertWithValue("contoso", "contoso.products.brand.deactivated.v1"))
             .Run(HttpMethod.Post, $"{_brandsUrl}/{b.Id}/deactivate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         d.IsInactive.Should().BeTrue();
         d.ETag.Should().NotBe(b.ETag);
@@ -506,7 +506,7 @@ public class RefDataMutateTests : WithApiTester<Contoso.Products.Api.Program>
             .ExpectNoPostgresOutboxEvents()
             .Run(HttpMethod.Post, $"{_brandsUrl}/{b.Id}/deactivate")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         d.IsInactive.Should().BeTrue();
         d.ETag.Should().Be(b.ETag);

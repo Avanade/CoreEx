@@ -13,8 +13,10 @@ public static class CosmosClientInstrumentationExtensions
     {
         var registration = services.LastOrDefault(s => s.ServiceType == typeof(CosmosClient) && !s.IsKeyedService)
             ?? throw new InvalidOperationException("Register the Cosmos client before configuring background instrumentation.");
+
         var factory = registration.ImplementationFactory
             ?? throw new InvalidOperationException("The Cosmos client must be registered using a factory before configuring background instrumentation.");
+
         if (registration.Lifetime != ServiceLifetime.Singleton)
             throw new InvalidOperationException("The Cosmos client must be registered as a singleton.");
 

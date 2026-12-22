@@ -169,7 +169,7 @@ var v = Test.Http<Basket>()
         .AssertMetadata("contoso-products", "contoso.products.reservation.confirm", basket.Id))
     .Run(HttpMethod.Post, $"/api/baskets/{basket.Id}/checkout")
     .AssertOK()
-    .Value!;
+    .RequiredValue;
 
 _mockHttpReserveRequest.Verify(); // Confirms the mock was actually called.
 ```

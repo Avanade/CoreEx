@@ -8,7 +8,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query = "{ products { edges { node { id sku } } } }" })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         r.GetProperty("data").GetProperty("products").GetProperty("edges").GetArrayLength().Should().Be(25);
     }
@@ -24,7 +24,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
                 variables = new { where = new { sku = new { startsWith = "spec" } }, orderBy = new[] { new { text = "DESC" } }, first = 10 }
             })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         var gqlProducts = gql.GetProperty("data").GetProperty("products").GetProperty("edges");
 
@@ -32,7 +32,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var rest = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$filter=startswith(Sku, 'spec')&$orderby=text desc&$fields=sku,text")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Assert: same rows, same order, same (sku/text-only) field shape via both bridges.
         gqlProducts.GetArrayLength().Should().Be(rest.Length);
@@ -52,7 +52,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query = "{ product(id: \"" + 1.ToGuid() + "\") { sku text } }" })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         var product = r.GetProperty("data").GetProperty("product");
         product.GetProperty("sku").GetString().Should().Be("YETI-ASR-C2-2025");
@@ -68,14 +68,16 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
                 query = "{ products(where: {price: {ge: 99, lt: 130}}) { edges { node { sku price description } } } }"
             })
             .AssertOK()
-            .Value;
+            .RequiredValue;
+
         graphql.TryGetProperty("errors", out _).Should().BeFalse();
 
         var edges = graphql.GetProperty("data").GetProperty("products").GetProperty("edges");
         var rest = Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, "/api/products?$filter=price ge 99 and price lt 130")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
+
         edges.GetArrayLength().Should().Be(rest.Length).And.Be(2);
         for (var i = 0; i < rest.Length; i++)
         {
@@ -92,7 +94,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query = "{ product(id: \"" + Guid.Empty + "\") { sku } }" })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         r.TryGetProperty("errors", out var errors).Should().BeTrue();
         errors.GetArrayLength().Should().BeGreaterThan(0);
@@ -105,7 +107,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query = "{ products { edges { node { id nope } } } }" })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         r.TryGetProperty("errors", out var errors).Should().BeTrue();
         errors.GetArrayLength().Should().BeGreaterThan(0);
@@ -123,7 +125,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query, operationName = "IntrospectionQuery" })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         r.TryGetProperty("errors", out _).Should().BeFalse("a standard client introspection handshake must not fail");
 
@@ -141,7 +143,7 @@ public partial class ReadTests : WithApiTester<Contoso.Products.Api.Program>
         var r = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query = "{ __type(name: \"ProductLite\") { name kind fields { name } } }" })
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         var type = r.GetProperty("data").GetProperty("__type");
         type.GetProperty("name").GetString().Should().Be("ProductLite");

@@ -175,6 +175,7 @@ public class NativeMessageConversionTests
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(
             body: BinaryData.FromString("""{"specversion":"1.0","id":"id","type":"test","source":"urn:test","data":42}"""),
             contentType: "application/cloudevents+json");
+
         message.IsCloudEvent().Should().BeTrue();
         message.ToCloudEvent().Id.Should().Be("id");
     }
@@ -184,6 +185,7 @@ public class NativeMessageConversionTests
     {
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{}"), messageId: "id", subject: "test", contentType: "application/json",
             properties: new Dictionary<string, object> { ["ce_specversion"] = "1.0", ["ce_source"] = "urn:test" });
+
         message.ToCloudEvent().Time.Should().BeNull();
     }
 
@@ -213,6 +215,7 @@ public class NativeMessageConversionTests
                 subject: "deleted",
                 contentType: contentType,
                 properties: new Dictionary<string, object> { ["ce_specversion"] = "1.0", ["ce_source"] = "urn:test" });
+
             var explicitlyTypedJsonEmpty = jsonMessage.ToCloudEvent(CloudNative.CloudEvents.ContentMode.Binary);
             explicitlyTypedJsonEmpty.Data.Should().BeNull();
             explicitlyTypedJsonEmpty.EncodeToJsonElement().TryGetProperty("data", out _).Should().BeFalse();
@@ -228,6 +231,7 @@ public class NativeMessageConversionTests
             messageId: "id",
             subject: "test",
             properties: new Dictionary<string, object> { ["ce_specversion"] = "1.0", ["ce_source"] = "urn:test" });
+
         var decoded = message.ToCloudEvent(CloudNative.CloudEvents.ContentMode.Binary);
         var structured = decoded.EncodeToJsonElement();
         structured.GetProperty("data_base64").GetString().Should().Be(Convert.ToBase64String(body));
@@ -262,6 +266,7 @@ public class NativeMessageConversionTests
     {
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{}"), contentType: "application/json",
             properties: new Dictionary<string, object> { ["ce_specversion"] = version });
+
         Action convert = () => message.ToCloudEvent();
         convert.Should().Throw<NotSupportedException>();
     }
@@ -299,6 +304,7 @@ public class NativeMessageConversionTests
             body: BinaryData.FromString("""{"specversion":"1.0","id":"body-id","type":"body-type","source":"urn:body","data":42}"""),
             messageId: "broker-id", subject: "broker-type", contentType: "application/cloudevents+json; charset=utf-8",
             properties: new Dictionary<string, object> { ["ce_specversion"] = "unsupported", ["ce_source"] = "urn:duplicate" });
+
         var envelope = message.ToCloudEvent();
         envelope.Id.Should().Be("body-id");
         envelope.Type.Should().Be("body-type");
@@ -310,6 +316,7 @@ public class NativeMessageConversionTests
     {
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("{}"), messageId: "id", subject: "type", contentType: "application/json",
             properties: new Dictionary<string, object> { ["ce_specversion"] = "1.0" });
+
         Action receive = () => message.ToCloudEvent();
         receive.Should().Throw<InvalidOperationException>();
         var envelope = new CloudNative.CloudEvents.CloudEvent { Id = "id", Type = "type", Data = BinaryData.FromString("{}") };

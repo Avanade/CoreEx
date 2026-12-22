@@ -18,6 +18,6 @@ public partial class MovementMutateTests
             .ExpectNoSqlServerOutboxEvents()
             .Run(HttpMethod.Post, $"/api/inventory/reservation/{referenceId}/confirm")
             .AssertNotFound()
-            .Value!.ErrorCode.Should().Be("pending-reservation-not-found");
+            .RequiredValue.ErrorCode.Should().Be("pending-reservation-not-found");
     }
 }

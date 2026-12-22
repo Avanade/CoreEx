@@ -15,24 +15,27 @@ public partial class E2ETest
                 CustomerTypeCode = "IND",
                 ContactMethodCode = "EM"
             }, r => r.WithIdempotencyKey())
-            .AssertCreated().Value ?? throw new InvalidOperationException("The Customers API returned no customer.");
+            .AssertCreated().RequiredValue;
 
         var customerId = customer.Id ?? throw new InvalidOperationException("The created customer has no identifier.");
         customer.FirstName = "Updated";
         customer = Test.Http<Contoso.Customers.Contracts.Customer>(_customersApi)
             .Run(HttpMethod.Put, $"/api/customers/{customerId}", customer, r => r.WithIfMatch(customer.ETag))
-            .AssertOK().Value ?? throw new InvalidOperationException("The Customers API returned no updated customer.");
+            .AssertOK().RequiredValue;
+
         Test.Http(_customersApi).Run(HttpMethod.Delete, $"/api/customers/{customerId}").AssertNoContent();
 
         Test.Checkpoint("Act: Create, update, activate, deactivate and delete reference data; its outbox uses the separate ref-data container.");
         const string refDataUrl = "/api/refdata/customer-types";
         var refData = Test.Http<Contoso.Customers.Contracts.CustomerType>(_customersApi)
             .Run(HttpMethod.Post, refDataUrl, new Contoso.Customers.Contracts.CustomerType { Code = $"RELAY-{Runtime.NewId()[..8]}", Text = "Relay E2E" })
-            .AssertCreated().Value ?? throw new InvalidOperationException("The Customers API returned no customer type.");
+            .AssertCreated().RequiredValue;
+
         var refDataId = refData.Id ?? throw new InvalidOperationException("The customer type has no identifier.");
         refData = Test.Http<Contoso.Customers.Contracts.CustomerType>(_customersApi)
             .Run(HttpMethod.Patch, $"{refDataUrl}/{refDataId}", new { text = "Relay E2E updated" }, r => r.WithIfMatch(refData.ETag).WithMergePatchJsonContentType())
-            .AssertOK().Value ?? throw new InvalidOperationException("The Customers API returned no updated customer type.");
+            .AssertOK().RequiredValue;
+
         Test.Http(_customersApi).Run(HttpMethod.Post, $"{refDataUrl}/{refDataId}/activate").AssertOK();
         Test.Http(_customersApi).Run(HttpMethod.Post, $"{refDataUrl}/{refDataId}/deactivate").AssertOK();
         Test.Http(_customersApi).Run(HttpMethod.Delete, $"{refDataUrl}/{refDataId}").AssertNoContent();

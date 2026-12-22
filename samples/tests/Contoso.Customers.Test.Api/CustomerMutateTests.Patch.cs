@@ -18,7 +18,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{4.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Act/Assert.
         Test.Http()
@@ -33,7 +33,7 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{4.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Act/Assert.
         Test.Http()
@@ -49,14 +49,14 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{5.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Act/Assert.
         var u = Test.Http<Customer>()
             .ExpectCosmosDbOutboxEvents(e => e.AssertWithValue("contoso", "contoso.customers.customer.updated.v1"))
             .Run(HttpMethod.Patch, $"/api/customers/{c.Id}", new { lastName = "Patched" }, requestModifier: r => r.WithIfMatch(c.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.LastName.Should().Be("Patched");
         u.ETag.Should().NotBe(c.ETag);
@@ -75,14 +75,14 @@ public partial class CustomerMutateTests : WithApiTester<Contoso.Customers.Api.P
         var c = Test.Http<Customer>()
             .Run(HttpMethod.Get, $"/api/customers/{6.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Act/Assert. An empty merge patch has no changes - put() is never invoked, so no event is published and the ETag/ChangeLog stay untouched.
         var u = Test.Http<Customer>()
             .ExpectNoCosmosDbOutboxEvents()
             .Run(HttpMethod.Patch, $"/api/customers/{c.Id}", new { }, requestModifier: r => r.WithIfMatch(c.ETag).WithMergePatchJsonContentType())
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.ETag.Should().Be(c.ETag);
         u.ChangeLog.Should().BeNull(); // Raw-seeded row (never went through Create/Update) - no changeLog was ever written, and this no-op patch must not add one either.

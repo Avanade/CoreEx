@@ -135,6 +135,7 @@ public class DictionaryRuleTests
         // Path must be "values.post" — NOT "values.post.value".
         var pv = Validator.Create<PersonWithValues>()
             .HasProperty(p => p.Values, c => c.Dictionary(c => c.WithValueValidator(v => v.MaximumLength(4))));
+
         var p = new PersonWithValues
         {
             Values = new Dictionary<string, string> { { "home", "ok" }, { "post", "toolong" } }
@@ -149,6 +150,7 @@ public class DictionaryRuleTests
         var av = Validator.Create<Address>().HasProperty(p => p.Street, c => c.Mandatory().MaximumLength(20));
         var pv = Validator.Create<Person>()
             .HasProperty(p => p.Addresses, c => c.Dictionary(c => c.WithValueValidator(av)));
+
         var p = new Person
         {
             Addresses = new Dictionary<string, Address> { { "home", new Address { Street = "1 St" } }, { "post", new Address() } }

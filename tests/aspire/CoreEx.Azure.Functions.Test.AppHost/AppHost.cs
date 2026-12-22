@@ -35,6 +35,7 @@ var arguments = new[] { "start", "--no-build", "--port", "7099", "--functions", 
     "ImportInventoryJson", "ImportInventoryJsonl", "ImportInventoryCsvBatch", "ImportInventoryJsonBatch", "ImportInventoryJsonlBatch",
     "ImportCatalog", "CreateIdempotent", "CreateIdempotentRequired", "ReadIdempotencyCount", "ReleaseIdempotencyOperation",
     "StartContextProbe", "ContextProbeOrchestrator", "ContextProbeActivity", "ContextProbeFunctionOrchestrator", "ContextProbeFunctionActivity" };
+
 var functions = OperatingSystem.IsWindows()
     ? builder.AddExecutable("functions", "cmd.exe", functionDirectory, ["/c", "func", .. arguments])
     : builder.AddExecutable("functions", "func", functionDirectory, arguments);

@@ -78,6 +78,15 @@ Cosmos-backed adapters inject the typed `*CosmosDb` accessor instead of `*EfDb` 
 
 **Preserve mutation metadata across repository boundaries, including ROP and Domain mapping.** Use `dr.Map(value => SomeMapper.Map(value))` to transform the value while retaining `WasMutated`; never unwrap/cast away `DataResult` before Application makes mutation-dependent decisions. `Map` always transforms the value, including successful no-ops. Prefer the lambda for CoreEx mappers: their nullable-return method groups can infer a nullable destination despite `NotNullIfNotNull`. Implicit conversion to `T`, `.AsResult()` on a successful mutation result, or constructing `new DataResult<T>(mappedValue)` with the default `true` loses that information. For aggregates, report the whole parent/child operation, not an unrelated single-row flag; retain provider semantics and transaction commit handling. Reads remain unchanged.
 
+## Database Exception Handling
+
+Preserve the default exception translation provided by CoreEx persistence APIs. For relational EF operations, `EfDbInvoker` passes provider exceptions to the configured `IDatabase.HandleDbException`; let that behavior flow through rather than catching `DbUpdateException` or disabling `EfDbArgs.TransformException` for ordinary CRUD. If a distinct client-facing error contract is explicitly required, translate only the matching provider/constraint case and leave other failures unchanged. Enforce uniqueness in the database; a pre-check is racy and is not a substitute.
+
+```csharp
+public Task<DataResult<Contracts.Employee>> CreateAsync(Contracts.Employee value, CancellationToken cancellationToken = default)
+    => _ef.Employees.CreateAsync(value, cancellationToken);
+```
+
 ## CosmosDb
 
 For Cosmos domains there is **no EF Core `DbContext` or `EfDb`**. Instead, a typed `*CosmosDb` class extends `CosmosDb`, declares any shared container options, and exposes per-container accessors via `CosmosDbContainer<TModel>` / `CosmosDbMappedContainer<TValue,TModel,TMapper>`:
@@ -590,6 +599,7 @@ Always call `.ConfigureAwait(false)` on every `await` inside repository and adap
 - Do not hand-roll try-get/set caching around a `Result<T>` call, or cache failures — use `IHybridCache.GetOrCreateWithResultAsync<T>` (successes only); do not add `?? throw` null handling after `ToResultAsync<T>()` (it already fails on a null/empty body).
 - Do not conflate Application-level mapping (aggregate ↔ contract) with Infrastructure-level mapping (contract ↔ persistence model).
 - Do not write raw `DbContext` queries for standard CRUD — use the `EfDb` delegate methods.
+- Do not catch provider database exceptions or add constraint-name-specific translation around ordinary CoreEx CRUD by default — preserve CoreEx's exception translation; add custom mapping only for an explicitly required client-facing error contract.
 - Do not edit `*.g.cs` persistence or DbContext files directly — regenerate via the `*.Database` tooling project.
 - Do not add a mapper without ensuring the `<Domain>.Infrastructure.Mapping` namespace is in the Infrastructure `GlobalUsing.cs`; likewise ensure `CoreEx.Data.Querying` is present when adding a `QueryArgsConfig<TSelf>` query configuration class.
 - Do not mix EfDb flows — use the `...WithResultAsync` methods inside `Result<T>` pipelines and the plain `...Async` methods for exception flow; do not wrap a throwing `...Async` call to fake a `Result`.

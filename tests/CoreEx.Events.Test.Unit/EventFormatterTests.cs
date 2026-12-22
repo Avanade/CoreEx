@@ -357,6 +357,7 @@ public class EventFormatterTests
         var cloudEvent = new CloudEvent([
             CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.NativeName, CloudEventAttributeType.Boolean),
             CloudEventAttribute.CreateExtension(CloudEventExtensionAttributes.DataRefName, CloudEventAttributeType.UriReference)]);
+
         cloudEvent[CloudEventExtensionAttributes.NativeName] = true;
         cloudEvent[CloudEventExtensionAttributes.DataRefName] = new Uri("https://storage.example/events/order-123.json");
 

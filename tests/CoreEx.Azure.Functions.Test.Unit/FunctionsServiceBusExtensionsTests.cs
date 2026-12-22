@@ -15,6 +15,7 @@ public class FunctionsServiceBusExtensionsTests
         var message = validEnvelope
             ? ServiceBusModelFactory.ServiceBusReceivedMessage(body: outgoing.Body, messageId: outgoing.MessageId, subject: outgoing.Subject, contentType: outgoing.ContentType, properties: outgoing.ApplicationProperties)
             : ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("\"value\""), contentType: "application/json");
+
         var actions = new RecordingServiceBusMessageActions();
 
         await subscriber.FunctionReceiveAsync(message, actions, "queue");

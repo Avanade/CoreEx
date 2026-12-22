@@ -11,6 +11,7 @@ public class SqlServerCoreExMigrationTests : CoreExMigrationTestsBase
     {
         var configured = new ConfigurationBuilder().AddJsonFile("appsettings.unittest.json").Build().GetValue<string>("Aspire:Microsoft:Data:SqlClient:ConnectionString")
             ?? throw new InvalidOperationException("The SQL Server test connection string is missing.");
+
         return new SqlConnectionStringBuilder(configured) { InitialCatalog = databaseName, Pooling = false }.ConnectionString;
     }
 

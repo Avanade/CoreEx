@@ -154,7 +154,7 @@ Drive the flow from its real entry point over HTTP, then **poll** for the async 
 public async Task Checkout_ConfirmsReservation()
 {
     Test.Checkpoint("Act: Checkout the basket; this publishes the reservation request.");
-    var basket = Test.Http<Basket>("shopping-api").Run(HttpMethod.Post, $"/api/baskets/{basketId}/checkout").AssertOK().Value!;
+    var basket = Test.Http<Basket>("shopping-api").Run(HttpMethod.Post, $"/api/baskets/{basketId}/checkout").AssertOK().RequiredValue;
 
     Test.Checkpoint("Assert: Wait for the reservation to be confirmed through the outbox, Service Bus and Products Subscribe host.");
     var movements = await Test.EventuallyAsync(_ => GetMovementsAsync(basket.Id!),

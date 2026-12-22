@@ -79,6 +79,7 @@ public class ServiceBusFunctionsTests
             .WithTitle("coreex.functions.message.process")
             .WithKey(outcome)
             .WithSource(new Uri("urn:coreex:functions:test"));
+
         var outgoing = new EventFormatter().ConvertToCloudEvent(@event).ToServiceBusMessage();
         return ServiceBusModelFactory.ServiceBusReceivedMessage(body: outgoing.Body, messageId: outgoing.MessageId,
             subject: outgoing.Subject, contentType: outgoing.ContentType, properties: outgoing.ApplicationProperties.ToDictionary(x => x.Key, x => x.Value));

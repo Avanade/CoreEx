@@ -30,6 +30,11 @@ A CoreEx microservice for the `domain-name` domain.
 <!-- #if implement-servicebus -->
 - **Messaging:** Azure Service Bus (`CoreEx.Azure.Messaging.ServiceBus`)
 <!-- #endif -->
+<!-- #if implement-redis -->
+- **Cache provider:** Redis — FusionCache (L1 + Redis L2) and Redis-backed coordination/idempotency
+<!-- #else -->
+- **Cache provider:** InMemory — process-local cache and coordination/idempotency (no Redis); single-instance hosts only
+<!-- #endif -->
 
 ---
 
@@ -118,7 +123,9 @@ docker compose up -d   # Docker
 <!-- #if implement-cosmos -->
 | `cosmos-emulator` | 8081 (HTTPS) | Azure Cosmos DB (vNext) emulator — domain database and containers |
 <!-- #endif -->
-| `redis-cache` | 6379 | Redis — FusionCache distributed backplane |
+<!-- #if implement-redis -->
+| `redis-cache` | 6379 | Redis — FusionCache distributed backplane and coordination/idempotency store |
+<!-- #endif -->
 <!-- #if implement-servicebus -->
 | `servicebus-emulator` | 5672 (AMQP), 5300 (mgmt) | Azure Service Bus emulator |
 <!-- #endif -->
@@ -131,7 +138,11 @@ podman compose down
 ```
 
 <!-- #else -->
+<!-- #if implement-redis -->
 This solution is a facade (no local database). Start Redis for caching and the dashboard for telemetry:
+<!-- #else -->
+This solution is a facade (no local database) using in-memory caching. Start the dashboard for telemetry:
+<!-- #endif -->
 
 ```bash
 podman compose up -d
@@ -289,7 +300,7 @@ Unit tests in `tests/app-name.Test.Unit` are fast and isolated — no infrastruc
 Use the CoreEx templates from the solution root to add host projects, then register each host and its test project in the solution (templates do not modify the `.slnx`):
 
 ```bash
-dotnet new coreex-api       -n app-name.Api        --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__ --outbox-enabled __COREEX_OUTBOX_ENABLED__
+dotnet new coreex-api       -n app-name.Api        --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__ --outbox-enabled __COREEX_OUTBOX_ENABLED__ --cache-provider __COREEX_CACHE_PROVIDER__
 dotnet sln app-name.slnx add src/app-name.Api --solution-folder hosts
 dotnet sln app-name.slnx add tests/app-name.Test.Api --solution-folder tests
 ```
@@ -298,7 +309,7 @@ Add the other hosts the same way, passing only the options each template support
 
 ```bash
 dotnet new coreex-relay        -n app-name.Relay        --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__
-dotnet new coreex-subscribe    -n app-name.Subscribe    --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__ --outbox-enabled __COREEX_OUTBOX_ENABLED__
+dotnet new coreex-subscribe    -n app-name.Subscribe    --data-provider __COREEX_DATA_PROVIDER__ --refdata-enabled __COREEX_REFDATA_ENABLED__ --outbox-enabled __COREEX_OUTBOX_ENABLED__ --cache-provider __COREEX_CACHE_PROVIDER__
 dotnet new coreex-orchestrator -n app-name.Orchestrator
 ```
 

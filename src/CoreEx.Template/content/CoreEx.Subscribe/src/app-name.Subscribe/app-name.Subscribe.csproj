@@ -7,8 +7,10 @@
   <ItemGroup>
     <PackageReference Include="CoreEx.AspNetCore" />
     <PackageReference Include="CoreEx.AspNetCore.NSwag" />
+    <!--#if implement-redis-->
     <PackageReference Include="CoreEx.Caching.FusionCache" />
     <PackageReference Include="CoreEx.Redis" />
+    <!--#endif-->
     <!--#if implement-servicebus-->
     <PackageReference Include="CoreEx.Azure.Messaging.ServiceBus" />
     <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" />
@@ -24,11 +26,15 @@
     <PackageReference Include="CoreEx.Database.Postgres" />
     <PackageReference Include="Aspire.Azure.Npgsql" />
     <!--#endif-->
+    <!--#if implement-redis-->
     <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" />
+    <!--#endif-->
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <!--#if implement-redis-->
     <PackageReference Include="ZiggyCreatures.FusionCache.Backplane.StackExchangeRedis" />
     <PackageReference Include="ZiggyCreatures.FusionCache.Serialization.SystemTextJson" />
+    <!--#endif-->
   </ItemGroup>
   
   <ItemGroup>

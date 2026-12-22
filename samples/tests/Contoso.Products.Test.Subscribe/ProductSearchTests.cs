@@ -111,6 +111,7 @@ public class ProductSearchTests : WithApiTester<Contoso.Products.Subscribe.Progr
         {
             if (_concurrentSql is null)
                 return;
+
             using var scope = test.Services.CreateScope();
             scope.ServiceProvider.GetRequiredService<ProductsDbContext>().Database.ExecuteSqlRaw(_concurrentSql);
         };

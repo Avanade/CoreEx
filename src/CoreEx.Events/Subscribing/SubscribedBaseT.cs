@@ -26,6 +26,7 @@ public abstract class SubscribedBase<TValue> : SubscribedBase
                 Result<TValue> r = vr.HasErrors
                     ? new EventSubscriberReceiveException("An error occurred in the event subscriber while validating the deserialized value.", InvalidDataHandling ?? args.Owner!.InvalidDataHandling, vr.ToResult().Error)
                     : Result.Ok(v);
+
                 return r;
             })
             .ThenAsAsync(async v => await OnReceiveAsync(v, @event, args, cancellationToken).ConfigureAwait(false));

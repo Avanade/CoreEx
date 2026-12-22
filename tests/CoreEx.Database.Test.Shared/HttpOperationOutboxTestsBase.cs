@@ -198,6 +198,7 @@ public abstract class HttpOperationOutboxTestsBase
             var options = CoreEx.AspNetCore.Publishing.WebApiPublishOptions.Create(new Submission("proof"))
                 .WithOperationOptions(new CoreEx.AspNetCore.Publishing.WebApiPublishOperationOptions { Key = key })
                 .WithEvent(message => message.WithKey("proof-partition"));
+
             if (explicitPublisher)
                 options.WithPublisher(sp => sp.GetRequiredService<CoreEx.Events.Publishing.IEventPublisher>());
 

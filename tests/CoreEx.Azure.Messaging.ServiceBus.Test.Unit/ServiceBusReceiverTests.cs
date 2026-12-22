@@ -205,6 +205,7 @@ public class ServiceBusReceiverTests : WithGenericTester<EntryPoint>
         var configuration = test.Services.GetRequiredService<IConfiguration>();
         var connectionString = configuration.GetConnectionString("ServiceBus") ?? configuration["Aspire:Azure:Messaging:ServiceBus:ConnectionString"]
             ?? throw new InvalidOperationException("The Service Bus connection string is missing.");
+
         var admin = new global::Azure.Messaging.ServiceBus.Administration.ServiceBusAdministrationClient(UnitTestExExtensions.CreateAzureServiceBusAdminConnectionString(connectionString));
         var queue = $"cancellation-{Guid.NewGuid():N}";
         await admin.CreateQueueAsync(queue).ConfigureAwait(false);
@@ -349,6 +350,7 @@ public class ServiceBusReceiverTests : WithGenericTester<EntryPoint>
         publisher.Add(queue,
             EventData.CreateEventWith(new Subscribers.Product { Id = 109, Sku = "SKU-109.1" }, "Created"),
             EventData.CreateEventWith(new Subscribers.Product { Id = 109, Sku = "SKU-109.2" }, "Created"));
+
         await publisher.PublishAsync();
 
         var options = ServiceBusReceiverOptions.CreateForQueue(queue);

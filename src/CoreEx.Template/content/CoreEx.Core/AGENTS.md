@@ -76,6 +76,11 @@ Database and CodeGen utilities are separate add-on templates (exact commands are
 <!-- #else -->
 - **Messaging:** None configured
 <!-- #endif -->
+<!-- #if implement-redis -->
+- **Cache provider:** Redis -- FusionCache (in-memory L1 + Redis L2 with backplane) for caching/reference data, and `CoreEx.Redis` coordination/idempotency; safe across multiple instances
+<!-- #else -->
+- **Cache provider:** InMemory -- no Redis (no `redis-cache` container); Api/Subscribe hosts use process-local `MemoryOnlyHybridCache` and `AddInMemoryCoordination()`, which log a start-up warning. Only for intentionally single-instance hosts (or solutions with no host needing a cache): cache entries, leases and idempotency records are not shared across instances/replicas and are lost on restart. Switch to Redis (record it here and add the `redis-cache` container) before scaling out or when a capability such as Functions idempotency needs cross-instance state
+<!-- #endif -->
 
 ---
 

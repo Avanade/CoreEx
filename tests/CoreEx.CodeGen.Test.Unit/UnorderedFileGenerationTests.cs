@@ -26,6 +26,7 @@ public class UnorderedFileGenerationTests
             global using System.Text;
             global using System.Text.RegularExpressions;
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Runtime.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -127,10 +128,12 @@ public class UnorderedFileGenerationTests
             .And.Contain("FileCardinality.OneOrMore")
             .And.Contain("FileRecordPosition.First")
             .And.Contain("FileRecordPosition.Last");
+
         var dispatch = System.IO.File.ReadAllText(Path.Combine(output, "MixedHandlerBase.g.cs"));
         dispatch.Should().Contain("MixedAlpha => OnExecuteAlphaAsync(args.As<MixedAlpha>(), cancellationToken)")
             .And.Contain("MixedBeta => OnValidateBetaAsync(args.As<MixedBeta>(), cancellationToken)")
             .And.NotContain("(MixedAlpha)").And.NotContain("(MixedBeta)");
+
         var starter = Path.Combine(output, "MixedHandler.cs");
         System.IO.File.AppendAllText(starter, "\n// Preserved application implementation.\n");
         await FileGenerationBatch.GenerateAsync(Args(unchanged: true));
@@ -166,6 +169,7 @@ public class UnorderedFileGenerationTests
             structure:
               root: { record: Alpha, cardinality: Many }
             """));
+
         var action = () => FileGenerationBatch.GenerateAsync(Args());
         await action.Should().ThrowAsync<CodeGenException>();
         Directory.Exists(Path.Combine(_runtime, "Files")).Should().BeFalse();
@@ -216,6 +220,7 @@ public class UnorderedFileGenerationTests
               properties:
               - { name: Text, csv: { index: 0 } }
             """);
+
         var action = () => FileGenerationBatch.GenerateAsync(Args());
         await action.Should().ThrowAsync<CodeGenException>();
     }
@@ -235,6 +240,7 @@ public class UnorderedFileGenerationTests
               properties:
               - { name: Text, csv: { index: 0 } }
             """);
+
         Write("nested-file.yaml", """
             name: Nested
             version: r1
@@ -258,6 +264,7 @@ public class UnorderedFileGenerationTests
               properties:
               - { name: Text, csv: { index: 1 } }
             """);
+
         await FileGenerationBatch.GenerateAsync(Args());
         System.IO.File.WriteAllText(Path.Combine(_runtime, "MixedContext.cs"), """
             namespace Consumer.Mixed;
@@ -267,6 +274,7 @@ public class UnorderedFileGenerationTests
                 public int? Declared { get; set; }
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "MixedProcessor.cs"), """
             namespace Consumer.Mixed;
             public partial class MixedProcessor
@@ -280,6 +288,7 @@ public class UnorderedFileGenerationTests
                 }
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Recorder.cs"), """
             namespace Consumer.Mixed;
             public class Recorder
@@ -293,6 +302,7 @@ public class UnorderedFileGenerationTests
                 public Result Failure { get; } = Result.NotFoundError();
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "MixedHandler.Custom.cs"), """
             namespace Consumer.Mixed;
             public partial class MixedHandler : IDisposable
@@ -305,8 +315,10 @@ public class UnorderedFileGenerationTests
                 }
                 protected override Task OnValidateHeaderAsync(FileUnitValidationArgs<MixedHeader> args, CancellationToken cancellationToken)
                     => Validate(args.Unit, cancellationToken);
+
                 protected override Task OnValidateAlphaAsync(FileUnitValidationArgs<MixedAlpha> args, CancellationToken cancellationToken)
                     => Validate(args.Unit, cancellationToken);
+
                 protected override Task OnValidateBetaAsync(FileUnitValidationArgs<MixedBeta> args, CancellationToken cancellationToken)
                 {
                     ((MixedContext)args.Context).Sum += args.Unit.Number ?? 0;
@@ -338,6 +350,7 @@ public class UnorderedFileGenerationTests
                 public void Dispose() => _recorder.Disposed++;
             }
             """);
+
         System.IO.File.WriteAllText(Path.Combine(_runtime, "Program.cs"), """
             var services = new ServiceCollection();
             services.AddExecutionContext();
@@ -389,6 +402,7 @@ public class UnorderedFileGenerationTests
             if (!(await nested.ProcessAsync(_ => Open("R,root\nC,child\n"), Consumer.Nested.NestedProcessor.CreateContext("source", "attempt"))).IsSuccess) throw new Exception("Hierarchy coexistence failed.");
             Console.WriteLine("Generated unordered definitions passed.");
             """);
+
         var output = await RunDotNetAsync("run", "--project", Path.Combine(_runtime, "Runtime.csproj"), "-v:q", "-p:CoreExLocalTargetFramework=net" + Environment.Version.Major + ".0");
         output.Should().Contain("Generated unordered definitions passed.");
     }

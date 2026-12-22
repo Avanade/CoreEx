@@ -214,6 +214,7 @@ Run this **once per domain** from the solution root directory.
 | `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `Postgres` | The data persistence technology. `SqlServer`/`Postgres` use EF Core (`DbContext`/`EfDb`); `Cosmos` (Azure Cosmos DB) uses `CoreEx.Cosmos` directly (a `[Domain]CosmosDb` class, no EF Core, no SQL migrations). Add `coreex-database` for relational migrations or Cosmos container provisioning. `None` is for facade scenarios (e.g. over Dynamics 365) where there is no local database; data-access packages and persistence classes are omitted. |
 | `--outbox-enabled` | bool | `true` | Includes transactional-outbox wiring in the Infrastructure project. Has no effect when `--data-provider None`. |
 | `--messaging-provider` | `ServiceBus` \| `None` | `ServiceBus` | The messaging technology. `None` omits all messaging configuration. |
+| `--cache-provider` | `Redis` \| `InMemory` | `Redis` | Caching (including reference data) and coordination/idempotency technology. `Redis` adds the `redis-cache` container to `docker-compose.yml`; `InMemory` omits it and is recorded in `AGENTS.md` so host templates are scaffolded to match. Use `InMemory` only for intentionally single-instance solutions. |
 
 ### Output
 
@@ -339,6 +340,7 @@ Run this from the **solution root** (the directory created by `coreex`). The tem
 | `--refdata-enabled` | bool | `true` | Wires up `ReferenceDataOrchestrator` and dynamic service registration for reference-data caching. Match the value used with `coreex`. |
 | `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `SqlServer` | Database technology. Selects the Aspire connection, CoreEx database (or `AddCosmosDb<T>` for Cosmos), unit-of-work, health check and outbox publisher registration. |
 | `--outbox-enabled` | bool | `true` | Registers the outbox publisher (`SqlServerOutboxPublisher`, `PostgresOutboxPublisher` or `CosmosDbEventPublisher`) as the `IEventPublisher`. Has no effect when `--data-provider None`. |
+| `--cache-provider` | `Redis` \| `InMemory` | `Redis` | `Redis` wires FusionCache (in-memory L1 + Redis L2 with backplane) and `AddRedisCoordination()`. `InMemory` wires the process-local `AddMemoryOnlyHybridCache()` and `AddInMemoryCoordination()` with no Redis packages, configuration or health check; a warning is logged at start-up because cache entries, leases and idempotency records are not shared across instances and are lost on restart. Match the value used with `coreex`. |
 
 ### Output
 
@@ -512,6 +514,7 @@ Run this from the **solution root** (the directory created by `coreex`). The tem
 | `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `SqlServer` | Database technology. When not `None`, the data-access services (EF Core, or `CoreEx.Cosmos`) and, when `--outbox-enabled`, the outbox publisher are wired so subscriber logic can persist state and emit its own events. |
 | `--outbox-enabled` | bool | `true` | Registers the outbox publisher as the `IEventPublisher` (Service Bus is then a named, non-default publisher). When `false`, Service Bus is the default `IEventPublisher`. Match the value used with `coreex`. |
 | `--messaging-provider` | `ServiceBus` \| `None` | `ServiceBus` | Messaging provider to receive events from. When `None`, no receiver is configured. |
+| `--cache-provider` | `Redis` \| `InMemory` | `Redis` | `Redis` wires FusionCache (in-memory L1 + Redis L2 with backplane) and `AddRedisCoordination()`. `InMemory` wires the process-local `AddMemoryOnlyHybridCache()` and `AddInMemoryCoordination()` with no Redis packages, configuration or health check; a warning is logged at start-up because cache entries, leases and idempotency records are not shared across instances and are lost on restart. Match the value used with `coreex`. |
 
 ### Output
 
@@ -606,6 +609,7 @@ Run this from the **solution root**, after the host projects it will reference a
 | `--has-subscribe` | bool | `false` | Include a project reference and `AddProject<...>` call for this solution's `Subscribe` host. |
 | `--data-provider` | `SqlServer` \| `Postgres` \| `Cosmos` \| `None` | `Postgres` | Database technology; determines which connection-string resource (`SqlServer`/`Postgres`/`Cosmos`) `AppHost.cs` declares and each host references. |
 | `--messaging-provider` | `ServiceBus` \| `None` | `ServiceBus` | Messaging technology; determines whether `AppHost.cs` declares a `ServiceBus` connection-string resource for the Relay/Subscribe hosts. |
+| `--cache-provider` | `Redis` \| `InMemory` | `Redis` | Determines whether `AppHost.cs` declares a `redis` connection-string resource for the Api/Subscribe hosts (and whether Test.Aspire flushes it). Match the value used with the hosts. |
 
 ### Output
 

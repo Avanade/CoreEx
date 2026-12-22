@@ -18,6 +18,7 @@ public partial class BlobRuntimeTests
 
         await using var script = typeof(BlobRuntimeTests).Assembly.GetManifestResourceStream("CoreEx.Azure.Functions.Test.Aspire.InventorySchema.sql")
             ?? throw new InvalidOperationException("The inventory schema fixture is missing.");
+
         using var reader = new StreamReader(script);
         foreach (var batch in (await reader.ReadToEndAsync()).Replace("\r\n", "\n").Split("\nGO\n", StringSplitOptions.RemoveEmptyEntries))
             await InventoryExecuteAsync(batch);
@@ -47,12 +48,14 @@ public partial class BlobRuntimeTests
         (await InventoryOutboxCountAsync(sku)).Should().Be(2);
         var identity = JsonSerializer.Deserialize<FileProcessingIdentity>(first.Summary.GetProperty("identity"), JsonDefaults.SerializerOptions)
             ?? throw new InvalidDataException("The report identity is missing.");
+
         first.Blob.Name.Should().Be(InventoryImportIdentity.ReportName(identity));
         identity.SourceId.Should().Be(blob.Uri.AbsoluteUri);
         identity.SourceRevision.Should().Be((await blob.GetPropertiesAsync()).Value.ETag.ToString());
         (await InventoryScalarAsync("SELECT COUNT(DISTINCT ScopeId) FROM Inventory.Receipts WHERE UnitKey IN (@one, @two)",
             new SqlParameter("@one", InventoryImportIdentity.UnitKey(identity, "runtime-tenant", "one")),
             new SqlParameter("@two", InventoryImportIdentity.UnitKey(identity, "runtime-tenant", "two")))).Should().Be(2);
+
         await blob.UploadAsync(BinaryData.FromString($"CommandId,Sku,Quantity\none,{sku},4\n"), overwrite: true);
         var changed = await SubmitInventoryAsync(blob);
         changed.Blob.Name.Should().NotBe(first.Blob.Name).And.NotBe(duplicate.Blob.Name);
@@ -123,8 +126,10 @@ public partial class BlobRuntimeTests
             CREATE TRIGGER Inventory.FailOutbox ON Inventory.Outbox AFTER INSERT AS
             BEGIN
               THROW 51000, 'Outbox unavailable for rollback evidence.', 1;
+
             END
             """);
+
         BlobClient? blob = null;
         try
         {
@@ -136,6 +141,7 @@ public partial class BlobRuntimeTests
             (await InventoryOutboxCountAsync(sku)).Should().Be(0);
             var identity = new FileProcessingIdentity(InventoryProcessor.DefinitionName, InventoryProcessor.DefinitionVersion,
                 blob.Uri.AbsoluteUri, "ignored", (await blob.GetPropertiesAsync()).Value.ETag.ToString());
+
             (await InventoryScalarAsync("SELECT COUNT(*) FROM Inventory.Receipts WHERE UnitKey = @key",
                 new SqlParameter("@key", InventoryImportIdentity.UnitKey(identity, "runtime-tenant", "one")))).Should().Be(0);
         }
@@ -225,6 +231,7 @@ public partial class BlobRuntimeTests
         var properties = (await blob.GetPropertiesAsync()).Value;
         var notification = EventGridExtensionMethods.CreateBlobCreatedEvent(blob.BlobContainerName, blob.Name, blob.Uri,
             properties.ETag.ToString(), properties.ContentType, properties.ContentLength);
+
         using var response = await Test.FunctionsWebhook("functions").PostBlobCreatedAsync("Host.Functions." + functionName, notification);
         response.IsSuccessStatusCode.Should().BeTrue("the webhook returned {0}: {1}", response.StatusCode, await response.Content.ReadAsStringAsync());
     }
@@ -258,6 +265,7 @@ public partial class BlobRuntimeTests
         var names = new List<string>();
         await foreach (var item in _inventoryReports.GetBlobsAsync())
             names.Add(item.Name);
+
         return names;
     }
 
@@ -286,6 +294,7 @@ public partial class BlobRuntimeTests
         {
             if (!(await queue.ExistsAsync(token)).Value)
                 return false;
+
             var messages = await queue.PeekMessagesAsync(32, token);
             return messages.Value.Any(message => message.Body.ToString().Contains(blob.Name, StringComparison.Ordinal));
         }, value => value, timeout: TimeSpan.FromSeconds(90));

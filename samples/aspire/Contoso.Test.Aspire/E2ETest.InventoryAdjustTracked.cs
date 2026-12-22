@@ -8,7 +8,7 @@ public partial class E2ETest
         Test.Checkpoint("Arrange: Create and activate a dedicated Product so the inventory assertions are isolated from other tests.");
         var product = Test.Http<Product>(_productsApi)
             .Run(HttpMethod.Post, "/api/products", new Product { Sku = $"TRK-{Runtime.NewId()[..8]}", Text = "Tracked adjustment", Price = 10m, SubCategoryCode = "XC", UnitOfMeasureCode = "EA" }, r => r.WithIdempotencyKey())
-            .AssertCreated().Value ?? throw new InvalidOperationException("The Products API returned no product.");
+            .AssertCreated().RequiredValue;
 
         var productId = product.Id ?? throw new InvalidOperationException("The created product has no identifier.");
         Test.Http(_productsApi).Run(HttpMethod.Post, $"/api/products/{productId}/activate").AssertOK();

@@ -150,6 +150,7 @@ public class CsvHierarchyFileProcessor<TGroup>(Func<CsvHierarchyDefinition<TGrou
                 _state.Records = checked(_state.Records + 1);
                 if (key == root.Key)
                     _state.UnitsRead = checked(_state.UnitsRead + 1);
+
                 _state.Update();
             }
 

@@ -29,6 +29,7 @@ public class ValidatedHttpResponseTests
         {
             if (error is not null)
                 throw error;
+
             return this;
         }
         public CoreEx.Results.Result ToResult() => error is null ? CoreEx.Results.Result.Success : CoreEx.Results.Result.Fail(error);

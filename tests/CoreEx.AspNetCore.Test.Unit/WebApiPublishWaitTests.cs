@@ -295,6 +295,7 @@ public class WebApiPublishWaitTests<TWebApi, TResult> : WithApiTester<Api.Progra
         ConfigureWait(configure: failure == "authorization"
             ? o => o.AuthorizeAsync = (_, _, _) => ++authorizations == 1 ? Task.FromResult(true) : throw new InvalidOperationException("private authorization failure")
             : null);
+
         var store = Test.Services.GetRequiredService<WaitStore>();
         store.ThrowTransactionState = failure == "transaction-state";
         store.Read = failure switch

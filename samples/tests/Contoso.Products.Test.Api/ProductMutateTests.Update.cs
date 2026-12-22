@@ -9,7 +9,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{6.ToGuid()}")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         // Act/Assert.
         Test.Http()
@@ -24,7 +24,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{6.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         p.Text += " Updated";
 
@@ -41,7 +41,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{6.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         p.Text += " Updated";
         p.Description = "A full-suspension carbon mountain bicycle for cross-country trails.";
@@ -55,7 +55,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .ExpectPostgresOutboxEvents(e => e.AssertWithValue("contoso", "contoso.products.product.updated.v1"))
             .Run(HttpMethod.Put, $"/api/products/{p.Id}", p)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         u.Text.Should().Be(p.Text);
         u.Description.Should().Be(p.Description);
@@ -74,7 +74,8 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var product = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{9.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
+
         var etag = product.ETag;
         product.Description = "A carbon mixed-wheel mountain bicycle for bike-park jumps and steep descents.";
 
@@ -83,7 +84,7 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
             .ExpectPostgresOutboxEvents(e => e.AssertWithValue("contoso", "contoso.products.product.updated.v1"))
             .Run(HttpMethod.Put, $"/api/products/{product.Id}", product)
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         updated.Description.Should().Be(product.Description);
         updated.ETag.Should().NotBe(etag);
@@ -100,14 +101,14 @@ public partial class ProductMutateTests : WithApiTester<Contoso.Products.Api.Pro
         var p = Test.Http<Product>()
             .Run(HttpMethod.Get, $"/api/products/{6.ToGuid()}")
             .AssertOK()
-            .Value!;
+            .RequiredValue;
 
         // Act/Assert.
         var u = Test.Http<Product>()
             .Run(HttpMethod.Put, $"/api/products/{p.Id}", p)
             .AssertOK()
             .AssertValue(p, "etag", "changelog")
-            .Value!;
+            .RequiredValue;
 
         u.Text.Should().Be(p.Text);
         u.ETag.Should().Be(p.ETag);

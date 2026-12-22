@@ -33,6 +33,7 @@ Typed payload cleanup is available through `EventSubscriberBase.AutoCleanValue` 
 var message = EventData.CreateNativeWith(new { OrderId = orderId, ETag = "external-token" })
     .WithKey(orderId)
     .WithTitle("partner.order.created");
+
 message.CorrelationId = orderId;
 message.SetAttribute("revision", "1");
 // Inside the existing unit-of-work transaction:

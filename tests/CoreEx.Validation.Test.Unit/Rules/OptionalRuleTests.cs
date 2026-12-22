@@ -50,6 +50,7 @@ public class OptionalRuleTests
         var common = Validator.CreateCommon<int>(rule => rule.Between(0, 3));
         var numberValidator = Validator.Create<PatchRequest>()
             .HasProperty(x => x.Count, rule => rule.Unwrap().Common(common).Between(0, 3));
+
         var nullableValidator = Validator.Create<PatchRequest>()
             .HasProperty(x => x.NullableCount, rule => rule.Unwrap().Common(common).Between(0, 3));
 
@@ -112,6 +113,7 @@ public class OptionalRuleTests
     {
         var validator = Validator.Create<PatchRequest>()
             .HasProperty(x => x.NullableCount, rule => rule.Unwrap().Between(0, 3).Mandatory());
+
         var notNull = Validator.Create<PatchRequest>()
             .HasProperty(x => x.NullableCount, rule => rule.Unwrap().NotNull());
 
@@ -150,6 +152,7 @@ public class OptionalRuleTests
     {
         var textValidator = Validator.Create<PatchRequest>()
             .HasProperty(x => x.NullableNotes, rule => rule.Unwrap().Mandatory());
+
         var numberValidator = Validator.Create<PatchRequest>()
             .HasProperty(x => x.Count, rule => rule.Unwrap().Mandatory());
 

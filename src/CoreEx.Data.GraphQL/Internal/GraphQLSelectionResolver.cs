@@ -71,6 +71,7 @@ internal static class GraphQLSelectionResolver
                 // GraphQL-lite does not implement full spec field-merging for repeated response keys; reject rather than silently letting the last selection win.
                 errors.Add(new GraphQLEngineError($"Response key '{alias}' is selected more than once; use a distinct alias for each occurrence.")
                     { Path = [.. errorPath, alias], Extensions = new Dictionary<string, object?> { ["code"] = "DUPLICATE_FIELD" } });
+
                 continue;
             }
 

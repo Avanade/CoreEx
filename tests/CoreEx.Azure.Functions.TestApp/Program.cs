@@ -24,6 +24,7 @@ builder.Services.AddKeyedSingleton<BlobContainerClient>(CatalogForwardingFunctio
     sp.GetRequiredService<BlobServiceClient>().GetBlobContainerClient(
         sp.GetRequiredService<IConfiguration>()[CatalogForwardingFunction.ReportContainerKey]
         ?? throw new InvalidOperationException("CatalogImportReports must be configured.")));
+
 builder.AddAzureServiceBusClient("ServiceBus", settings =>
 {
     if (settings.ConnectionString is null && settings.FullyQualifiedNamespace is null)

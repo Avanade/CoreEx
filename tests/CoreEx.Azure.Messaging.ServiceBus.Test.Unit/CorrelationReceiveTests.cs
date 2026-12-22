@@ -48,6 +48,7 @@ public class CorrelationReceiveTests
         var message = cloudEvent
             ? ServiceBusModelFactory.ServiceBusReceivedMessage(body: transport.Body, contentType: transport.ContentType, properties: transport.ApplicationProperties, correlationId: "broker")
             : ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("\"value\""), correlationId: "invalid metadata");
+
         Task Check()
         {
             ec.CorrelationId.Should().Be("ambient");
@@ -58,6 +59,7 @@ public class CorrelationReceiveTests
         ServiceBusSubscriberBase subscriber = cloudEvent
             ? new EnvelopeSubscriber(formatter, logger, async ed => { ed.CorrelationId.Should().Be("invalid metadata"); await Check(); return Result.Success; })
             : new NativeSubscriber(logger, _ => Check());
+
         (await subscriber.ReceiveAsync(message)).IsSuccess.Should().BeTrue();
         ec.CorrelationId.Should().Be("ambient");
         logger.Warnings.Should().Be(0);
@@ -124,6 +126,7 @@ public class CorrelationReceiveTests
         var transport = envelope.ToServiceBusMessage();
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: transport.Body, contentType: transport.ContentType,
             properties: transport.ApplicationProperties, correlationId: "broker");
+
         var logger = new WarningLogger();
         var expected = CoreEx.Diagnostics.Correlation.IsValid(supplied) ? supplied : null;
         var subscriber = new EnvelopeSubscriber(formatter, logger, ed =>
@@ -157,6 +160,7 @@ public class CorrelationReceiveTests
         var outgoing = formatter.ConvertToCloudEvent(original).ToServiceBusMessage(CloudNative.CloudEvents.ContentMode.Binary);
         var message = ServiceBusModelFactory.ServiceBusReceivedMessage(body: outgoing.Body, messageId: outgoing.MessageId,
             subject: outgoing.Subject, contentType: outgoing.ContentType, properties: outgoing.ApplicationProperties, correlationId: "broker");
+
         var subscriber = new NativeSubscriber(new WarningLogger(), value =>
         {
             value.Should().Be("value");

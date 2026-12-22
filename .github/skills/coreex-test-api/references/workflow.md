@@ -163,26 +163,26 @@ Use `Test.Http<{Name}Lite[]>()` to deserialise the result items. Query responses
 var r = Test.Http<{Name}Lite[]>()
     .Run(HttpMethod.Get, "/api/{name}s")
     .AssertOK()
-    .Value;
+    .RequiredValue;
 
-r.Should().NotBeNull().And.HaveCount({totalSeedCount});
+r.Should().HaveCount({totalSeedCount});
 
 // Filter — equality, assert matching subset
 var r = Test.Http<{Name}Lite[]>()
     .Run(HttpMethod.Get, "/api/{name}s?$filter=sku eq 'ABC-001'")
     .AssertOK()
-    .Value;
+    .RequiredValue;
 
-r.Should().NotBeNull().And.HaveCount(1).And.OnlyContain(x => x.Sku == "ABC-001");
+r.Should().HaveCount(1).And.OnlyContain(x => x.Sku == "ABC-001");
 
 // Filter — string function + order, assert sequence
 var r = Test.Http<{Name}Lite[]>()
     .ExpectLogContains("ORDER BY")           // optional — verifies order LINQ was applied
     .Run(HttpMethod.Get, "/api/{name}s?$filter=startswith(Sku, 'spec')&$orderby=text desc")
     .AssertOK()
-    .Value;
+    .RequiredValue;
 
-r.Should().NotBeNull().And.HaveCount({expectedCount})
+r.Should().HaveCount({expectedCount})
     .And.OnlyContain(x => x.Sku!.StartsWith("SPEC"))
     .And.BeInDescendingOrder(x => x.Text);
 
@@ -190,16 +190,16 @@ r.Should().NotBeNull().And.HaveCount({expectedCount})
 var r = Test.Http<{Name}Lite[]>()
     .Run(HttpMethod.Get, "/api/{name}s?$filter=status eq 'active'")
     .AssertOK()
-    .Value;
+    .RequiredValue;
 
-r.Should().NotBeNull().And.HaveCount({expectedCount}).And.OnlyContain(x => x.StatusCode == "ACTIVE");
+r.Should().HaveCount({expectedCount}).And.OnlyContain(x => x.StatusCode == "ACTIVE");
 
 // Paging — assert item count and header values
 var r = Test.Http<{Name}Lite[]>()
     .Run(HttpMethod.Get, "/api/{name}s?$skip=0&$take=2&$count=true")
     .AssertOK();
 
-r.Value.Should().NotBeNull().And.HaveCount(2);
+r.RequiredValue.Should().HaveCount(2);
 r.Response.Headers.Should().ContainKey("X-Paging-Skip").WhoseValue.Should().ContainSingle().Which.Should().Be("0");
 r.Response.Headers.Should().ContainKey("X-Paging-Take").WhoseValue.Should().ContainSingle().Which.Should().Be("2");
 r.Response.Headers.Should().ContainKey("X-Paging-Total-Count").WhoseValue.Should().ContainSingle().Which.Should().Be("{totalSeedCount}");
@@ -214,9 +214,9 @@ Test.Http<{Name}Lite[]>()
 var r = Test.Http<{Name}Lite[]>()
     .Run(HttpMethod.Get, "/api/{name}s?$filter=sku eq 'GHOST-1'")   // seeded with is_deleted: true
     .AssertOK()
-    .Value;
+    .RequiredValue;
 
-r.Should().NotBeNull().And.BeEmpty();   // absent — and stays absent; there is no `$inactive`-style override for a normal entity's soft-delete filter (see the note above)
+r.Should().BeEmpty();   // absent — and stays absent; there is no `$inactive`-style override for a normal entity's soft-delete filter (see the note above)
 ```
 
 **Every Create/Update/Patch `_Success` test ends with a second `GET` of the same resource, asserted
@@ -251,7 +251,7 @@ var created = Test.Http<Product>()
     .Run(HttpMethod.Post, "/api/products", product)
     .AssertCreated()
     .AssertLocationHeader(r => new Uri($"/api/products/{r!.Id}", UriKind.Relative))
-    .Value!;
+    .RequiredValue;
 
 // Assert the specific property values the test is about.
 created.Sku.Should().Be(product.Sku);
@@ -277,12 +277,12 @@ excludes.
 ### ETag / concurrency (Update, Patch)
 
 ```csharp
-var val = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{1.ToGuid()}").AssertOK().Value!;
+var val = Test.Http<Product>().Run(HttpMethod.Get, $"/api/products/{1.ToGuid()}").AssertOK().RequiredValue;
 val.Text = "Updated text";
 var updated = Test.Http<Product>()
     .Run(HttpMethod.Put, $"/api/products/{val.Id}", val, requestModifier: r => r.WithIfMatch(val.ETag))
     .AssertOK()
-    .Value!;
+    .RequiredValue;
 
 // Assert the specific property that changed.
 updated.Text.Should().Be(val.Text);
@@ -316,7 +316,7 @@ Test.Http()
     .Assert(HttpStatusCode.PreconditionRequired);
 
 // POST with a body — present If-Match → succeeds.
-var booking = Test.Http<Booking>().Run(HttpMethod.Get, $"/api/bookings/{bookingId}").AssertOK().Value!;
+var booking = Test.Http<Booking>().Run(HttpMethod.Get, $"/api/bookings/{bookingId}").AssertOK().RequiredValue;
 Test.Http<Booking>()
     .Run(HttpMethod.Post, $"/api/bookings/{bookingId}/segments", new { Origin = "SYD", Destination = "MEL" }, requestModifier: r => r.WithIfMatch(booking.ETag))
     .AssertOK();
@@ -356,19 +356,26 @@ Seed a row with the delete flag set (`is_deleted: true` / `IsDeleted: true`), th
 ### Delete — idempotent four-step flow
 
 ```csharp
-Test.Http().Run(HttpMethod.Get, $"/api/products/{2.ToGuid()}").AssertOK();                    // 1. exists
+var id = 2.ToGuid().ToString();
+var path = $"/api/products/{id}";
 
+// Arrange: prove the seeded product is visible so the first DELETE cannot be a no-op on a missing row.
+Test.Http().Run(HttpMethod.Get, path).AssertOK();
+
+// Act: deleting an existing product publishes the deleted event for its key.
 Test.Http()
-    .ExpectPostgresOutboxEvents(e => e.AssertMetadata("contoso", "contoso.products.product.deleted", 2.ToGuid().ToString()))
-    .Run(HttpMethod.Delete, $"/api/products/{2.ToGuid()}")
-    .AssertNoContent();                                                                        // 2. 204 + event
+    .ExpectPostgresOutboxEvents(e => e.AssertMetadata("contoso", "contoso.products.product.deleted", id))
+    .Run(HttpMethod.Delete, path)
+    .AssertNoContent();
 
-Test.Http().Run(HttpMethod.Get, $"/api/products/{2.ToGuid()}").AssertNotFound();                // 3. now 404
+// Assert: the deleted product is no longer visible to reads.
+Test.Http().Run(HttpMethod.Get, path).AssertNotFound();
 
+// Assert: retrying the delete succeeds without publishing a duplicate event.
 Test.Http()
     .ExpectNoPostgresOutboxEvents()
-    .Run(HttpMethod.Delete, $"/api/products/{2.ToGuid()}")
-    .AssertNoContent();                                                                        // 4. still 204, no event
+    .Run(HttpMethod.Delete, path)
+    .AssertNoContent();
 ```
 
 DELETE **always** returns 204, **never** 404 — the 404 belongs to the GET. Only the first delete (where

@@ -243,6 +243,7 @@ public class SubscriberBehaviorTests
                 return await next(ct);
             }))
             .Add(new ReplyToSubscriberBehavior(publisher));
+
         var request = EventData.CreateCommand("products", "product", "reserve");
         request.ReplyTo = "orders";
 
@@ -271,6 +272,7 @@ public class SubscriberBehaviorTests
                 return await next(ct);
             }))
             .Add(new ReplyToSubscriberBehavior(publisher));
+
         var request = EventData.CreateCommand("products", "product", "reserve");
         request.ReplyTo = "orders";
 
@@ -292,6 +294,7 @@ public class SubscriberBehaviorTests
         subscriber.Behaviors
             .Add(new ReplyToSubscriberBehavior(publisher))
             .Add(new LoggingBehavior("skip", [], (_, _) => SubscriberBehaviorResult.Skip("Already processed.").AsTask()));
+
         var request = EventData.CreateCommand("products", "product", "reserve");
         request.ReplyTo = "orders";
         var args = new EventSubscriberArgs();

@@ -9,6 +9,7 @@ public class ProductPolicyTests : WithGenericTester<EntryPoint>
     {
         _productAdapterMock.Setup(x => x.GetAsync("existing-product-id"))
             .ReturnsAsync(Result.Go(new Product { Id = "existing-product-id", Sku = "WIDGET", Text = "Widget", UnitOfMeasureCode = "EA", Price = 9.99m }));
+
         _productAdapterMock.Setup(x => x.GetAsync("nonexistent-product-id"))
             .ReturnsAsync(Result.NotFoundError());
     }

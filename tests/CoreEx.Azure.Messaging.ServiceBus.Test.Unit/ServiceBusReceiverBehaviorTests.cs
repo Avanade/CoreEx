@@ -192,6 +192,7 @@ public class ServiceBusReceiverBehaviorTests
                 return subscriber;
             })
             .BuildServiceProvider();
+
         var transport = new EventFormatter().ConvertToCloudEvent(new EventData { Id = "event-id", Title = "test.entity.retry", Source = new Uri("urn:test") }).ToServiceBusMessage();
         var actions = new RecordingActions(ServiceBusMessageTests.ConvertToReceivedMessage(transport));
         var receiver = new TestReceiver<ServiceBusSubscribedSubscriber>(CreateClient(), CreateOptions(null), services);
@@ -279,6 +280,7 @@ public class ServiceBusReceiverBehaviorTests
             .AddScoped<AttemptDependency>()
             .AddScoped<TrackedRetrySubscriber>()
             .BuildServiceProvider();
+
         var @event = new EventData { Id = "event-id", Title = "test.entity.retry", Source = new Uri("urn:test"), TenantId = "tenant-a", OperationId = Guid.NewGuid().ToString("D"), OperationName = "submit" };
         var message = new EventFormatter().ConvertToCloudEvent(@event).ToServiceBusMessage(includeAttributes: includeAttributes);
         var actions = new RecordingActions(ServiceBusMessageTests.ConvertToReceivedMessage(message));

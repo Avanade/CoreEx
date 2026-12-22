@@ -398,8 +398,10 @@ public class ServiceBusSubscriberBaseTTests
         services.AddSingleton(new ServiceBusClient("Endpoint=sb://localhost/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="));
         services.AzureServiceBusReceiving().WithReceiver(_ => ServiceBusReceiverOptions.CreateForQueue("native"))
             .WithSubscriber<NativeSubscriber>().Build();
+
         services.AzureServiceBusReceiving().WithSessionReceiver(_ => ServiceBusSessionReceiverOptions.CreateForQueue("native-session"))
             .WithSubscriber<NativeSubscriber>().Build();
+
         await using var provider = services.BuildServiceProvider();
         provider.GetRequiredService<ServiceBusReceiver<NativeSubscriber>>().Should().NotBeNull();
         provider.GetRequiredService<ServiceBusSessionReceiver<NativeSubscriber>>().Should().NotBeNull();

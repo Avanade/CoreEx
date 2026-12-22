@@ -23,6 +23,7 @@ public class ServiceBusPublisherTests : WithGenericTester<EntryPoint>
                 ["CoreEx:Host:ServiceBus:Destinations:contoso-products:SessionIdPartitionSize"] = "2"
             })
             .Build();
+
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddLogging();

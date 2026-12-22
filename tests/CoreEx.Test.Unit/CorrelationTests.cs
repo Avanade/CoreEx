@@ -258,6 +258,7 @@ public class CorrelationTests
             }))
             .AddExecutionContext()
             .BuildServiceProvider();
+
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("test");
         using var ec = new ExecutionContext { CorrelationId = "parent" };
         ExecutionContext.SetCurrent(ec);
@@ -292,6 +293,7 @@ public class CorrelationTests
             }))
             .AddExecutionContext()
             .BuildServiceProvider();
+
         var factory = services.GetRequiredService<ILoggerFactory>();
         var timer = new CorrelationTimer(services, factory.CreateLogger("timer"), factory.CreateLogger("probe"))
         {

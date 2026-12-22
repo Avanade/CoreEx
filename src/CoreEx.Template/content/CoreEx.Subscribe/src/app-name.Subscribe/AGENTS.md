@@ -69,7 +69,11 @@ When this host publishes to multiple session-enabled destinations, set any desti
 
 ## Caching
 
+<!-- #if implement-redis -->
 The subscriber wires FusionCache with both in-memory (L1) and Redis distributed (L2) backing for ordinary cache and reference-data use. Redis coordination is separate: `AddRedisCoordination()` stores synchronization and idempotency state across instances using name-and-key identities qualified by host domain and ambient tenant, while `AddIdempotencyProvider()` supplies the HTTP integration. Preserve the configured `ICacheKeyProvider` for ordinary caching.
+<!-- #else -->
+The subscriber was scaffolded with `--cache-provider InMemory`: `AddMemoryOnlyHybridCache()` supplies a process-local `IHybridCache` (including reference data) and `AddInMemoryCoordination()` supplies process-local synchronization and idempotency storage. There is no Redis dependency, and a warning is logged at start-up stating these limits. Only run this host as a single instance: cache entries, leases and idempotency records are not shared across replicas and are lost on restart. Switch to the Redis wiring (FusionCache + `AddRedisCoordination()`) before scaling out, and record `Cache provider: Redis` in the solution-root `AGENTS.md`.
+<!-- #endif -->
 
 ---
 
@@ -105,8 +109,10 @@ The subscriber wires FusionCache with both in-memory (L1) and Redis distributed 
 | `CoreEx.Azure.Messaging.ServiceBus` | Service Bus session receiver, `SubscribedManager` |
 <!-- #endif -->
 | `CoreEx.Events` | `SubscribedBase`, `SubscribedBase<TValue>`, `[Subscribe]` |
+<!-- #if implement-redis -->
 | `CoreEx.Caching.FusionCache` | FusionCache `IHybridCache` integration |
 | `CoreEx.Redis` | Redis-backed synchronization and idempotency storage |
+<!-- #endif -->
 <!-- #if implement-sqlserver -->
 | `CoreEx.Database.SqlServer` | SQL Server outbox for outbound events |
 <!-- #endif -->

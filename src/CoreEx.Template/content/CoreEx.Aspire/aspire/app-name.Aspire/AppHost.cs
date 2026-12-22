@@ -15,7 +15,9 @@ var db = builder.AddExternalConnectionString("Cosmos", endpointKey: "AccountEndp
 // #elif implement-sqlserver
 var db = builder.AddExternalConnectionString("SqlServer").WithIconName("DatabaseMultiple");
 // #endif
+// #if implement-redis
 var redis = builder.AddExternalConnectionString("redis").WithIconName("Database");
+// #endif
 // #if implement-servicebus
 var serviceBus = builder.AddExternalConnectionString("ServiceBus").WithIconName("MailMultiple");
 // #endif
@@ -30,7 +32,9 @@ builder.AddProject<Projects.solution-name-underscore_Api>("domain-name-lower-api
 // #if has-data-provider
     .WithReference(db)
 // #endif
+// #if implement-redis
     .WithReference(redis)
+// #endif
     .AddEndpoints("/health/ready/detailed");
 // #endif
 // #if has-relay
@@ -51,7 +55,9 @@ builder.AddProject<Projects.solution-name-underscore_Subscribe>("domain-name-low
 // #if has-data-provider
     .WithReference(db)
 // #endif
+// #if implement-redis
     .WithReference(redis)
+// #endif
 // #if implement-servicebus
     .WithReference(serviceBus)
 // #endif

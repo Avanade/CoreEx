@@ -37,9 +37,11 @@ public class ProductHybridSearchTests : WithApiTester<Contoso.Products.Api.Progr
         var lexical = Enumerable.Range(0, ProductSearchFusion.CandidateLimit)
             .Select(i => new ProductSearchFusion.LexicalCandidate($"L{i:D3}", i == 0))
             .ToArray();
+
         var semantic = Enumerable.Range(0, ProductSearchFusion.CandidateLimit)
             .Select(i => $"S{i:D3}")
             .ToArray();
+
         var fused = ProductSearchFusion.Fuse(lexical, semantic);
 
         fused.Should().HaveCount(ProductSearchFusion.MaximumCandidateCount);
@@ -103,6 +105,7 @@ public class ProductHybridSearchTests : WithApiTester<Contoso.Products.Api.Progr
                 ef.Products.Model.Query().OrderBy(product => product.Id).Select(product => product.Id),
                 2,
                 CancellationToken.None).ConfigureAwait(false);
+
             unfiltered.Should().HaveCount(2);
 
             var filtered = await ProductSearchFusion.TakeCandidatesAsync(
@@ -112,6 +115,7 @@ public class ProductHybridSearchTests : WithApiTester<Contoso.Products.Api.Progr
                     .Select(product => product.Sku),
                 2,
                 CancellationToken.None).ConfigureAwait(false);
+
             filtered.Should().ContainSingle().Which.Should().Be("SRAM-GX-EAGLE-RD");
         }).AssertSuccess());
 
@@ -214,6 +218,7 @@ public class ProductHybridSearchTests : WithApiTester<Contoso.Products.Api.Progr
                 await search.Should().ThrowAsync<InvalidOperationException>()
                     .WithMessage("Hybrid product search requires a RepeatableRead or Serializable parent transaction.")
                     .ConfigureAwait(false);
+
                 _embeddings.QueryCallCount.Should().Be(calls);
             }).ConfigureAwait(false);
         }).AssertSuccess());
@@ -222,14 +227,15 @@ public class ProductHybridSearchTests : WithApiTester<Contoso.Products.Api.Progr
     [Test]
     public void Product_HybridSearch_SchemaGraphQLAndOrdinaryQueryDescribeSelectedBehavior()
     {
-        var schema = Test.Http<JsonElement>().Run(HttpMethod.Get, "/api/products/$query").AssertOK().Value;
+        var schema = Test.Http<JsonElement>().Run(HttpMethod.Get, "/api/products/$query").AssertOK().RequiredValue;
         schema.GetProperty("search").GetProperty("mode").GetString().Should().Be("hybrid");
         schema.GetProperty("search").GetProperty("description").GetString().Should().Contain("100");
         schema.GetProperty("search").GetProperty("description").GetString().Should().Contain("deduplicated candidate union");
 
         var graphql = Test.Http<JsonElement>()
             .Run(HttpMethod.Post, "/api/query", new { query = "{ products(search: \"changing gears\", first: 1) { edges { node { sku } } } }" })
-            .AssertOK().Value;
+            .AssertOK().RequiredValue;
+
         graphql.TryGetProperty("errors", out _).Should().BeFalse();
         graphql.GetProperty("data").GetProperty("products").GetProperty("edges").GetArrayLength().Should().Be(1);
 
@@ -241,7 +247,7 @@ public class ProductHybridSearchTests : WithApiTester<Contoso.Products.Api.Progr
     private ProductLite[] Search(string query, string suffix = "")
         => Test.Http<ProductLite[]>()
             .Run(HttpMethod.Get, $"/api/products?$search={Uri.EscapeDataString(query)}&$take=50{suffix}")
-            .AssertOK().Value!;
+            .AssertOK().RequiredValue;
 
     private void RebuildSearch() => Test.Scoped(test => test.Run(async _ =>
     {

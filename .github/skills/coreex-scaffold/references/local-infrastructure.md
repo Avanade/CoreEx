@@ -63,7 +63,7 @@ volumes:
   azurite-data:
 ```
 
-SQL Server is emulator infrastructure, not an application database: do not add application migrations, database projects or SQL connection strings for it. Redis/dashboard services already emitted by the layered scaffold can remain, but need not start for this integration. Do not add them to a minimal stack without a requirement.
+SQL Server is emulator infrastructure, not an application database: do not add application migrations, database projects or SQL connection strings for it. A dashboard (or a Redis service, when the solution records `Cache provider: Redis`) already emitted by the layered scaffold can remain, but need not start for this integration. Do not add them to a minimal stack without a requirement.
 
 For a new broker configuration, create `servicebus/Config.json`:
 

@@ -62,7 +62,7 @@ For the recommended layered shape, give your AI assistant this prompt:
 ```text
 Use coreex-bootstrap to create Northstar.Supplier.Catalog as a layered Functions integration, following the scaffold skill's standard project and test conventions. Show the plan and wait for approval.
 
-Use Contracts, Application and Infrastructure, one Functions host and a separate CodeGen console for File generation. We need Azure Service Bus, but no application database, reference data, outbox, Domain layer or API/Relay/Subscribe hosts. Stop at a built empty scaffold; capabilities and local infrastructure follow separately.
+Use Contracts, Application and Infrastructure, one Functions host and a separate CodeGen console for File generation. We need Azure Service Bus, but no application database, reference data, outbox, Redis, Domain layer or API/Relay/Subscribe hosts. Stop at a built empty scaffold; capabilities and local infrastructure follow separately.
 ```
 
 For standalone instead, give your AI assistant this prompt:
@@ -83,7 +83,7 @@ Both solution shapes need the same local infrastructure, but their templates do 
 
 | Selected shape | Template output | Action |
 |---|---|---|
-| Layered: `coreex` with messaging provider `ServiceBus` | Root `docker-compose.yml` with Service Bus, its SQL Server backing container, Redis and the dashboard; `servicebus\Config.json` starts with no entities. | Preserve the generated files and add Azurite. |
+| Layered: `coreex` with messaging provider `ServiceBus` and cache provider `InMemory` (no API/Subscribe host) | Root `docker-compose.yml` with Service Bus, its SQL Server backing container and the dashboard (no Redis); `servicebus\Config.json` starts with no entities. | Preserve the generated files and add Azurite. |
 | Standalone: `coreex-solution` plus `coreex-functions --shared-core false` | No Compose file or Service Bus emulator configuration. | Create a minimal Compose stack and empty emulator configuration; do not run `coreex` over the standalone solution. |
 
 Neither Functions host shape supplies trigger connections automatically. Compose owns the emulators; run Functions Core Tools and the mock backend on the host machine for this walkthrough. If you add Aspire later, let it reference the existing services rather than launching a second set of emulators on the same ports.
@@ -98,7 +98,7 @@ We need catalog-imports and catalog-reports Blob containers, and one non-session
 Provide the recipe's guarded manual setup fixture and local settings using ImportStorage, CatalogImportReports and ServiceBus. Prepare files and commands only; I will start the emulators and run setup. Defer Functions capabilities, runtime host harnesses and the mock backend.
 ```
 
-The setup uses `Test.Common\ServiceBus.cs` as the topology's single source of truth, rather than duplicating queue definitions in `Config.json`. Its deliberately selected `InfrastructureSetupTests` fixture prepares the queue without starting Functions. SQL Server backs the Service Bus emulator only; no application database is involved. Redis and the dashboard are optional and need not start.
+The setup uses `Test.Common\ServiceBus.cs` as the topology's single source of truth, rather than duplicating queue definitions in `Config.json`. Its deliberately selected `InfrastructureSetupTests` fixture prepares the queue without starting Functions. SQL Server backs the Service Bus emulator only; no application database is involved. The dashboard is optional and need not start. Redis is not needed: this walkthrough adds no caching or idempotency, and the Functions skill asks whether Redis is required if a later capability does.
 
 **Queue setup deletes and recreates the specified entities, discarding messages.** Use an isolated local broker with Functions listeners and all other producers/consumers stopped. The recipe requires both explicit fixture selection and `CoreExInfrastructureSetup=true`; ordinary unit/invocation runs do not reset the broker. Production provisioning belongs in deployment infrastructure.
 

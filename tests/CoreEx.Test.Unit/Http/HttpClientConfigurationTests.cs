@@ -31,6 +31,7 @@ public class HttpClientConfigurationTests
         }
         else
             builder.AddNamedHttpClient(name);
+
         using var host = builder.Build();
 
         await host.StartAsync().ConfigureAwait(false);

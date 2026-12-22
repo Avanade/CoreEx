@@ -14,7 +14,7 @@
 
 - 🏗️ **Strategy abstraction**: `CacheStrategy` flags enum (`Local`, `Distributed`, `Hybrid`) decouples cache topology from business logic; per-call strategy is set via `HybridCacheEntryOptions`.
 - 🔑 **Structured key namespacing**: `ICacheKeyProvider` qualifies raw cache keys with domain name and tenant ID, preventing cross-tenant cache collisions in a shared store.
-- 🧩 **In-memory built-in**: `MemoryOnlyHybridCache` provides a fully functional `IHybridCache` using `IMemoryCache`, suitable for unit tests and single-node scenarios without any external dependency.
+- 🧩 **In-memory built-in**: `MemoryOnlyHybridCache` provides a fully functional `IHybridCache` using `IMemoryCache`, suitable for unit tests and single-node scenarios without any external dependency. `AddMemoryOnlyHybridCache()` logs a start-up warning that entries are process-local (not shared across instances and lost on restart).
 - ⚙️ **Configuration-driven defaults**: `HybridCacheEntryOptions` defaults (`DefaultStrategy`, `DefaultLocalExpiration`, `DefaultDistributedExpiration`) are read from `IConfiguration`, allowing environment-specific tuning.
 - 🏷️ **Cache tags**: `HybridCacheEntryOptions.Tags` supports tag-based invalidation for implementations that support it (e.g. `CoreEx.Caching.FusionCache`).
 

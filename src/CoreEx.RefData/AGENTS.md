@@ -80,6 +80,7 @@ builder.Services.AddReferenceDataOrchestrator(sp =>
     var orch = new ReferenceDataOrchestrator(sp, sp.GetRequiredService<ILogger<ReferenceDataOrchestrator>>());
     orch.RegisterQuery(new ReferenceDataQuery(type =>
         type == typeof(Country) ? CountryQueryArgsConfig.Default : null));
+
     return orch;
 });
 ```

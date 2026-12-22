@@ -211,6 +211,7 @@ public class CsvBoundsAndEncodingTests
 
     private static FileProcessingContext Context(bool execute = false) => new(new("flat", "1", "data.csv", "attempt"),
         execute ? FileProcessingMode.ValidateThenExecute : FileProcessingMode.ValidateOnly, FileErrorMode.CollectErrors);
+
     private static CsvHierarchyContext HierarchyContext(FileErrorMode mode = FileErrorMode.CollectErrors) => new(new("group", "1", "data.csv", "attempt"), errorMode: mode);
     private static CsvFileMapping<Row> Mapping(int index = 0) => new CsvFileMapping<Row>().MapProperty("Value", x => x.Value, CsvFieldConverters.String, index);
 
@@ -236,6 +237,7 @@ public class CsvBoundsAndEncodingTests
         private Flat(IServiceProvider? provider, Handler? handler, CsvFileOptions? options, List<Row> records)
             : base(() => Mapping(), options, validator: handler is null ? new CaptureValidator(records) : null,
                 serviceProvider: provider, handlerFactory: handler is null ? null : _ => handler) => Records = records;
+
         public List<FileDiagnostic> Diagnostics { get; } = [];
         public List<string> Events { get; } = [];
         public List<Row> Records { get; }

@@ -4,6 +4,7 @@ var options = new CoordinationOptions { LeaseDuration = TimeSpan.FromMillisecond
 var provider = new RedisCoordination(connection, new CoreEx.Hosting.HostSettings { SolutionName = "redis-tests", DomainName = args[1], EnvironmentName = "test" }, NullLogger<RedisCoordination>.Instance, options);
 if (args[2] != "-")
     CoreEx.ExecutionContext.SetCurrent(new CoreEx.ExecutionContext { TenantId = args[2] });
+
 var name = args[3];
 var key = CoreEx.Entities.CompositeKey.Create(args[4]);
 await using ISynchronizationLease? ownership = args[0] switch

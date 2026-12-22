@@ -246,6 +246,7 @@ public class IdempotencyKeyTests
         provider.CallerIdentityProvider = null;
         request.HttpContext.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
             new[] { new System.Security.Claims.Claim("sub", "caller\uD801") }, "test"));
+
         Action subject = () => provider.CreateKey(request.HttpContext, "unicode-key-123456");
         subject.Should().Throw<ArgumentException>();
 
@@ -485,6 +486,7 @@ public class IdempotencyKeyTests
             var request = CreateRequest("issuer-scoped-123");
             request.HttpContext.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
                 new[] { new System.Security.Claims.Claim("sub", "same-subject", System.Security.Claims.ClaimValueTypes.String, issuer) }, "test"));
+
             await provider.OnInvokeAsync(new IdempotencyKeyAttribute(), request.HttpContext, context => context.Response.WriteAsync(issuer));
             ReadBody(request).Should().Be(issuer);
         }

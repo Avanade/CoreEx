@@ -89,6 +89,33 @@
       "description": "Indicates whether Railway-oriented Programming (ROP), being Result/Result<T>, is enabled.",
       "defaultValue": "false"
     },
+    "cache-provider": {
+      "type": "parameter",
+      "datatype": "choice",
+      "choices": [
+        {
+          "choice": "Redis",
+          "displayName": "Redis",
+          "description": "FusionCache (in-memory L1 + Redis L2 with backplane) for caching/reference data, and Redis-backed coordination/idempotency; safe across multiple instances."
+        },
+        {
+          "choice": "InMemory",
+          "displayName": "In-memory",
+          "description": "Process-local MemoryOnlyHybridCache and in-memory coordination/idempotency; no Redis dependency. Only for intentionally single-instance hosts (a start-up warning is logged)."
+        }
+      ],
+      "defaultValue": "Redis",
+      "displayName": "Cache provider",
+      "description": "Determines the caching, reference-data cache and coordination/idempotency technology to use."
+    },
+    "implement-redis": {
+      "type": "computed",
+      "value": "cache-provider == 'Redis'"
+    },
+    "implement-inmemory-cache": {
+      "type": "computed",
+      "value": "cache-provider == 'InMemory'"
+    },
     "data-provider": {
       "type": "parameter",
       "datatype": "choice",
@@ -214,6 +241,19 @@
         "cases": [
           { "condition": "(outbox-enabled)", "value": "true" },
           { "condition": "", "value": "false" }
+        ]
+      }
+    },
+    "cache-provider-value": {
+      "type": "generated",
+      "generator": "switch",
+      "replaces": "__COREEX_CACHE_PROVIDER__",
+      "parameters": {
+        "evaluator": "C++",
+        "datatype": "string",
+        "cases": [
+          { "condition": "(cache-provider == 'InMemory')", "value": "InMemory" },
+          { "condition": "", "value": "Redis" }
         ]
       }
     }

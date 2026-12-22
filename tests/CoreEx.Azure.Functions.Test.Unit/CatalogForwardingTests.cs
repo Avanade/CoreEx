@@ -80,6 +80,7 @@ public class CatalogForwardingTests
                     ids = [.. captured.Select(command => command.Event.Id ?? throw new InvalidOperationException("A command ID is required."))]))
                 .Run(f => f.ImportCatalog(blob, CancellationToken.None))
                 .AssertSuccess();
+
             return ids;
         }
 
@@ -108,6 +109,7 @@ public class CatalogForwardingTests
 
         var received = ServiceBusModelFactory.ServiceBusReceivedMessage(body: outgoing.Body, messageId: outgoing.MessageId,
             subject: outgoing.Subject, contentType: outgoing.ContentType, properties: outgoing.ApplicationProperties);
+
         var decoded = received.ToCloudEvent(ContentMode.Binary);
         decoded.Id.Should().Be(outgoing.MessageId);
         decoded.Type.Should().Be(outgoing.Subject);

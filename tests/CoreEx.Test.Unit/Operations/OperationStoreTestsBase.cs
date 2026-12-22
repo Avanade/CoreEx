@@ -208,8 +208,10 @@ public abstract class OperationStoreTestsBase
         var store = CreateStore(SuiteOptions());
         await FluentActions.Awaiting(() => store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { InactivityTimeout = TimeSpan.Zero }))
             .Should().ThrowAsync<ArgumentOutOfRangeException>().WithParameterName("InactivityTimeout");
+
         await FluentActions.Awaiting(() => store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { TerminalRetention = TimeSpan.MaxValue }))
             .Should().ThrowAsync<ArgumentOutOfRangeException>().WithParameterName("TerminalRetention");
+
         var created = await store.CreateAsync(OperationName, NewKey(), null, new OperationCreateOptions { InactivityTimeout = TimeSpan.FromTicks(1), TerminalRetention = TimeSpan.FromTicks(10001) });
         created.State.InactivityTimeout.Should().Be(TimeSpan.FromMilliseconds(1));
         created.State.TerminalRetention.Should().Be(TimeSpan.FromMilliseconds(2));

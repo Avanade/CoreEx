@@ -188,6 +188,7 @@ public class CsvHierarchyFileProcessorTests
         CsvAggregateNode? projected = null;
         var root = new CsvHierarchyNode("root", FileCardinality.OneOrMore,
             [new("branch", FileCardinality.OneOrMore, [new("leaf", FileCardinality.OneOrMore)]), new("end", FileCardinality.Optional)]);
+
         var definition = new CsvHierarchyDefinition<Group>(0, [Route("root", "O"), Route("branch", "B"), Route("leaf", "L"), Route("end", "E")], root, node =>
         {
             projected = node;
@@ -220,6 +221,7 @@ public class CsvHierarchyFileProcessorTests
     {
         var definition = new CsvHierarchyDefinition<Group>(0, [Route("root", "O"), Route("lines", "L")],
             new("root", FileCardinality.OneOrMore, [new("lines", cardinality)]), Project);
+
         var processor = new Processor(definition: () => definition);
         var summary = await processor.ProcessAsync(new Input($"O,first\n{lines}O,second\n{lines}").OpenAsync, Context()).ConfigureAwait(false);
         summary.IsSuccess.Should().Be(accepted);
@@ -231,6 +233,7 @@ public class CsvHierarchyFileProcessorTests
     {
         var definition = new CsvHierarchyDefinition<Group>(0, [Route("root", "O"), Route("a", "A"), Route("b", "B"), Route("c", "C")],
             new("root", FileCardinality.One, [new("a", FileCardinality.One), new("b", FileCardinality.Many), new("c", FileCardinality.One)]), Project);
+
         var processor = new Processor(definition: () => definition);
         var summary = await processor.ProcessAsync(new Input("O,one\nC,c\nB,b\nA,a\n").OpenAsync, Context()).ConfigureAwait(false);
         summary.Outcome.Should().Be(FileProcessingOutcome.ContentFailed);
@@ -298,6 +301,7 @@ public class CsvHierarchyFileProcessorTests
         var processor = new CsvHierarchyFileProcessor<Group>(() => new(0, [Route("root", "O"), Route("header", "H"), Route("trailer", "T")],
             new("root", FileCardinality.One), Project,
             [new("Header", "header", false, FileRecordPosition.First), new("Trailer", "trailer", false, FileRecordPosition.Last)]));
+
         var missing = Context();
         (await processor.ProcessAsync(new Input("O,o\n").OpenAsync, missing).ConfigureAwait(false)).IsSuccess.Should().BeTrue();
         missing.GetMetadata<Wire>("Header").Should().BeNull();
@@ -330,6 +334,7 @@ public class CsvHierarchyFileProcessorTests
         await using var environment = new Environment { GroupError = true };
         var definition = new CsvHierarchyDefinition<Group>(0,
             [new CsvRecordRoute<Wire>("root", "O", WireMapping)], new("root", FileCardinality.OneOrMore), Project);
+
         var processor = new Processor(environment, () => definition);
         var summary = await processor.ProcessAsync(new Input("O,one\nO,two\n").OpenAsync, Context(errors: fileMode)).ConfigureAwait(false);
         summary.ValidationCompleted.Should().Be(complete);
@@ -363,6 +368,7 @@ public class CsvHierarchyFileProcessorTests
         await using var provider = new ServiceCollection().AddExecutionContext().BuildServiceProvider();
         var processor = new CsvHierarchyFileProcessor<Group>(() => new(0, [Route("root", "O")], new("root", FileCardinality.Many), Project),
             serviceProvider: provider, handlerFactory: _ => new SimpleHandler([]));
+
         var opens = 0;
         Task<Stream> OpenAsync(CancellationToken cancellationToken) => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(++opens == 1 ? "O,one\n" : replay)));
         Func<Task> action = () => processor.ProcessAsync(OpenAsync, Context(FileProcessingMode.ValidateThenExecute));
@@ -411,6 +417,7 @@ public class CsvHierarchyFileProcessorTests
         var opens = 0;
         Task<Stream> OpenAsync(CancellationToken cancellationToken) => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes(
             ++opens == 1 ? "H,h\nO,o\nL,p,1\nT,1,1\n" : "H,h\nO,o\nL,p,bad\nT,1,1\n")));
+
         Func<Task> action = () => processor.ProcessAsync(OpenAsync, Context(FileProcessingMode.ValidateThenExecute));
         await action.Should().ThrowAsync<InvalidDataException>().ConfigureAwait(false);
         processor.Diagnostics.Should().BeEmpty();
@@ -519,6 +526,7 @@ public class CsvHierarchyFileProcessorTests
                 .ProcessAsync(new Input(text).OpenAsync, Context(FileProcessingMode.ValidateThenExecute)).ConfigureAwait(false);
         }).Append(provider.GetRequiredService<CsvFileProcessor<Wire>>().ProcessAsync(new Input("any,flat\n").OpenAsync,
             new(new("flat", "1", "flat.csv", "attempt"), FileProcessingMode.ValidateThenExecute)));
+
         var summaries = await Task.WhenAll(tasks).ConfigureAwait(false);
         summaries.Should().HaveCount(25).And.OnlyContain(x => x.Outcome == FileProcessingOutcome.Succeeded && x.Progress.UnitsExecuted == 1);
     }
@@ -552,6 +560,7 @@ public class CsvHierarchyFileProcessorTests
         Action repeated = () => new CsvHierarchyDefinition<Group>(0, [Route("root", "O")], new("root", FileCardinality.One, [new("root")]), Project);
         Action overlap = () => new CsvHierarchyDefinition<Group>(0, [Route("root", "O"), Route("header", "H")], new("root"), Project,
             [new("Header", "root")]);
+
         duplicateKey.Should().Throw<ArgumentException>();
         duplicateMatch.Should().Throw<ArgumentException>();
         unused.Should().Throw<ArgumentException>();
@@ -562,6 +571,7 @@ public class CsvHierarchyFileProcessorTests
     private static string Fixture(string name) => File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", name));
     private static ContextState Context(FileProcessingMode mode = FileProcessingMode.ValidateOnly, FileErrorMode errors = FileErrorMode.CollectErrors)
         => new(new("orders", "1", "orders.csv", "attempt", "revision"), mode, errors);
+
     private static CsvFileMapping<Wire> WireMapping() => new CsvFileMapping<Wire>().MapProperty("Name", x => x.Name, CsvFieldConverters.String, 1);
     private static CsvRecordRoute Route(string key, string match) => new CsvRecordRoute<Wire>(key, match, WireMapping);
     private static Group Project(CsvAggregateNode node) => new(node.GetRecord<Wire>(), node.GetChildren("lines", x => x.GetRecord<Wire>()));
@@ -657,8 +667,10 @@ public class CsvHierarchyFileProcessorTests
         public Func<FileDiagnostic, CancellationToken, Task>? Diagnostic { get; init; }
         protected override FileProcessingContext OnCreateExecutionContext(FileProcessingContext validationContext)
             => new ContextState(validationContext.Identity, validationContext.Mode, validationContext.ErrorMode);
+
         protected override void OnConfigureUnitContext(FileUnitContextArgs<Group> args)
             => args.UnitContext.TenantId = "trusted";
+
         protected override async Task OnDiagnosticAsync(FileDiagnosticArgs args, CancellationToken cancellationToken)
         {
             Diagnostics.Add(args.Diagnostic);
@@ -699,6 +711,7 @@ public class CsvHierarchyFileProcessorTests
     {
         public Environment() => Provider = new ServiceCollection().AddExecutionContext().AddScoped(sp => new Handler(this, sp.GetRequiredService<ExecutionContext>()))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+
         public ServiceProvider Provider { get; }
         public List<(Group Unit, ContextState Context)> Validated { get; } = [];
         public List<(Group Unit, ContextState Context, long HeaderCount, long RootCount)> Executed { get; } = [];

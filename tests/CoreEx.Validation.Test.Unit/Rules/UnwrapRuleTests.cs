@@ -44,10 +44,12 @@ public class UnwrapRuleTests
     {
         var validator = Validator.Create<Request>()
             .HasProperty(x => x.Text, rule => rule.Unwrap().CompareValues(["ABC"], StringComparer.OrdinalIgnoreCase, overrideValueWhereMatched: true));
+
         var request = new Request { Text = new TextWrapper("abc") };
 
         Assert.ThrowsAsync<InvalidOperationException>(async () => await validator.ValidateAsync(request))
             .Message.Should().Be("The property 'Text' is read-only and cannot be overridden.");
+
         request.Text.Value.Should().Be("abc");
     }
 

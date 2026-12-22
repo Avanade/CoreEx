@@ -11,6 +11,7 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
     {
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Should().NotContain(endpoint =>
             new[] { 7099, 5682, 5310, 10000, 10001, 10002, 14335 }.Contains(endpoint.Port), "the fixture owns its host and emulators");
+
         try
         {
             await Test.WaitForResourceAsync("functions", TimeSpan.FromMinutes(4));
@@ -351,6 +352,7 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
             var @event = EventData.CreateCommand("functions", "message", "process")
                 .WithTitle("coreex.functions.message.process").WithKey(outcome)
                 .WithSource(new Uri("urn:coreex:functions:runtime"));
+
             return new EventFormatter().ConvertToCloudEvent(@event).ToServiceBusMessage();
         });
         if (nativeJson)
@@ -377,6 +379,7 @@ public class FunctionsRuntimeTests : WithAspireTester<Projects.CoreEx_Azure_Func
 
         rejected.Select(message => message.MessageId).Should().BeEquivalentTo(
             rejectedOutcomes.Select(outcome => messages[outcome].MessageId));
+
         foreach (var outcome in poisonOutcomes)
         {
             var invalid = rejected.Single(message => message.MessageId == messages[outcome].MessageId);

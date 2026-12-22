@@ -24,14 +24,17 @@ public class ProductSearchRelevanceSetupTests : WithApiTester<Contoso.Products.A
             _expectedEligibleCount = await database
                 .SqlQuery<int>($"SELECT COUNT(*)::integer AS \"Value\" FROM products.product WHERE is_inactive = false AND is_deleted = false AND sku <> 'LABOR'")
                 .SingleAsync().ConfigureAwait(false);
+
             var expectedIndexedCount = await database
                 .SqlQuery<int>($"SELECT COUNT(*)::integer AS \"Value\" FROM products.product WHERE is_deleted = false")
                 .SingleAsync().ConfigureAwait(false);
+
             var semanticIndex = test.Services.GetRequiredService<ProductSearchIndex>();
             var lexicalIndex = test.Services.GetRequiredService<ProductLexicalSearchIndex>();
             var count = lexicalOnly
                 ? await lexicalIndex.RebuildAsync().ConfigureAwait(false)
                 : await semanticIndex.RebuildAsync().ConfigureAwait(false);
+
             count.Should().Be(expectedIndexedCount);
 
             if (!lexicalOnly)
@@ -42,6 +45,7 @@ public class ProductSearchRelevanceSetupTests : WithApiTester<Contoso.Products.A
                 var indexed = await test.Services.GetRequiredService<ProductsDbContext>().Database
                     .SqlQuery<int>($"SELECT COUNT(*)::integer AS \"Value\" FROM products.product_search WHERE profile = {profile} AND recipe = {recipe}")
                     .SingleAsync().ConfigureAwait(false);
+
                 indexed.Should().Be(expectedIndexedCount);
             }
 
@@ -51,6 +55,7 @@ public class ProductSearchRelevanceSetupTests : WithApiTester<Contoso.Products.A
                 var indexed = await test.Services.GetRequiredService<ProductsDbContext>().Database
                     .SqlQuery<int>($"SELECT COUNT(*)::integer AS \"Value\" FROM products.product_lexical_search WHERE recipe = {ProductLexicalSearchIndex.Recipe}")
                     .SingleAsync().ConfigureAwait(false);
+
                 indexed.Should().Be(expectedIndexedCount);
             }
         }).AssertSuccess());

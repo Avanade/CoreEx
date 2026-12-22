@@ -13,6 +13,7 @@ public partial class BlobRuntimeTests
         await SeedInventoryAsync(sku);
         await using var stream = typeof(InventoryProcessor).Assembly.GetManifestResourceStream("CoreEx.Azure.Functions.TestApp.InventoryImports." + example)
             ?? throw new InvalidOperationException("The checked-in inventory example is missing.");
+
         using var reader = new StreamReader(stream);
         var content = (await reader.ReadToEndAsync()).Replace("DEMO", sku, StringComparison.Ordinal);
         var container = new BlobServiceClient("UseDevelopmentStorage=true").GetBlobContainerClient(containerName);

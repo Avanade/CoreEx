@@ -7,7 +7,7 @@ public partial class OtherTests
     {
         var s = Test.Http<string>()
             .Run(HttpMethod.Get, "/hosted-services/sqlserver-outbox-relay-03/status")
-            .Value;
+            .RequiredValue;
 
         s.Should().BeOneOf("Running", "Sleeping");
 
@@ -18,7 +18,7 @@ public partial class OtherTests
         s = Test.Delay(TimeSpan.FromSeconds(1))
             .Http<string>()
             .Run(HttpMethod.Get, "/hosted-services/sqlserver-outbox-relay-03/status")
-            .Value;
+            .RequiredValue;
 
         s.Should().Be("Paused");
 
@@ -29,7 +29,7 @@ public partial class OtherTests
         s = Test.Delay(TimeSpan.FromSeconds(1))
             .Http<string>()
             .Run(HttpMethod.Get, "/hosted-services/sqlserver-outbox-relay-03/status")
-            .Value;
+            .RequiredValue;
 
         s.Should().BeOneOf("Running", "Sleeping");
     }

@@ -139,6 +139,7 @@ public sealed class IdempotencyProvider(CoreEx.Idempotency.IIdempotencyStore sto
             case CoreEx.Idempotency.IdempotencyOutcome.Acquired:
                 if (begin.Attempt is null)
                     throw new InvalidDataException("The idempotency store returned an acquired outcome without an owned attempt.");
+
                 await ExecuteOwnedAsync(context, next, begin.Attempt, requestToken).ConfigureAwait(false);
                 return;
 

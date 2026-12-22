@@ -12,6 +12,7 @@ public class BasketMutationTests : WithGenericTester<EntryPoint>
         var harness = new Harness();
         harness.Customers.Setup(x => x.GetAsync("customer-id", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(new Customer { Id = "customer-id" }));
+
         harness.Repository.Setup(x => x.CreateAsync(It.IsAny<Domain.Basket>(), It.IsAny<CancellationToken>()))
             .Returns((Domain.Basket basket, CancellationToken _) =>
             {
@@ -63,6 +64,7 @@ public class BasketMutationTests : WithGenericTester<EntryPoint>
                 harness.InTransaction.Should().BeTrue();
                 return Task.FromResult(WriteResult(value, outcome));
             });
+
         harness.Products.Setup(x => x.ReserveInventoryAsync(basket, It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success);
         harness.Products.Setup(x => x.CreateConfirmReservationCommand(basket, It.IsAny<CancellationToken>()))
             .Returns(() =>
@@ -146,6 +148,7 @@ public class BasketMutationTests : WithGenericTester<EntryPoint>
                         InTransaction = false;
                     }
                 });
+
             Service = new BasketService(unitOfWork.Object, Repository.Object, Products.Object, Customers.Object, NullLogger<BasketService>.Instance);
         }
     }

@@ -17,7 +17,7 @@ public partial class HostTests
         var r = Test.Http<SubCategory[]>()
             .Run(HttpMethod.Get, "/api/refdata/sub-categories")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         r.Should().HaveCountGreaterThan(0);
         r.Should().Contain(sc => sc.Code == "CA" && sc.Text == "Cassette" && sc.CategoryCode == "P");
@@ -29,7 +29,7 @@ public partial class HostTests
         var r = Test.Http<UnitOfMeasure[]>()
             .Run(HttpMethod.Get, "/api/refdata/units-of-measure")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         r.Should().HaveCountGreaterThan(0);
         r.Should().Contain(uom => uom.Code == "EA" && uom.Text == "Each" && uom.Scale == 0);
@@ -51,7 +51,7 @@ public partial class HostTests
         var r = Test.Http<JsonElement>()
             .Run(HttpMethod.Get, "/api/refdata?name=sub-cateGORies&name=brands&name=subcategory&name=other&name=sub-CATgories")
             .AssertOK()
-            .Value;
+            .RequiredValue;
 
         r.ValueKind.Should().Be(JsonValueKind.Object);
         r.EnumerateObject().Count().Should().Be(2);

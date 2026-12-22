@@ -10,6 +10,7 @@ public class BlobTestHelpersTests
         var csv = new BlobCsvFileReportAdapter(
             new CoreEx.Azure.Storage.Blobs.BlobCsvReport(container.GetAppendBlobClient("report.csv"), ["Code"], CoreEx.Azure.Storage.Blobs.CsvFormulaHandling.Reject),
             args => [args.Diagnostic.Code]);
+
         var processor = new CsvFileProcessor<ReportRecord>(() => new CsvFileMapping<ReportRecord>().MapProperty("Number", x => x.Number, CsvFieldConverters.Nullable<int>()));
         var context = new FileProcessingContext(new("catalog", "1", "source", "attempt", "revision"), FileProcessingMode.ValidateOnly, FileErrorMode.CollectErrors);
         Task<Stream> Open(CancellationToken _) => Task.FromResult<Stream>(new MemoryStream(Encoding.UTF8.GetBytes("Number\ninvalid\n")));
@@ -53,6 +54,7 @@ public class BlobTestHelpersTests
         var client = useMarker
             ? StubBlobClient.FromResource<BlobTestHelpersTests>("catalog-valid.csv", uri, etag)
             : StubBlobClient.FromResource("catalog-valid.csv", uri, etag);
+
         var source = await CoreEx.Azure.Storage.Blobs.BlobReadSource.CreateAsync(client);
 
         await using var stream = await source.OpenReadAsync();

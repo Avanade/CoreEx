@@ -212,6 +212,7 @@ Policies are **not DI-registered** — instantiate them at the call site. The co
 // In a service method — _{dep}Adapter is already injected:
 var pr = await new {Name}Policy(_{dep}Adapter).EnsureExistsAsync(item.{Id}!)
     .ConfigureAwait(false);
+
 if (pr.IsFailure)
     return pr.AsResult();
 
@@ -269,6 +270,7 @@ public class {Name}PolicyTests : WithGenericTester<EntryPoint>
     {
         _{dep}AdapterMock.Setup(x => x.GetAsync("existing-id"))
             .ReturnsAsync(Result.Go(new Contracts.{Name} { Id = "existing-id" /*, ... */ }));
+
         _{dep}AdapterMock.Setup(x => x.GetAsync("missing-id"))
             .ReturnsAsync(Result.NotFoundError());
     }
@@ -303,6 +305,7 @@ When the policy also has an `EnsureActive`-style method (state/condition check),
 // Add to the existing [OneTimeSetUp] in {Name}PolicyTests:
 _{dep}AdapterMock.Setup(x => x.GetAsync("active-id"))
     .ReturnsAsync(Result.Go(new Contracts.{Name} { Id = "active-id", IsInactive = false }));
+
 _{dep}AdapterMock.Setup(x => x.GetAsync("inactive-id"))
     .ReturnsAsync(Result.Go(new Contracts.{Name} { Id = "inactive-id", IsInactive = true }));
 

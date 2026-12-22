@@ -33,8 +33,12 @@ global using Microsoft.Azure.Cosmos;
 global using Microsoft.Extensions.Options;
 global using OpenTelemetry;
 global using OpenTelemetry.Trace;
+// #if implement-redis
 global using StackExchange.Redis;
+// #endif
 global using System.Net;
 global using System.Text.Json;
+// #if implement-redis
 global using ZiggyCreatures.Caching.Fusion;
 global using ZiggyCreatures.Caching.Fusion.Backplane.StackExchangeRedis;
+// #endif
