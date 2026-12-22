@@ -13,6 +13,9 @@ public sealed class InMemoryUsageWarningHostedService(IEnumerable<InMemoryUsageW
     /// <inheritdoc/>
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        if (!_logger.IsEnabled(LogLevel.Warning))
+            return Task.CompletedTask;
+
         foreach (var warning in _warnings.DistinctBy(x => x.Capability))
         {
             _logger.LogWarning("In-memory {Capability} is registered; usage is limited: {Limitation}", warning.Capability, warning.Limitation);
