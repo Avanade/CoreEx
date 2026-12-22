@@ -87,19 +87,19 @@
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="Azure.Storage.Queues" Version="12.28.2" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
-    <PackageVersion Include="DbEx" Version="3.6.0" />
-    <PackageVersion Include="DbEx.Postgres" Version="3.6.0" />
-    <PackageVersion Include="DbEx.SqlServer" Version="3.6.0" />
+    <PackageVersion Include="DbEx" Version="3.6.2" />
+    <PackageVersion Include="DbEx.Postgres" Version="3.6.2" />
+    <PackageVersion Include="DbEx.SqlServer" Version="3.6.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="NUnit" Version="4.6.1" />
     <PackageVersion Include="NUnit.Analyzers" Version="4.15.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.2.0" />
     <PackageVersion Include="Spectre.Console" Version="0.57.2" />
-    <PackageVersion Include="UnitTestEx" Version="7.2.0" />
-    <PackageVersion Include="UnitTestEx.Aspire" Version="7.2.0" />
-    <PackageVersion Include="UnitTestEx.Azure.Functions" Version="7.2.0" />
-    <PackageVersion Include="UnitTestEx.Azure.Functions.Durable" Version="7.2.0-preview" />
-    <PackageVersion Include="UnitTestEx.DurableTask" Version="7.2.0-preview" />
+    <PackageVersion Include="UnitTestEx" Version="7.2.1" />
+    <PackageVersion Include="UnitTestEx.Aspire" Version="7.2.1" />
+    <PackageVersion Include="UnitTestEx.Azure.Functions" Version="7.2.1" />
+    <PackageVersion Include="UnitTestEx.Azure.Functions.Durable" Version="7.2.1-preview" />
+    <PackageVersion Include="UnitTestEx.DurableTask" Version="7.2.1-preview" />
     <PackageVersion Include="WireMock.Net" Version="2.36.0" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
@@ -119,7 +119,7 @@
     <PackageVersion Include="Handlebars.Net" Version="2.5.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
-    <PackageVersion Include="OnRamp" Version="2.5.0" />
+    <PackageVersion Include="OnRamp" Version="2.5.1" />
     <PackageVersion Include="Pluralize.NET" Version="1.0.2" />
     <PackageVersion Include="StrongNamer" Version="0.2.5" />
   </ItemGroup>

@@ -127,7 +127,7 @@ Make sure Podman (or Docker) is running, then paste the following. `/coreex-boot
 ```
 /coreex-bootstrap
 
-Base name Avanade.Hr.People. New domain: PostgreSQL, Azure Service Bus with the transactional outbox, reference data enabled, no Domain layer, no ROP. Do not add any hosts yet; they come later.
+Base name Avanade.Hr.People. New domain: PostgreSQL, Redis, Azure Service Bus with the transactional outbox, reference data enabled, no Domain layer, no ROP. Do not add any hosts yet; they come later.
 
 Podman is already running. Start the docker-compose infrastructure, apply the database and run CodeGen, then build the solution.
 ```
@@ -212,11 +212,11 @@ Add an API host to the solution — it does not exist yet.
 
 Use the coreex-api-e2e skill to add a new Employee entity end-to-end with the following properties:
   - FirstName (string)
-  - NickName (string) - optional
+  - NickName (string) - optional.
   - LastName (string)
-  - Email (string) - required, unique (lowercase), must be a valid email address, immutbale once set.
+  - Email (string) - required, unique (lowercase), must be a valid email address, immutable once set.
   - Gender (reference data)
-  - Salary (decimal)
+  - Salary (decimal) - greater than zero.
   - DateOfBirth (DateOnly) - must be at least 16 years of age.
 
 Operations needed: Get, Create, Update (and Patch), Delete (logical delete).

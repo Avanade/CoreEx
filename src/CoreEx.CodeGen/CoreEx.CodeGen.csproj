@@ -8,8 +8,6 @@
   <ItemGroup>
     <PackageReference Include="DbEx" />
     <PackageReference Include="OnRamp" />
-    <!-- Direct reference lifts the transitive OnRamp/DbEx YamlDotNet dependency to the patched version (GHSA-r5w3-c3gf-w53h). -->
-    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>

@@ -35,7 +35,7 @@ public class Program
             .AddExecutionContext()
             .AddNamedDestinationProvider()              // Adds the NamedDestinationProvider (default); events go to the shared topic, commands to a per-domain queue.
 // #if refdata-enabled
-            .AddReferenceDataOrchestrator()              // Resolves the (CodeGen-generated) IReferenceDataProvider from DI at runtime — no compile-time dependency on the generated type.
+            .AddReferenceDataOrchestrator()             // Resolves the (CodeGen-generated) IReferenceDataProvider from DI at runtime — no compile-time dependency on the generated type.
 // #endif
             .AddMvcWebApi()
             .AddHttpWebApi();
@@ -117,6 +117,9 @@ public class Program
             .AddDbContext<domain-nameDbContext>()       // Adds the standard EF DbContext.
             .AddEfDb<domain-nameEfDb>();                // Adds the CoreEx extended EF service.
 // #endif
+
+        // Register health checks even when no provider contributes any checks, so the mapped endpoints can respond.
+        builder.Services.AddHealthChecks();
 
         // Post-configure all health-checks; adds the standard tags.
         builder.Services.PostConfigureAllHealthChecks();

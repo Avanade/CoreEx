@@ -77,6 +77,7 @@ Write-Verbose "Library packages: $packageConfiguration / $(if ($isCI) { 'all sup
 #   Prepare       - optional scriptblock to compose a workload after scaffolding
 #   VerifyBuild   - optional assertions against the compiled output
 #   TestTargets   - optional project paths to run after a successful build
+#   TestFilter   - optional dotnet test filter applied to each TestTarget
 #   BeforeBuild   - optional generation after the scenario's NuGet source is configured
 #   AfterBuild    - optional evaluated-property/compiled-output assertions
 #   ExpectedBuildFailure - diagnostic required from an intentionally invalid consumer
@@ -854,6 +855,31 @@ public class ReferenceDataSeedTest : WithGenericTester<EntryPoint>
             "src/App.Subscribe/App.Subscribe.csproj"
             "tests/App.Test.Subscribe/App.Test.Subscribe.csproj"   # SubscriberTests.cs (Service Bus-only) must be excluded.
         )
+    },
+    @{
+        Name       = "coreex-no-provider-health-checks"
+        Steps      = @(
+            @{ Template = "coreex"; Name = "App"; Parameters = @{ "data-provider" = "None"; "messaging-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "rop-enabled" = "false"; "cache-provider" = "InMemory" } }
+            @{ Template = "coreex-api"; Name = "App.Api"; Parameters = @{ "data-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "cache-provider" = "InMemory" } }
+            @{ Template = "coreex-subscribe"; Name = "App.Subscribe"; Parameters = @{ "data-provider" = "None"; "messaging-provider" = "None"; "refdata-enabled" = "false"; "outbox-enabled" = "false"; "cache-provider" = "InMemory" } }
+        )
+        TestPath   = "test-no-provider-health-checks"
+        Verify     = @{
+            FileContains = @{
+                "src/App.Api/Program.cs" = "builder.Services.AddHealthChecks();"
+                "src/App.Subscribe/Program.cs" = "builder.Services.AddHealthChecks();"
+            }
+        }
+        Build       = $true
+        BuildTargets = @(
+            "tests/App.Test.Api/App.Test.Api.csproj"
+            "tests/App.Test.Subscribe/App.Test.Subscribe.csproj"
+        )
+        TestTargets = @(
+            "tests/App.Test.Api/App.Test.Api.csproj"
+            "tests/App.Test.Subscribe/App.Test.Subscribe.csproj"
+        )
+        TestFilter = "FullyQualifiedName~Health_"
     },
     @{
         Name       = "coreex-inmemory-cache-full-stack"
@@ -2406,7 +2432,9 @@ try {
                     if ($scenario.AfterBuild) { & $scenario.AfterBuild $testDir }
                     foreach ($testTarget in $scenario.TestTargets) {
                         $testPath = Join-Path $testDir $testTarget
-                        dotnet test $testPath -c Debug -f net10.0 --no-build --nologo --verbosity minimal
+                        $testArguments = @($testPath, "-c", "Debug", "-f", "net10.0", "--no-build", "--nologo", "--verbosity", "minimal")
+                        if ($scenario.TestFilter) { $testArguments += @("--filter", $scenario.TestFilter) }
+                        dotnet test @testArguments
                         if ($LASTEXITCODE -ne 0) {
                             $scenarioFailures += "dotnet test failed for '$testPath'"
                             Write-Fail "Tests FAILED ($testPath)"

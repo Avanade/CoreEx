@@ -79,10 +79,10 @@
     <PackageVersion Include="CoreEx.UnitTesting" Version="coreex-version" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <!--#if implement-postgres-->
-    <PackageVersion Include="DbEx.Postgres" Version="3.6.0" />
+    <PackageVersion Include="DbEx.Postgres" Version="3.6.2" />
     <!--#endif-->
     <!--#if implement-sqlserver-->
-    <PackageVersion Include="DbEx.SqlServer" Version="3.6.0" />
+    <PackageVersion Include="DbEx.SqlServer" Version="3.6.2" />
     <!--#endif-->
     <!--#if implement-sqlserver-->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
@@ -94,10 +94,10 @@
     <!--#if implement-postgres-->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <!--#endif-->
-    <PackageVersion Include="UnitTestEx" Version="7.2.0" />
-    <PackageVersion Include="UnitTestEx.Aspire" Version="7.2.0" />
-    <PackageVersion Include="UnitTestEx.Azure.Functions" Version="7.2.0" />
-    <PackageVersion Include="UnitTestEx.DurableTask" Version="7.2.0-preview" />
+    <PackageVersion Include="UnitTestEx" Version="7.2.1" />
+    <PackageVersion Include="UnitTestEx.Aspire" Version="7.2.1" />
+    <PackageVersion Include="UnitTestEx.Azure.Functions" Version="7.2.1" />
+    <PackageVersion Include="UnitTestEx.DurableTask" Version="7.2.1-preview" />
     <PackageVersion Include="Microsoft.DurableTask.Client.AzureManaged" Version="1.28.0" />
     <PackageVersion Include="Microsoft.DurableTask.Worker.AzureManaged" Version="1.28.0" />
     <PackageVersion Include="WireMock.Net" Version="2.36.0" />

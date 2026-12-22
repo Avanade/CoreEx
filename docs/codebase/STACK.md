@@ -23,7 +23,7 @@
 | FusionCache / StackExchange.Redis | 2.9.0 / 2.10.1 | FusionCache with Redis backplane for ordinary caching; separate CoreEx.Redis coordination and idempotency | src/CoreEx.Caching.FusionCache; src/CoreEx.Redis |
 | CloudNative.CloudEvents.SystemTextJson | 2.9.0 | CloudEvent interoperability | Directory.Packages.props |
 | Microsoft.DurableTask.* | 1.26.0 | `CoreEx.DurableTask` and the Orders orchestration sample | samples/src/Contoso.Orders.Orchestrator/Program.cs |
-| DbEx.SqlServer / DbEx.Postgres / YamlDotNet | 3.6.0 / 3.6.0 / 18.1.2 | Relational migration and seeding; CoreEx.CodeGen supplies EF templates and outbox/operations migrations | Directory.Packages.props; samples/src/Contoso.Products.Database/Program.cs |
+| DbEx.SqlServer / DbEx.Postgres / YamlDotNet | 3.6.2 / 3.6.2 / 18.1.2 | Relational migration and seeding; CoreEx.CodeGen supplies EF templates and outbox/operations migrations | Directory.Packages.props; samples/src/Contoso.Products.Database/Program.cs |
 
 [Directory.Packages.props](../../Directory.Packages.props) is the source of truth for exact package versions, including target-specific dependencies.
 

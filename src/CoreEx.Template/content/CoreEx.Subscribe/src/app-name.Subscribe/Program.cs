@@ -136,6 +136,9 @@ public class Program
             .Build();                                               // Builds all the services and adds to the service collection.
 // #endif
 
+        // Register health checks even when no provider contributes any checks, so the mapped endpoints can respond.
+        builder.Services.AddHealthChecks();
+
         // Post-configure all health-checks; adds the standard tags.
         builder.Services.PostConfigureAllHealthChecks();
 
